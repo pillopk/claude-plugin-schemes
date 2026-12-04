@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { newFile, normalizeFile, serializeFile, validName } from "../web/schema.js";
-import { applyOps, boxCells, describe, empty, normalize, paint, segmentCells } from "../web/types/grid/model.js";
+import { applyOps, areaHolds, boxCells, describe, empty, normalize, paint, segmentCells } from "../web/types/grid/model.js";
 
 test("a new file has the common data and an empty grid schema", () => {
   const f = newFile("grid", "untitled-1");
@@ -252,4 +252,14 @@ test("delete_area: cells, and the rects, lines and texts wholly inside", () => {
   assert.equal(s.colors[0].cells.length, 7);
   assert.deepEqual(s.rects.map((x) => x.x), [3]);
   assert.deepEqual([s.lines.length, s.texts.length], [0, 0]);
+});
+
+test("areaHolds: a colored cell, an icon, or a rect, line or text wholly inside", () => {
+  const s = empty();
+  paint(s, "color", "#ff0000", [[2, 2]]);
+  assert.equal(areaHolds(s, { x: 2, y: 2, w: 1, h: 1 }), true);
+  assert.equal(areaHolds(s, { x: 3, y: 3, w: 4, h: 4 }), false);
+  const t = applyOps(empty(), [{ op: "rect", x: 10, y: 10, w: 3, h: 2 }]).schema;
+  assert.equal(areaHolds(t, { x: 10, y: 10, w: 3, h: 2 }), true);
+  assert.equal(areaHolds(t, { x: 10, y: 10, w: 2, h: 2 }), false); // only part of it
 });

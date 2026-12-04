@@ -350,6 +350,19 @@ export function moveArea(s, { x, y, w, h }, dx, dy) {
 }
 
 /**
+ * Whether an area (grid-line coordinates x, y, w, h) holds anything a move would take: a cell with a
+ * color or an icon, or a rect, line or text wholly inside it.
+ */
+export function areaHolds(s, { x, y, w, h }) {
+  const inSrc = ([cx, cy]) => cx >= x && cx < x + w && cy >= y && cy < y + h;
+  const inside = (ax, ay, bx, by) => ax >= x && ay >= y && bx <= x + w && by <= y + h;
+  return [...s.colors, ...s.icons].some((e) => e.cells.some(inSrc)) ||
+    s.rects.some((r) => inside(r.x, r.y, r.x + r.w, r.y + r.h)) ||
+    s.lines.some((l) => inside(Math.min(l.x1, l.x2), Math.min(l.y1, l.y2), Math.max(l.x1, l.x2), Math.max(l.y1, l.y2))) ||
+    (s.texts ?? []).some((t) => inside(t.x, t.y, t.x + t.w, t.y + t.h));
+}
+
+/**
  * Deletes what is in an area (grid-line coordinates x, y, w, h): the colors and icons of its cells, and
  * the rects, lines and texts wholly inside it. Returns { cells, items }.
  */

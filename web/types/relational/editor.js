@@ -1516,15 +1516,16 @@ export class RelationalEditor {
     if (d.type === "pan") {
       if (d.button === 2 && !d.moved) this.cancel();
     } else if (d.type === "select" && d.auto) {
-      // drawn from the background with no tool: the select tool comes on with that area
+      // drawn from the background with no tool: the select tool comes on with that area, if it holds
+      // something (an empty area just goes)
       const area = areaOf(d.a, d.b);
-      if (area) {
+      if (area && topLevelIn(this.schema, area).length) {
         this.setTool("select");
         this.autoTool = true;
         this.selection = area;
         this.hooks.onTool?.();
-        this.render();
       }
+      this.render();
     } else if (d.type === "select") {
       this.selection = areaOf(d.a, d.b);
       this.hooks.onTool?.(); // the hint

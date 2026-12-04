@@ -4,7 +4,7 @@ import { bi, iconCursor, iconImage, iconsReady, onIconLoaded } from "../../icons
 import { inkOn, newImage } from "../../image.js";
 import { deleteHandle } from "../../select.js";
 import { el, fill, mod, toast } from "../../util.js";
-import { addLine, addRect, addText, bounds, boxCells, copyArea, deleteArea, deleteItem, find, index, key, LINE_COLOR, moveArea, paint, cornerPoint, CORNERS, RECT_COLOR, segmentCells, TEXT_MIN_W, TEXT_W } from "./model.js";
+import { addLine, addRect, addText, areaHolds, bounds, boxCells, copyArea, deleteArea, deleteItem, find, index, key, LINE_COLOR, moveArea, paint, cornerPoint, CORNERS, RECT_COLOR, segmentCells, TEXT_MIN_W, TEXT_W } from "./model.js";
 
 export const MIN_CELL = 8;
 export const MAX_CELL = 128;
@@ -947,8 +947,9 @@ export class GridEditor {
       const [bx, by] = d.b;
       const area = ax !== bx && ay !== by ? { x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay) } : null;
       if (d.auto) {
-        // drawn from the background with no tool: the select tool comes on with that area
-        if (area) {
+        // drawn from the background with no tool: the select tool comes on with that area, if it holds
+        // something (an empty area just goes)
+        if (area && areaHolds(s, area)) {
           this.setTool("select");
           this.autoTool = true;
           this.selection = area;
