@@ -1,0 +1,201 @@
+{
+  "name": "order-flow",
+  "type": "flow",
+  "version": 1,
+  "created": "2026-12-04T14:42:36.005Z",
+  "modified": "2026-12-04T14:42:36.008Z",
+  "schema": {
+    "description": "How an order is handled, from when it arrives to when it ships.\n\n- Missing items are ordered from the supplier, then the stock is checked again.\n- Every item is picked from the shelf; then the parcel is shipped.",
+    "colors": [
+      {
+        "color": "#4472c4",
+        "label": "Order handling"
+      },
+      {
+        "color": "#ed7d31",
+        "label": "Purchasing"
+      },
+      {
+        "color": "#e9edf0",
+        "label": "Note"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "start",
+        "kind": "start",
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 2,
+        "text": "Order received",
+        "color": "#4472c4",
+        "fill": false
+      },
+      {
+        "id": "check",
+        "kind": "process",
+        "x": 0,
+        "y": 4,
+        "w": 8,
+        "h": 2,
+        "text": "Check the stock",
+        "color": "#4472c4",
+        "fill": false
+      },
+      {
+        "id": "stock",
+        "kind": "decision",
+        "x": 0,
+        "y": 8,
+        "w": 8,
+        "h": 2,
+        "text": "Everything in stock?",
+        "color": "#4472c4",
+        "fill": false,
+        "outputs": [
+          {
+            "id": "out-1",
+            "label": "Yes"
+          },
+          {
+            "id": "out-2",
+            "label": "No"
+          }
+        ]
+      },
+      {
+        "id": "items",
+        "kind": "loop",
+        "x": 0,
+        "y": 16,
+        "w": 8,
+        "h": 2,
+        "text": "For each item",
+        "color": "#4472c4",
+        "fill": false,
+        "side": "r"
+      },
+      {
+        "id": "pick",
+        "kind": "process",
+        "x": 11,
+        "y": 16,
+        "w": 8,
+        "h": 2,
+        "text": "Pick it from the shelf",
+        "color": "#4472c4",
+        "fill": false
+      },
+      {
+        "id": "ship",
+        "kind": "subprocess",
+        "x": 0,
+        "y": 21,
+        "w": 8,
+        "h": 2,
+        "text": "Ship the parcel",
+        "color": "#4472c4",
+        "fill": false
+      },
+      {
+        "id": "end",
+        "kind": "end",
+        "x": 0,
+        "y": 25,
+        "w": 8,
+        "h": 2,
+        "text": "Order shipped",
+        "color": "#4472c4",
+        "fill": false
+      },
+      {
+        "id": "reorder",
+        "kind": "process",
+        "x": 12,
+        "y": 11,
+        "w": 8,
+        "h": 2,
+        "text": "Order from the supplier",
+        "color": "#ed7d31",
+        "fill": false
+      },
+      {
+        "id": "note",
+        "kind": "note",
+        "x": 12,
+        "y": 5,
+        "w": 8,
+        "h": 2,
+        "text": "Stock is read from the warehouse system.",
+        "color": "#e9edf0",
+        "fill": false,
+        "pointers": [
+          {
+            "side": "w",
+            "x": 8,
+            "y": 5
+          }
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "id": "edge-1",
+        "from": "start",
+        "to": "check"
+      },
+      {
+        "id": "edge-2",
+        "from": "check",
+        "to": "stock"
+      },
+      {
+        "id": "edge-3",
+        "from": "stock",
+        "to": "items",
+        "out": "out-1"
+      },
+      {
+        "id": "edge-4",
+        "from": "stock",
+        "to": "reorder",
+        "out": "out-2"
+      },
+      {
+        "id": "edge-5",
+        "from": "reorder",
+        "to": "check"
+      },
+      {
+        "id": "edge-6",
+        "from": "items",
+        "to": "pick",
+        "out": "loop"
+      },
+      {
+        "id": "edge-7",
+        "from": "items",
+        "to": "ship",
+        "out": "out"
+      },
+      {
+        "id": "edge-8",
+        "from": "ship",
+        "to": "end"
+      }
+    ],
+    "groups": [
+      {
+        "id": "group-1",
+        "name": "Warehouse",
+        "color": "#70ad47",
+        "padding": 1,
+        "members": [
+          "items",
+          "pick"
+        ]
+      }
+    ]
+  }
+}

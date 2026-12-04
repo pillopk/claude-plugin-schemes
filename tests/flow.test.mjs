@@ -255,3 +255,14 @@ test("the links of a scheme to other files: kept by every type, edited by Claude
   assert.throws(() => run("schemes_edit", { ops: [{ op: "docs", docs: "x" }] }), /lista/);
   s.close();
 });
+
+test("the test scheme examples/order-flow.schema stays valid: decision, reorder loop back, item loop, subprocess and a group", () => {
+  const f = normalizeFile(readFileSync(new URL("../examples/order-flow.schema", import.meta.url), "utf8"));
+  assert.equal(f.type, "flow");
+  const s = f.schema;
+  const kinds = Object.fromEntries(s.blocks.map((b) => [b.id, b.kind]));
+  assert.deepEqual(kinds, { start: "start", check: "process", stock: "decision", items: "loop", pick: "process", ship: "subprocess", end: "end", reorder: "process", note: "note" });
+  const pairs = s.edges.map((e) => `${e.from}>${e.to}`).sort();
+  assert.deepEqual(pairs, ["check>stock", "items>pick", "items>ship", "reorder>check", "ship>end", "start>check", "stock>items", "stock>reorder"]);
+  assert.deepEqual(s.groups.map((g) => g.name), ["Warehouse"]);
+});

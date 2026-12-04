@@ -12,6 +12,7 @@
     "serve": "node scripts/serve.mjs",
     "test": "node scripts/test.mjs",
     "check": "node scripts/check.mjs",
-    "package": "python scripts/package.py"
+    "package": "python scripts/package.py",
+    "screenshots": "node --experimental-websocket scripts/screenshots.mjs"
   }
 }

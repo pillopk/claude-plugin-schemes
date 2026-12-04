@@ -1,0 +1,33 @@
+# Relational
+
+[← Schemes](../README.md) · [Grid](grid.md) · [Relational](relational.md) · [Flowchart](flowchart.md) · [Interface](interface.md) · [Software](software.md)
+
+Entities with a title, properties and a note, placed on a grid and connected by links: a data model, the tables of a database. Type in the file: `relational`.
+
+![The example `examples/master-data.schema`](images/relational.png)
+
+*The example `examples/master-data.schema`: the master data of customers, suppliers and products, 19 entities with the arrows from the foreign keys.*
+
+![A closer look](images/relational-detail.png)
+
+*A closer look: properties with their type icon and data type, notes and links.*
+
+## Editor
+
+- **Canvas**: grid like the Grid scheme's, a bit darker. Wheel = zoom, drag with the left button on empty space, or with the right or middle button, to pan. The right click (or Esc) cancels the drag in progress or closes edit mode.
+- **New entity**: double click on an empty cell (or the **+** button at the bottom, or the N key). A dialog asks for the **title**, required, and the **color**: picker, hexadecimal code, colors already used in the scheme and a dropdown of preset colors.
+- **Entity**: a box snapped to the grid, with the color in the title band. Below are the properties, one band each separated by a light gray line, each with the square of its color and its icon followed by the name. At the bottom there are three buttons:
+  - **Note**: shows or removes the note, a text field as wide as the entity that grows with the text;
+  - **Add New**: a property of a new type. It asks for the name (required), the color (optional, by default the entity's) and the icon (optional, with the same picker as the Grid scheme);
+  - **Add Property**: a property of a type already in the legend. It shows the list of types (color, icon, description) and asks only for the name.
+- **Sizes**: only the box is snapped to the grid: x, y and width in cells, height rounded up to the content. Title band, properties and note do not follow the grid. All text fields have a fixed width and grow in height.
+- **Hover** on an entity: **move and resize** (the four arrows), **properties** (the pen: a dialog with the entity's title and color) and **delete** (with confirmation). With an entity or a link in edit mode, a click on another entity puts it in edit mode. In edit mode the icon to move it (top left) and the width handle (on the right edge, minimum 4 cells) appear, and the title becomes a text field. Enter, Esc or the right click close edit mode; Ctrl+Z undoes it. A **double click** on the title also puts the entity in edit mode.
+- **Data type** (optional): to the right of the name, small, the type of the property with names halfway between C# and T-SQL: `int` (int / int), `long` (long / bigint), `short` (short / smallint), `byte` (byte / tinyint), `bool` (bool / bit), `decimal(p,s)` (decimal / decimal, default 18,2), `float` (float / real, small floating-point number: a ratio from 0 to 1), `double` (double / float), `string(n)` (string / nvarchar, no length = max), `char(n)` (string / nchar), `date` (DateOnly / date), `time` (TimeOnly / time), `datetime` (DateTime / datetime2), `guid` (Guid / uniqueidentifier), `binary(n)` (byte[] / varbinary); `?` at the end = can be null (e.g. `string(100)?`, `decimal(18,2)`). A click on the type (or on *type*, which appears on hover when there is none) opens the dialog: type, length or precision and scale, *Can be null* (below, a line that only reports an invalid size; what it is in C# and T-SQL can be read by hovering over the type). It can also be given in Add New, Add Property and when dragging a type from the legend (the one of the property type is proposed). Also **from the legend**: the pencil of an entry has the data type, which goes to all its properties and to new ones; next to the description the entry shows its type (or *mixed* if its properties have different ones). It is also visible in the PNG.
+- **Properties**: double click on the name makes it editable (Enter confirms, Esc cancels). The × on hover deletes it. They can be **dragged** to change order within the same entity or to move them to another; a blue line shows where they go.
+- **Link**: with no edit mode in progress, hovering over the title of an entity or over a property shows two dots on the left and right sides. Dragging a dot onto another title or another property creates a connection. During the drag the destination is highlighted and the dot on the side where it lands (the left or right half) grows. Each dot can have multiple links.
+  - On creation a dialog asks for the name, optional and empty by default (if present it is visible on the canvas), the arrows at the start and at the end (by default only at the end) and the color (by default the last one used for a link, otherwise light gray).
+  - Hovering over a link shows **edit** and **delete**, at the center, just above the name; deletion asks for confirmation saying which elements it connects. In edit mode (also with a **double click** on the link) the two ends can be dragged individually onto other titles or properties, and a button opens the settings (name, arrows, color). Enter, Esc or the right click close edit mode.
+  - With an entity or a link in edit mode, a click on another entity or another link moves the edit mode there.
+  - Deleting an entity or a property also removes its links.
+- **Stencil** (second tab of the right column): the most-used field types, in groups: **Keys** (ID `int`, ID (GUID) `guid`, Foreign key `int`), **Text** (Text `string(200)?`, Long text `string?`, Code `string(20)`, Email, Phone, URL), **Numbers** (Integer `int?`, Amount `decimal(18,2)?`, Percentage `float?` (from 0 to 1), Yes / No `bool`), **Dates** (Date `datetime?`, Date only `date?`, Time `time?`), **Other** (List of values, File). Each has a color, an icon and a data type; dragged onto an entity (at the point where it lands) it asks for the name, already proposed (`id`, `name`, `email`…) and selected, with the field's type editable. If its color + icon are not yet in the legend, the entry is created with the field name and its type. After adding, the Stencil tab stays shown.
+- **Legend**: one property type (color + icon) per row, with an editable description, by default `property-N`. The pencil opens the type edit: title, color and icon; all properties of that type change with it. A type cannot be given the color and icon of another. The trash deletes the type and its properties, with confirmation. Hovering over a row highlights its properties on the canvas. Dragging the square onto an entity, at the desired point, adds a property of that type: only the name is asked.

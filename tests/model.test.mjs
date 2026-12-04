@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { newFile, normalizeFile, serializeFile, validName } from "../web/schema.js";
 import { applyOps, boxCells, describe, empty, normalize, paint, segmentCells } from "../web/types/grid/model.js";
@@ -222,4 +223,17 @@ test("text pointers: one per corner, validated, moved with move_area, listed by 
   assert.equal(moved.texts[0].x, 0);
   const none = applyOps(s, [{ op: "set", id: "text-1", pointers: [] }]).schema;
   assert.equal(none.texts[0].pointers, undefined);
+});
+
+test("the test scheme examples/dungeon-map.schema stays valid: floor, walls, a door between two rooms, key, treasure and monsters", () => {
+  const f = normalizeFile(readFileSync(new URL("../examples/dungeon-map.schema", import.meta.url), "utf8"));
+  assert.equal(f.type, "grid");
+  const s = f.schema;
+  assert.deepEqual(s.colors.map((c) => c.label), ["Floor", "Wall", "Safe zone", "Water"]);
+  const icon = Object.fromEntries(s.icons.map((i) => [i.label, i.cells]));
+  for (const l of ["Player start", "Key", "Door (opens with the key)", "Treasure", "Monster"]) assert.ok(icon[l], l);
+  // the door sits in the wall between the two rooms
+  assert.deepEqual(icon["Door (opens with the key)"], [[7, 4]]);
+  assert.deepEqual(s.rects.map((r) => r.label).sort(), ["Hall", "Treasure room"]);
+  assert.equal(s.texts.length, 1);
 });
