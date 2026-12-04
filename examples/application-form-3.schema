@@ -5,7 +5,7 @@
   "created": "2026-12-03T17:34:07.874Z",
   "modified": "2026-12-03T17:34:07.874Z",
   "schema": {
-    "description": "Una pagina con l'header (il titolo) e un container: a sinistra la form del prodotto, collegata all'entity Prodotto di anagrafica.schema (id e attivo nascosti), a destra la foto, la descrizione e un video del prodotto.",
+    "description": "A page with the header (the title) and a container: on the left the product form, linked to the Product entity of master-data.schema (id and active hidden), on the right the photo, the description and a video of the product.",
     "ratio": "16:9",
     "fixed": true,
     "columns": [
@@ -282,7 +282,7 @@
               },
               {
                 "label": "City",
-                "text": "Milano",
+                "text": "Milan",
                 "type": "text"
               },
               {
@@ -297,69 +297,69 @@
               }
             ],
             "link": {
-              "file": "anagrafica.schema",
-              "entity": "prodotto",
+              "file": "master-data.schema",
+              "entity": "product",
               "fields": [
                 {
                   "label": "id",
                   "text": "",
                   "type": "number",
-                  "prop": "prodotto.0",
+                  "prop": "product.0",
                   "hidden": true
                 },
                 {
-                  "label": "codice",
+                  "label": "code",
                   "text": "",
                   "type": "text",
-                  "prop": "prodotto.1"
+                  "prop": "product.1"
                 },
                 {
-                  "label": "descrizione",
+                  "label": "description",
                   "text": "",
                   "type": "text",
-                  "prop": "prodotto.2"
+                  "prop": "product.2"
                 },
                 {
-                  "label": "categoria_id",
+                  "label": "category_id",
                   "text": "",
                   "type": "dropdown",
-                  "prop": "prodotto.3"
+                  "prop": "product.3"
                 },
                 {
-                  "label": "unità_id",
+                  "label": "unit_id",
                   "text": "",
                   "type": "dropdown",
-                  "prop": "prodotto.4"
+                  "prop": "product.4"
                 },
                 {
-                  "label": "iva_id",
+                  "label": "vat_rate_id",
                   "text": "",
                   "type": "dropdown",
-                  "prop": "prodotto.5"
+                  "prop": "product.5"
                 },
                 {
                   "label": "EAN",
                   "text": "",
                   "type": "text",
-                  "prop": "prodotto.6"
+                  "prop": "product.6"
                 },
                 {
-                  "label": "peso (kg)",
+                  "label": "weight (kg)",
                   "text": "",
                   "type": "number",
-                  "prop": "prodotto.7"
+                  "prop": "product.7"
                 },
                 {
-                  "label": "prezzo base",
+                  "label": "base price",
                   "text": "",
                   "type": "number",
-                  "prop": "prodotto.8"
+                  "prop": "product.8"
                 },
                 {
-                  "label": "attivo",
+                  "label": "active",
                   "text": "",
                   "type": "dropdown",
-                  "prop": "prodotto.9",
+                  "prop": "product.9",
                   "hidden": true
                 }
               ]

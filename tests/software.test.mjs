@@ -242,14 +242,14 @@ test("links to other documents: on objects, links and groups, cleaned, set and c
   let s = applyOps(empty(), [
     { op: "node", id: "a", kind: "api", x: 0, y: 0, docs: [{ file: "specs/api.schema" }, "pages.schema", { label: "", file: "  " }] },
     { op: "node", id: "b", kind: "database", x: 10, y: 0 },
-    { op: "link", id: "l", from: "a", to: "b", docs: [{ label: "Tables", file: "anagrafica.schema" }] },
+    { op: "link", id: "l", from: "a", to: "b", docs: [{ label: "Tables", file: "master-data.schema" }] },
     { op: "group", id: "g", members: ["a", "b"], docs: [{ file: "website.schema" }] },
   ]).schema;
   const a = s.nodes.find((n) => n.id === "a");
   // the label defaults to the file's name; an empty file is dropped
   assert.deepEqual(a.docs, [{ label: "api", file: "specs/api.schema" }, { label: "pages", file: "pages.schema" }]);
   assert.equal("docs" in s.nodes.find((n) => n.id === "b"), false);
-  assert.deepEqual(s.links[0].docs, [{ label: "Tables", file: "anagrafica.schema" }]);
+  assert.deepEqual(s.links[0].docs, [{ label: "Tables", file: "master-data.schema" }]);
   assert.deepEqual(s.groups[0].docs, [{ label: "website", file: "website.schema" }]);
   // they survive a round trip through a file
   const f = newFile("software", "t");
@@ -257,7 +257,7 @@ test("links to other documents: on objects, links and groups, cleaned, set and c
   assert.deepEqual(normalizeFile(JSON.parse(serializeFile(f))).schema, s);
   const text = describe(s);
   assert.match(text, /documenti collegati.*"api" specs\/api\.schema/);
-  assert.match(text, /"Tables" anagrafica\.schema/);
+  assert.match(text, /"Tables" master-data\.schema/);
   // set replaces the list; [] and null take it away
   s = applyOps(s, [{ op: "set", id: "a", docs: [{ label: "Only", file: "x.schema" }] }, { op: "set", id: "l", docs: [] }, { op: "set", id: "g", docs: null }]).schema;
   assert.deepEqual(s.nodes.find((n) => n.id === "a").docs, [{ label: "Only", file: "x.schema" }]);

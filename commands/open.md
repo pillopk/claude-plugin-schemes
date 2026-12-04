@@ -1,10 +1,10 @@
 ---
-description: Apre l'editor Schemes (chiede prima la cartella del progetto), opzionalmente su uno schema
+description: Opens the Schemes editor (asks for the project folder first), optionally on a scheme
 argument-hint: "[schema.schema | new]"
 ---
 
-Apri l'editor Schemes seguendo la skill `schemes`.
+Open the Schemes editor following the `schemes` skill.
 
-1. Chiama `schemes_project` senza argomenti. Se non c'è una cartella attiva, chiedimi quale usare (AskUserQuestion: come opzione consigliata l'ultima usata, altrimenti una cartella `schemes` nella cartella di lavoro), poi richiama `schemes_project` con la mia risposta, `create=true` se la cartella va creata, e una `label` breve per questa chat.
-2. Se ho indicato qualcosa — "$ARGUMENTS" — apri quello schema con `schemes_open` (`new` = nuovo schema a griglia); altrimenti chiama `schemes_tabs` e dimmi brevemente cosa c'è.
-3. Dammi l'indirizzo dell'editor e aprilo nel browser integrato se puoi.
+1. Call `schemes_project` with no arguments. If there is no active folder, ask me which one to use (AskUserQuestion: the last one used as the recommended option, otherwise a `schemes` folder in the working folder), then call `schemes_project` again with my answer, `create=true` if the folder has to be created, and a short `label` for this chat.
+2. If I specified something — "$ARGUMENTS" — open that scheme with `schemes_open` (`new` = a new grid scheme); otherwise call `schemes_tabs` and tell me briefly what is there.
+3. Give me the editor address and open it in the built-in browser if you can.

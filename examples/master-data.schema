@@ -1,44 +1,44 @@
 {
-  "name": "anagrafica",
+  "name": "master-data",
   "type": "relational",
   "version": 1,
   "created": "2026-12-03T15:39:26.512Z",
   "modified": "2026-12-03T16:23:29.440Z",
   "schema": {
-    "description": "Schema di prova: l'anagrafica di clienti, fornitori e prodotti.\n\n- Soggetto è l'anagrafica comune (ragione sociale, partita IVA, codice fiscale, recapiti); Cliente, Fornitore e Agente sono i suoi ruoli, ognuno con i suoi dati commerciali.\n- Ogni soggetto ha più indirizzi, contatti e conti bancari.\n- Prodotto con categoria (ad albero), unità di misura e aliquota IVA; i prezzi di vendita stanno nei listini (anche a scaglioni), quelli di acquisto in Prodotto del fornitore.\n- Tabelle di supporto: nazioni, valute, condizioni di pagamento, categorie.\n\nLegenda: il tipo di ogni campo (chiave primaria, chiave esterna, testo, codice, numero, importo, data, sì/no, elenco di valori…). Le frecce vanno da ogni chiave esterna all'entità a cui punta.",
+    "description": "Test scheme: the master data of customers, suppliers and products.\n\n- Party holds the shared master data (company name, VAT number, tax code, contact details); Customer, Supplier and Agent are its roles, each with its own commercial data.\n- Each party has several addresses, contacts and bank accounts.\n- Product with a category (a tree), a unit of measure and a VAT rate; the selling prices are in the price lists (also with quantity breaks), the purchase prices in Supplier product.\n- Support tables: countries, currencies, payment terms, categories.\n\nLegend: the type of each field (primary key, foreign key, text, code, number, amount, date, yes/no, list of values…). The arrows go from each foreign key to the entity it points to.",
     "props": [
       {
         "color": "#ffc000",
         "icon": "key-fill",
-        "label": "Chiave primaria"
+        "label": "Primary key"
       },
       {
         "color": "#5b9bd5",
         "icon": "link-45deg",
-        "label": "Chiave esterna",
+        "label": "Foreign key",
         "type": "int"
       },
       {
         "color": "#ff6b9a",
         "icon": "list-ul",
-        "label": "Elenco di valori"
+        "label": "List of values"
       },
       {
         "color": "#7f589d",
         "icon": "fonts",
-        "label": "Testo",
+        "label": "Text",
         "type": "string(200)"
       },
       {
         "color": "#a5a5a5",
         "icon": "hash",
-        "label": "Codice",
+        "label": "Code",
         "type": "string(8)"
       },
       {
         "color": "#7030a0",
         "icon": "toggle-on",
-        "label": "Sì / No"
+        "label": "Yes / No"
       },
       {
         "color": "#00b0f0",
@@ -48,418 +48,418 @@
       {
         "color": "#00b0f0",
         "icon": "telephone",
-        "label": "Telefono"
+        "label": "Phone"
       },
       {
         "color": "#ed7d31",
         "icon": "calendar3",
-        "label": "Data",
+        "label": "Date",
         "type": "datetime"
       },
       {
         "color": "#70ad47",
         "icon": "percent",
-        "label": "Percentuale"
+        "label": "Percentage"
       },
       {
         "color": "#70ad47",
         "icon": "currency-euro",
-        "label": "Importo",
+        "label": "Amount",
         "type": "decimal(18,2)"
       },
       {
         "color": "#70ad47",
         "icon": "123",
-        "label": "Numero",
+        "label": "Number",
         "type": "int"
       },
       {
         "color": "#a5a5a5",
         "icon": "upc-scan",
-        "label": "Codice a barre"
+        "label": "Barcode"
       }
     ],
     "entities": [
       {
-        "id": "indirizzo",
+        "id": "address",
         "x": 0,
         "y": 0,
         "w": 9,
         "h": 13,
-        "title": "Indirizzo",
+        "title": "Address",
         "color": "#5b9bd5",
         "properties": [
           {
-            "id": "indirizzo.0",
+            "id": "address.0",
             "name": "id",
             "color": "#ffc000",
             "icon": "key-fill",
             "type": "int"
           },
           {
-            "id": "indirizzo.1",
-            "name": "soggetto_id",
+            "id": "address.1",
+            "name": "party_id",
             "color": "#5b9bd5",
             "icon": "link-45deg",
             "type": "int"
           },
           {
-            "id": "indirizzo.2",
-            "name": "tipo (legale / fatturazione / spedizione)",
+            "id": "address.2",
+            "name": "type (registered office / billing / shipping)",
             "color": "#ff6b9a",
             "icon": "list-ul",
             "type": "byte"
           },
           {
-            "id": "indirizzo.3",
-            "name": "via e numero civico",
+            "id": "address.3",
+            "name": "street and number",
             "color": "#7f589d",
             "icon": "fonts",
             "type": "string(200)"
           },
           {
-            "id": "indirizzo.4",
-            "name": "CAP",
+            "id": "address.4",
+            "name": "postcode",
             "color": "#a5a5a5",
             "icon": "hash",
             "type": "string(8)"
           },
           {
-            "id": "indirizzo.5",
-            "name": "città",
+            "id": "address.5",
+            "name": "city",
             "color": "#7f589d",
             "icon": "fonts",
             "type": "string(200)"
           },
           {
-            "id": "indirizzo.6",
-            "name": "provincia",
+            "id": "address.6",
+            "name": "province",
             "color": "#a5a5a5",
             "icon": "hash",
             "type": "string(8)"
           },
           {
-            "id": "indirizzo.7",
-            "name": "nazione_id",
+            "id": "address.7",
+            "name": "country_id",
             "color": "#5b9bd5",
             "icon": "link-45deg",
             "type": "int"
           },
           {
-            "id": "indirizzo.8",
-            "name": "predefinito",
+            "id": "address.8",
+            "name": "default",
             "color": "#7030a0",
             "icon": "toggle-on",
             "type": "bool"
           }
         ],
-        "note": "Più indirizzi per soggetto: sede legale, fatturazione, spedizione."
+        "note": "Several addresses per party: registered office, billing, shipping."
       },
       {
-        "id": "contatto",
+        "id": "contact",
         "x": 0,
         "y": 16,
         "w": 9,
         "h": 11,
-        "title": "Contatto",
+        "title": "Contact",
         "color": "#5b9bd5",
         "properties": [
           {
-            "id": "contatto.0",
+            "id": "contact.0",
             "name": "id",
             "color": "#ffc000",
             "icon": "key-fill",
             "type": "int"
           },
           {
-            "id": "contatto.1",
-            "name": "soggetto_id",
+            "id": "contact.1",
+            "name": "party_id",
             "color": "#5b9bd5",
             "icon": "link-45deg",
             "type": "int"
           },
           {
-            "id": "contatto.2",
-            "name": "nome",
+            "id": "contact.2",
+            "name": "first name",
             "color": "#7f589d",
             "icon": "fonts",
             "type": "string(200)"
           },
           {
-            "id": "contatto.3",
-            "name": "cognome",
+            "id": "contact.3",
+            "name": "last name",
             "color": "#7f589d",
             "icon": "fonts",
             "type": "string(200)"
           },
           {
-            "id": "contatto.4",
-            "name": "ruolo",
+            "id": "contact.4",
+            "name": "role",
             "color": "#7f589d",
             "icon": "fonts",
             "type": "string(200)"
           },
           {
-            "id": "contatto.5",
+            "id": "contact.5",
             "name": "email",
             "color": "#00b0f0",
             "icon": "envelope",
             "type": "string(254)?"
           },
           {
-            "id": "contatto.6",
-            "name": "telefono",
+            "id": "contact.6",
+            "name": "phone",
             "color": "#00b0f0",
             "icon": "telephone",
             "type": "string(30)?"
           },
           {
-            "id": "contatto.7",
-            "name": "principale",
+            "id": "contact.7",
+            "name": "primary",
             "color": "#7030a0",
             "icon": "toggle-on",
             "type": "bool"
           }
         ],
-        "note": "Le persone di riferimento di un cliente o di un fornitore."
+        "note": "The contact people of a customer or a supplier."
       },
       {
-        "id": "conto",
+        "id": "bankaccount",
         "x": 0,
         "y": 31,
         "w": 9,
         "h": 9,
-        "title": "Conto bancario",
+        "title": "Bank account",
         "color": "#5b9bd5",
         "properties": [
           {
-            "id": "conto.0",
+            "id": "bankaccount.0",
             "name": "id",
             "color": "#ffc000",
             "icon": "key-fill",
             "type": "int"
           },
           {
-            "id": "conto.1",
-            "name": "soggetto_id",
+            "id": "bankaccount.1",
+            "name": "party_id",
             "color": "#5b9bd5",
             "icon": "link-45deg",
             "type": "int"
           },
           {
-            "id": "conto.2",
-            "name": "banca",
+            "id": "bankaccount.2",
+            "name": "bank",
             "color": "#7f589d",
             "icon": "fonts",
             "type": "string(200)"
           },
           {
-            "id": "conto.3",
+            "id": "bankaccount.3",
             "name": "IBAN",
             "color": "#a5a5a5",
             "icon": "hash",
             "type": "string(8)"
           },
           {
-            "id": "conto.4",
+            "id": "bankaccount.4",
             "name": "BIC / SWIFT",
             "color": "#a5a5a5",
             "icon": "hash",
             "type": "string(8)"
           },
           {
-            "id": "conto.5",
-            "name": "predefinito",
+            "id": "bankaccount.5",
+            "name": "default",
             "color": "#7030a0",
             "icon": "toggle-on",
             "type": "bool"
           }
         ],
-        "note": "Per i pagamenti ai fornitori e gli incassi dai clienti."
+        "note": "For payments to suppliers and collections from customers."
       },
       {
-        "id": "soggetto",
+        "id": "party",
         "x": 15,
         "y": 0,
         "w": 9,
         "h": 18,
-        "title": "Soggetto",
+        "title": "Party",
         "color": "#4472c4",
         "properties": [
           {
-            "id": "soggetto.0",
+            "id": "party.0",
             "name": "id",
             "color": "#ffc000",
             "icon": "key-fill",
             "type": "int"
           },
           {
-            "id": "soggetto.1",
-            "name": "tipo (persona fisica / giuridica)",
+            "id": "party.1",
+            "name": "type (individual / company)",
             "color": "#ff6b9a",
             "icon": "list-ul",
             "type": "byte"
           },
           {
-            "id": "soggetto.2",
-            "name": "ragione sociale",
+            "id": "party.2",
+            "name": "company name",
             "color": "#7f589d",
             "icon": "fonts",
             "type": "string(200)"
           },
           {
-            "id": "soggetto.3",
-            "name": "nome",
+            "id": "party.3",
+            "name": "first name",
             "color": "#7f589d",
             "icon": "fonts",
             "type": "string(200)"
           },
           {
-            "id": "soggetto.4",
-            "name": "cognome",
+            "id": "party.4",
+            "name": "last name",
             "color": "#7f589d",
             "icon": "fonts",
             "type": "string(200)"
           },
           {
-            "id": "soggetto.5",
-            "name": "partita IVA",
+            "id": "party.5",
+            "name": "VAT number",
             "color": "#a5a5a5",
             "icon": "hash",
             "type": "string(8)"
           },
           {
-            "id": "soggetto.6",
-            "name": "codice fiscale",
+            "id": "party.6",
+            "name": "tax code",
             "color": "#a5a5a5",
             "icon": "hash",
             "type": "string(8)"
           },
           {
-            "id": "soggetto.7",
-            "name": "codice SDI",
+            "id": "party.7",
+            "name": "SDI code",
             "color": "#a5a5a5",
             "icon": "hash",
             "type": "string(8)"
           },
           {
-            "id": "soggetto.8",
-            "name": "PEC",
+            "id": "party.8",
+            "name": "certified email (PEC)",
             "color": "#00b0f0",
             "icon": "envelope",
             "type": "string(254)?"
           },
           {
-            "id": "soggetto.9",
+            "id": "party.9",
             "name": "email",
             "color": "#00b0f0",
             "icon": "envelope",
             "type": "string(254)?"
           },
           {
-            "id": "soggetto.10",
-            "name": "telefono",
+            "id": "party.10",
+            "name": "phone",
             "color": "#00b0f0",
             "icon": "telephone",
             "type": "string(30)?"
           },
           {
-            "id": "soggetto.11",
-            "name": "nazione_id",
+            "id": "party.11",
+            "name": "country_id",
             "color": "#5b9bd5",
             "icon": "link-45deg",
             "type": "int"
           },
           {
-            "id": "soggetto.12",
-            "name": "attivo",
+            "id": "party.12",
+            "name": "active",
             "color": "#7030a0",
             "icon": "toggle-on",
             "type": "bool"
           },
           {
-            "id": "soggetto.13",
-            "name": "creato il",
+            "id": "party.13",
+            "name": "created on",
             "color": "#ed7d31",
             "icon": "calendar3",
             "type": "datetime"
           }
         ],
-        "note": "L'anagrafica comune: un soggetto può essere cliente, fornitore o agente (anche più ruoli)."
+        "note": "The shared master data: a party can be a customer, a supplier or an agent (even more than one role)."
       },
       {
-        "id": "agente",
+        "id": "agent",
         "x": 15,
         "y": 21,
         "w": 9,
         "h": 7,
-        "title": "Agente",
+        "title": "Agent",
         "color": "#4472c4",
         "properties": [
           {
-            "id": "agente.0",
+            "id": "agent.0",
             "name": "id",
             "color": "#ffc000",
             "icon": "key-fill",
             "type": "int"
           },
           {
-            "id": "agente.1",
-            "name": "soggetto_id",
+            "id": "agent.1",
+            "name": "party_id",
             "color": "#5b9bd5",
             "icon": "link-45deg",
             "type": "int"
           },
           {
-            "id": "agente.2",
-            "name": "codice agente",
+            "id": "agent.2",
+            "name": "agent code",
             "color": "#a5a5a5",
             "icon": "hash",
             "type": "string(8)"
           },
           {
-            "id": "agente.3",
-            "name": "provvigione",
+            "id": "agent.3",
+            "name": "commission",
             "color": "#70ad47",
             "icon": "percent",
             "type": "decimal(5,2)"
           }
         ],
-        "note": "Chi segue i clienti; ha una provvigione."
+        "note": "Who looks after the customers; earns a commission."
       },
       {
-        "id": "nazione",
+        "id": "country",
         "x": 15,
         "y": 31,
         "w": 9,
         "h": 6,
-        "title": "Nazione",
+        "title": "Country",
         "color": "#7f7f7f",
         "properties": [
           {
-            "id": "nazione.0",
+            "id": "country.0",
             "name": "id",
             "color": "#ffc000",
             "icon": "key-fill",
             "type": "int"
           },
           {
-            "id": "nazione.1",
-            "name": "codice ISO",
+            "id": "country.1",
+            "name": "ISO code",
             "color": "#a5a5a5",
             "icon": "hash",
             "type": "string(8)"
           },
           {
-            "id": "nazione.2",
-            "name": "nome",
+            "id": "country.2",
+            "name": "name",
             "color": "#7f589d",
             "icon": "fonts",
             "type": "string(200)"
           },
           {
-            "id": "nazione.3",
-            "name": "UE",
+            "id": "country.3",
+            "name": "EU",
             "color": "#7030a0",
             "icon": "toggle-on",
             "type": "bool"
@@ -467,174 +467,174 @@
         ]
       },
       {
-        "id": "cliente",
+        "id": "customer",
         "x": 30,
         "y": 0,
         "w": 9,
         "h": 13,
-        "title": "Cliente",
+        "title": "Customer",
         "color": "#4472c4",
         "properties": [
           {
-            "id": "cliente.0",
+            "id": "customer.0",
             "name": "id",
             "color": "#ffc000",
             "icon": "key-fill",
             "type": "int"
           },
           {
-            "id": "cliente.1",
-            "name": "soggetto_id",
+            "id": "customer.1",
+            "name": "party_id",
             "color": "#5b9bd5",
             "icon": "link-45deg",
             "type": "int"
           },
           {
-            "id": "cliente.2",
-            "name": "codice cliente",
+            "id": "customer.2",
+            "name": "customer code",
             "color": "#a5a5a5",
             "icon": "hash",
             "type": "string(8)"
           },
           {
-            "id": "cliente.3",
-            "name": "categoria_id",
+            "id": "customer.3",
+            "name": "category_id",
             "color": "#5b9bd5",
             "icon": "link-45deg",
             "type": "int"
           },
           {
-            "id": "cliente.4",
-            "name": "listino_id",
+            "id": "customer.4",
+            "name": "price_list_id",
             "color": "#5b9bd5",
             "icon": "link-45deg",
             "type": "int"
           },
           {
-            "id": "cliente.5",
-            "name": "pagamento_id",
+            "id": "customer.5",
+            "name": "payment_terms_id",
             "color": "#5b9bd5",
             "icon": "link-45deg",
             "type": "int"
           },
           {
-            "id": "cliente.6",
-            "name": "agente_id",
+            "id": "customer.6",
+            "name": "agent_id",
             "color": "#5b9bd5",
             "icon": "link-45deg",
             "type": "int"
           },
           {
-            "id": "cliente.7",
-            "name": "fido",
+            "id": "customer.7",
+            "name": "credit limit",
             "color": "#70ad47",
             "icon": "currency-euro",
             "type": "decimal(18,2)"
           },
           {
-            "id": "cliente.8",
-            "name": "sconto",
+            "id": "customer.8",
+            "name": "discount",
             "color": "#70ad47",
             "icon": "percent",
             "type": "decimal(5,2)"
           },
           {
-            "id": "cliente.9",
-            "name": "bloccato",
+            "id": "customer.9",
+            "name": "blocked",
             "color": "#7030a0",
             "icon": "toggle-on",
             "type": "bool"
           }
         ],
-        "note": "Il ruolo di cliente di un soggetto: condizioni commerciali di vendita."
+        "note": "A party's customer role: the commercial terms of sale."
       },
       {
-        "id": "fornitore",
+        "id": "supplier",
         "x": 30,
         "y": 17,
         "w": 9,
         "h": 10,
-        "title": "Fornitore",
+        "title": "Supplier",
         "color": "#4472c4",
         "properties": [
           {
-            "id": "fornitore.0",
+            "id": "supplier.0",
             "name": "id",
             "color": "#ffc000",
             "icon": "key-fill",
             "type": "int"
           },
           {
-            "id": "fornitore.1",
-            "name": "soggetto_id",
+            "id": "supplier.1",
+            "name": "party_id",
             "color": "#5b9bd5",
             "icon": "link-45deg",
             "type": "int"
           },
           {
-            "id": "fornitore.2",
-            "name": "codice fornitore",
+            "id": "supplier.2",
+            "name": "supplier code",
             "color": "#a5a5a5",
             "icon": "hash",
             "type": "string(8)"
           },
           {
-            "id": "fornitore.3",
-            "name": "categoria_id",
+            "id": "supplier.3",
+            "name": "category_id",
             "color": "#5b9bd5",
             "icon": "link-45deg",
             "type": "int"
           },
           {
-            "id": "fornitore.4",
-            "name": "pagamento_id",
+            "id": "supplier.4",
+            "name": "payment_terms_id",
             "color": "#5b9bd5",
             "icon": "link-45deg",
             "type": "int"
           },
           {
-            "id": "fornitore.5",
-            "name": "valuta_id",
+            "id": "supplier.5",
+            "name": "currency_id",
             "color": "#5b9bd5",
             "icon": "link-45deg",
             "type": "int"
           },
           {
-            "id": "fornitore.6",
-            "name": "valutazione (1-5)",
+            "id": "supplier.6",
+            "name": "rating (1-5)",
             "color": "#70ad47",
             "icon": "123",
             "type": "int"
           }
         ],
-        "note": "Il ruolo di fornitore di un soggetto: condizioni di acquisto."
+        "note": "A party's supplier role: the purchase terms."
       },
       {
-        "id": "catcliente",
+        "id": "customercat",
         "x": 45,
         "y": 0,
         "w": 9,
         "h": 5,
-        "title": "Categoria cliente",
+        "title": "Customer category",
         "color": "#70ad47",
         "properties": [
           {
-            "id": "catcliente.0",
+            "id": "customercat.0",
             "name": "id",
             "color": "#ffc000",
             "icon": "key-fill",
             "type": "int"
           },
           {
-            "id": "catcliente.1",
-            "name": "codice",
+            "id": "customercat.1",
+            "name": "code",
             "color": "#a5a5a5",
             "icon": "hash",
             "type": "string(8)"
           },
           {
-            "id": "catcliente.2",
-            "name": "descrizione",
+            "id": "customercat.2",
+            "name": "description",
             "color": "#7f589d",
             "icon": "fonts",
             "type": "string(200)"
@@ -642,85 +642,85 @@
         ]
       },
       {
-        "id": "pagamento",
+        "id": "payterms",
         "x": 45,
         "y": 8,
         "w": 9,
         "h": 9,
-        "title": "Condizione di pagamento",
+        "title": "Payment terms",
         "color": "#7f7f7f",
         "properties": [
           {
-            "id": "pagamento.0",
+            "id": "payterms.0",
             "name": "id",
             "color": "#ffc000",
             "icon": "key-fill",
             "type": "int"
           },
           {
-            "id": "pagamento.1",
-            "name": "codice",
+            "id": "payterms.1",
+            "name": "code",
             "color": "#a5a5a5",
             "icon": "hash",
             "type": "string(8)"
           },
           {
-            "id": "pagamento.2",
-            "name": "descrizione",
+            "id": "payterms.2",
+            "name": "description",
             "color": "#7f589d",
             "icon": "fonts",
             "type": "string(200)"
           },
           {
-            "id": "pagamento.3",
-            "name": "giorni",
+            "id": "payterms.3",
+            "name": "days",
             "color": "#70ad47",
             "icon": "123",
             "type": "int"
           },
           {
-            "id": "pagamento.4",
-            "name": "fine mese",
+            "id": "payterms.4",
+            "name": "end of month",
             "color": "#7030a0",
             "icon": "toggle-on",
             "type": "bool"
           },
           {
-            "id": "pagamento.5",
-            "name": "numero rate",
+            "id": "payterms.5",
+            "name": "number of instalments",
             "color": "#70ad47",
             "icon": "123",
             "type": "int"
           }
         ],
-        "note": "Es. bonifico 30 gg fine mese, RiBa 60/90."
+        "note": "E.g. bank transfer 30 days end of month, bank receipt 60/90 days."
       },
       {
-        "id": "catfornitore",
+        "id": "suppliercat",
         "x": 45,
         "y": 20,
         "w": 9,
         "h": 5,
-        "title": "Categoria fornitore",
+        "title": "Supplier category",
         "color": "#70ad47",
         "properties": [
           {
-            "id": "catfornitore.0",
+            "id": "suppliercat.0",
             "name": "id",
             "color": "#ffc000",
             "icon": "key-fill",
             "type": "int"
           },
           {
-            "id": "catfornitore.1",
-            "name": "codice",
+            "id": "suppliercat.1",
+            "name": "code",
             "color": "#a5a5a5",
             "icon": "hash",
             "type": "string(8)"
           },
           {
-            "id": "catfornitore.2",
-            "name": "descrizione",
+            "id": "suppliercat.2",
+            "name": "description",
             "color": "#7f589d",
             "icon": "fonts",
             "type": "string(200)"
@@ -728,38 +728,38 @@
         ]
       },
       {
-        "id": "valuta",
+        "id": "currency",
         "x": 45,
         "y": 28,
         "w": 9,
         "h": 6,
-        "title": "Valuta",
+        "title": "Currency",
         "color": "#7f7f7f",
         "properties": [
           {
-            "id": "valuta.0",
+            "id": "currency.0",
             "name": "id",
             "color": "#ffc000",
             "icon": "key-fill",
             "type": "int"
           },
           {
-            "id": "valuta.1",
-            "name": "codice ISO",
+            "id": "currency.1",
+            "name": "ISO code",
             "color": "#a5a5a5",
             "icon": "hash",
             "type": "string(8)"
           },
           {
-            "id": "valuta.2",
-            "name": "nome",
+            "id": "currency.2",
+            "name": "name",
             "color": "#7f589d",
             "icon": "fonts",
             "type": "string(200)"
           },
           {
-            "id": "valuta.3",
-            "name": "simbolo",
+            "id": "currency.3",
+            "name": "symbol",
             "color": "#7f589d",
             "icon": "fonts",
             "type": "string(200)"
@@ -767,188 +767,188 @@
         ]
       },
       {
-        "id": "listino",
+        "id": "pricelist",
         "x": 60,
         "y": 0,
         "w": 9,
         "h": 10,
-        "title": "Listino",
+        "title": "Price list",
         "color": "#c55a11",
         "properties": [
           {
-            "id": "listino.0",
+            "id": "pricelist.0",
             "name": "id",
             "color": "#ffc000",
             "icon": "key-fill",
             "type": "int"
           },
           {
-            "id": "listino.1",
-            "name": "codice",
+            "id": "pricelist.1",
+            "name": "code",
             "color": "#a5a5a5",
             "icon": "hash",
             "type": "string(8)"
           },
           {
-            "id": "listino.2",
-            "name": "descrizione",
+            "id": "pricelist.2",
+            "name": "description",
             "color": "#7f589d",
             "icon": "fonts",
             "type": "string(200)"
           },
           {
-            "id": "listino.3",
-            "name": "valuta_id",
+            "id": "pricelist.3",
+            "name": "currency_id",
             "color": "#5b9bd5",
             "icon": "link-45deg",
             "type": "int"
           },
           {
-            "id": "listino.4",
-            "name": "IVA inclusa",
+            "id": "pricelist.4",
+            "name": "VAT included",
             "color": "#7030a0",
             "icon": "toggle-on",
             "type": "bool"
           },
           {
-            "id": "listino.5",
-            "name": "valido dal",
+            "id": "pricelist.5",
+            "name": "valid from",
             "color": "#ed7d31",
             "icon": "calendar3",
             "type": "datetime"
           },
           {
-            "id": "listino.6",
-            "name": "valido al",
+            "id": "pricelist.6",
+            "name": "valid to",
             "color": "#ed7d31",
             "icon": "calendar3",
             "type": "datetime"
           }
         ],
-        "note": "I prezzi di vendita: un listino per tipo di cliente o per periodo."
+        "note": "The selling prices: one price list per customer type or per period."
       },
       {
-        "id": "prezzo",
+        "id": "listprice",
         "x": 60,
         "y": 14,
         "w": 9,
         "h": 9,
-        "title": "Prezzo di listino",
+        "title": "List price",
         "color": "#c55a11",
         "properties": [
           {
-            "id": "prezzo.0",
+            "id": "listprice.0",
             "name": "id",
             "color": "#ffc000",
             "icon": "key-fill",
             "type": "int"
           },
           {
-            "id": "prezzo.1",
-            "name": "listino_id",
+            "id": "listprice.1",
+            "name": "price_list_id",
             "color": "#5b9bd5",
             "icon": "link-45deg",
             "type": "int"
           },
           {
-            "id": "prezzo.2",
-            "name": "prodotto_id",
+            "id": "listprice.2",
+            "name": "product_id",
             "color": "#5b9bd5",
             "icon": "link-45deg",
             "type": "int"
           },
           {
-            "id": "prezzo.3",
-            "name": "prezzo",
+            "id": "listprice.3",
+            "name": "price",
             "color": "#70ad47",
             "icon": "currency-euro",
             "type": "decimal(18,2)"
           },
           {
-            "id": "prezzo.4",
-            "name": "quantità minima",
+            "id": "listprice.4",
+            "name": "minimum quantity",
             "color": "#70ad47",
             "icon": "123",
             "type": "int"
           }
         ],
-        "note": "Un prodotto in un listino, anche a scaglioni di quantità."
+        "note": "A product in a price list, also with quantity breaks."
       },
       {
-        "id": "prodotto",
+        "id": "product",
         "x": 75,
         "y": 0,
         "w": 9,
         "h": 12,
-        "title": "Prodotto",
+        "title": "Product",
         "color": "#ed7d31",
         "properties": [
           {
-            "id": "prodotto.0",
+            "id": "product.0",
             "name": "id",
             "color": "#ffc000",
             "icon": "key-fill",
             "type": "int"
           },
           {
-            "id": "prodotto.1",
-            "name": "codice",
+            "id": "product.1",
+            "name": "code",
             "color": "#a5a5a5",
             "icon": "hash",
             "type": "string(8)"
           },
           {
-            "id": "prodotto.2",
-            "name": "descrizione",
+            "id": "product.2",
+            "name": "description",
             "color": "#7f589d",
             "icon": "fonts",
             "type": "string(200)"
           },
           {
-            "id": "prodotto.3",
-            "name": "categoria_id",
+            "id": "product.3",
+            "name": "category_id",
             "color": "#5b9bd5",
             "icon": "link-45deg",
             "type": "int"
           },
           {
-            "id": "prodotto.4",
-            "name": "unità_id",
+            "id": "product.4",
+            "name": "unit_id",
             "color": "#5b9bd5",
             "icon": "link-45deg",
             "type": "int"
           },
           {
-            "id": "prodotto.5",
-            "name": "iva_id",
+            "id": "product.5",
+            "name": "vat_rate_id",
             "color": "#5b9bd5",
             "icon": "link-45deg",
             "type": "int"
           },
           {
-            "id": "prodotto.6",
+            "id": "product.6",
             "name": "EAN",
             "color": "#a5a5a5",
             "icon": "upc-scan",
             "type": "char(13)?"
           },
           {
-            "id": "prodotto.7",
-            "name": "peso (kg)",
+            "id": "product.7",
+            "name": "weight (kg)",
             "color": "#70ad47",
             "icon": "123",
             "type": "int"
           },
           {
-            "id": "prodotto.8",
-            "name": "prezzo base",
+            "id": "product.8",
+            "name": "base price",
             "color": "#70ad47",
             "icon": "currency-euro",
             "type": "decimal(18,2)"
           },
           {
-            "id": "prodotto.9",
-            "name": "attivo",
+            "id": "product.9",
+            "name": "active",
             "color": "#7030a0",
             "icon": "toggle-on",
             "type": "bool"
@@ -956,132 +956,132 @@
         ]
       },
       {
-        "id": "prodfornitore",
+        "id": "supplierproduct",
         "x": 75,
         "y": 15,
         "w": 9,
         "h": 10,
-        "title": "Prodotto del fornitore",
+        "title": "Supplier product",
         "color": "#ed7d31",
         "properties": [
           {
-            "id": "prodfornitore.0",
+            "id": "supplierproduct.0",
             "name": "id",
             "color": "#ffc000",
             "icon": "key-fill",
             "type": "int"
           },
           {
-            "id": "prodfornitore.1",
-            "name": "prodotto_id",
+            "id": "supplierproduct.1",
+            "name": "product_id",
             "color": "#5b9bd5",
             "icon": "link-45deg",
             "type": "int"
           },
           {
-            "id": "prodfornitore.2",
-            "name": "fornitore_id",
+            "id": "supplierproduct.2",
+            "name": "supplier_id",
             "color": "#5b9bd5",
             "icon": "link-45deg",
             "type": "int"
           },
           {
-            "id": "prodfornitore.3",
-            "name": "codice articolo fornitore",
+            "id": "supplierproduct.3",
+            "name": "supplier item code",
             "color": "#a5a5a5",
             "icon": "hash",
             "type": "string(8)"
           },
           {
-            "id": "prodfornitore.4",
-            "name": "prezzo di acquisto",
+            "id": "supplierproduct.4",
+            "name": "purchase price",
             "color": "#70ad47",
             "icon": "currency-euro",
             "type": "decimal(18,2)"
           },
           {
-            "id": "prodfornitore.5",
-            "name": "giorni di consegna",
+            "id": "supplierproduct.5",
+            "name": "delivery days",
             "color": "#70ad47",
             "icon": "123",
             "type": "int"
           },
           {
-            "id": "prodfornitore.6",
-            "name": "preferito",
+            "id": "supplierproduct.6",
+            "name": "preferred",
             "color": "#7030a0",
             "icon": "toggle-on",
             "type": "bool"
           }
         ],
-        "note": "Da chi si compra un prodotto: codice e prezzo del fornitore."
+        "note": "Who a product is bought from: the supplier's code and price."
       },
       {
-        "id": "catprodotto",
+        "id": "productcat",
         "x": 90,
         "y": 0,
         "w": 9,
         "h": 7,
-        "title": "Categoria prodotto",
+        "title": "Product category",
         "color": "#70ad47",
         "properties": [
           {
-            "id": "catprodotto.0",
+            "id": "productcat.0",
             "name": "id",
             "color": "#ffc000",
             "icon": "key-fill",
             "type": "int"
           },
           {
-            "id": "catprodotto.1",
-            "name": "codice",
+            "id": "productcat.1",
+            "name": "code",
             "color": "#a5a5a5",
             "icon": "hash",
             "type": "string(8)"
           },
           {
-            "id": "catprodotto.2",
-            "name": "descrizione",
+            "id": "productcat.2",
+            "name": "description",
             "color": "#7f589d",
             "icon": "fonts",
             "type": "string(200)"
           },
           {
-            "id": "catprodotto.3",
-            "name": "padre_id",
+            "id": "productcat.3",
+            "name": "parent_id",
             "color": "#5b9bd5",
             "icon": "link-45deg",
             "type": "int"
           }
         ],
-        "note": "Ad albero: una categoria può stare dentro un'altra."
+        "note": "A tree: a category can sit inside another one."
       },
       {
-        "id": "unita",
+        "id": "unit",
         "x": 90,
         "y": 11,
         "w": 9,
         "h": 5,
-        "title": "Unità di misura",
+        "title": "Unit of measure",
         "color": "#7f7f7f",
         "properties": [
           {
-            "id": "unita.0",
+            "id": "unit.0",
             "name": "id",
             "color": "#ffc000",
             "icon": "key-fill",
             "type": "int"
           },
           {
-            "id": "unita.1",
-            "name": "codice",
+            "id": "unit.1",
+            "name": "code",
             "color": "#a5a5a5",
             "icon": "hash",
             "type": "string(8)"
           },
           {
-            "id": "unita.2",
-            "name": "descrizione",
+            "id": "unit.2",
+            "name": "description",
             "color": "#7f589d",
             "icon": "fonts",
             "type": "string(200)"
@@ -1089,45 +1089,45 @@
         ]
       },
       {
-        "id": "iva",
+        "id": "vatrate",
         "x": 90,
         "y": 19,
         "w": 9,
         "h": 7,
-        "title": "Aliquota IVA",
+        "title": "VAT rate",
         "color": "#7f7f7f",
         "properties": [
           {
-            "id": "iva.0",
+            "id": "vatrate.0",
             "name": "id",
             "color": "#ffc000",
             "icon": "key-fill",
             "type": "int"
           },
           {
-            "id": "iva.1",
-            "name": "codice",
+            "id": "vatrate.1",
+            "name": "code",
             "color": "#a5a5a5",
             "icon": "hash",
             "type": "string(8)"
           },
           {
-            "id": "iva.2",
-            "name": "percentuale",
+            "id": "vatrate.2",
+            "name": "percentage",
             "color": "#70ad47",
             "icon": "percent",
             "type": "decimal(5,2)"
           },
           {
-            "id": "iva.3",
-            "name": "descrizione",
+            "id": "vatrate.3",
+            "name": "description",
             "color": "#7f589d",
             "icon": "fonts",
             "type": "string(200)"
           },
           {
-            "id": "iva.4",
-            "name": "natura (esenzioni)",
+            "id": "vatrate.4",
+            "name": "exemption type",
             "color": "#ff6b9a",
             "icon": "list-ul",
             "type": "string(4)?"
@@ -1139,11 +1139,11 @@
       {
         "id": "link-1",
         "from": {
-          "id": "indirizzo.1",
+          "id": "address.1",
           "side": "r"
         },
         "to": {
-          "id": "soggetto",
+          "id": "party",
           "side": "l"
         },
         "label": "",
@@ -1154,11 +1154,11 @@
       {
         "id": "link-2",
         "from": {
-          "id": "indirizzo.7",
+          "id": "address.7",
           "side": "r"
         },
         "to": {
-          "id": "nazione",
+          "id": "country",
           "side": "l"
         },
         "label": "",
@@ -1169,11 +1169,11 @@
       {
         "id": "link-3",
         "from": {
-          "id": "contatto.1",
+          "id": "contact.1",
           "side": "r"
         },
         "to": {
-          "id": "soggetto",
+          "id": "party",
           "side": "l"
         },
         "label": "",
@@ -1184,11 +1184,11 @@
       {
         "id": "link-4",
         "from": {
-          "id": "conto.1",
+          "id": "bankaccount.1",
           "side": "r"
         },
         "to": {
-          "id": "soggetto",
+          "id": "party",
           "side": "l"
         },
         "label": "",
@@ -1199,11 +1199,11 @@
       {
         "id": "link-5",
         "from": {
-          "id": "soggetto.11",
+          "id": "party.11",
           "side": "r"
         },
         "to": {
-          "id": "nazione",
+          "id": "country",
           "side": "r"
         },
         "label": "",
@@ -1214,11 +1214,11 @@
       {
         "id": "link-6",
         "from": {
-          "id": "agente.1",
+          "id": "agent.1",
           "side": "r"
         },
         "to": {
-          "id": "soggetto",
+          "id": "party",
           "side": "r"
         },
         "label": "",
@@ -1229,11 +1229,11 @@
       {
         "id": "link-7",
         "from": {
-          "id": "cliente.1",
+          "id": "customer.1",
           "side": "l"
         },
         "to": {
-          "id": "soggetto",
+          "id": "party",
           "side": "r"
         },
         "label": "",
@@ -1244,11 +1244,11 @@
       {
         "id": "link-8",
         "from": {
-          "id": "cliente.3",
+          "id": "customer.3",
           "side": "r"
         },
         "to": {
-          "id": "catcliente",
+          "id": "customercat",
           "side": "l"
         },
         "label": "",
@@ -1259,11 +1259,11 @@
       {
         "id": "link-9",
         "from": {
-          "id": "cliente.4",
+          "id": "customer.4",
           "side": "r"
         },
         "to": {
-          "id": "listino",
+          "id": "pricelist",
           "side": "l"
         },
         "label": "",
@@ -1274,11 +1274,11 @@
       {
         "id": "link-10",
         "from": {
-          "id": "cliente.5",
+          "id": "customer.5",
           "side": "r"
         },
         "to": {
-          "id": "pagamento",
+          "id": "payterms",
           "side": "l"
         },
         "label": "",
@@ -1289,11 +1289,11 @@
       {
         "id": "link-11",
         "from": {
-          "id": "cliente.6",
+          "id": "customer.6",
           "side": "l"
         },
         "to": {
-          "id": "agente",
+          "id": "agent",
           "side": "r"
         },
         "label": "",
@@ -1304,11 +1304,11 @@
       {
         "id": "link-12",
         "from": {
-          "id": "fornitore.1",
+          "id": "supplier.1",
           "side": "l"
         },
         "to": {
-          "id": "soggetto",
+          "id": "party",
           "side": "r"
         },
         "label": "",
@@ -1319,11 +1319,11 @@
       {
         "id": "link-13",
         "from": {
-          "id": "fornitore.3",
+          "id": "supplier.3",
           "side": "r"
         },
         "to": {
-          "id": "catfornitore",
+          "id": "suppliercat",
           "side": "l"
         },
         "label": "",
@@ -1334,11 +1334,11 @@
       {
         "id": "link-14",
         "from": {
-          "id": "fornitore.4",
+          "id": "supplier.4",
           "side": "r"
         },
         "to": {
-          "id": "pagamento",
+          "id": "payterms",
           "side": "l"
         },
         "label": "",
@@ -1349,11 +1349,11 @@
       {
         "id": "link-15",
         "from": {
-          "id": "fornitore.5",
+          "id": "supplier.5",
           "side": "r"
         },
         "to": {
-          "id": "valuta",
+          "id": "currency",
           "side": "l"
         },
         "label": "",
@@ -1364,11 +1364,11 @@
       {
         "id": "link-16",
         "from": {
-          "id": "listino.3",
+          "id": "pricelist.3",
           "side": "l"
         },
         "to": {
-          "id": "valuta",
+          "id": "currency",
           "side": "r"
         },
         "label": "",
@@ -1379,11 +1379,11 @@
       {
         "id": "link-17",
         "from": {
-          "id": "prezzo.1",
+          "id": "listprice.1",
           "side": "r"
         },
         "to": {
-          "id": "listino",
+          "id": "pricelist",
           "side": "r"
         },
         "label": "",
@@ -1394,11 +1394,11 @@
       {
         "id": "link-18",
         "from": {
-          "id": "prezzo.2",
+          "id": "listprice.2",
           "side": "r"
         },
         "to": {
-          "id": "prodotto",
+          "id": "product",
           "side": "l"
         },
         "label": "",
@@ -1409,11 +1409,11 @@
       {
         "id": "link-19",
         "from": {
-          "id": "prodotto.3",
+          "id": "product.3",
           "side": "r"
         },
         "to": {
-          "id": "catprodotto",
+          "id": "productcat",
           "side": "l"
         },
         "label": "",
@@ -1424,11 +1424,11 @@
       {
         "id": "link-20",
         "from": {
-          "id": "prodotto.4",
+          "id": "product.4",
           "side": "r"
         },
         "to": {
-          "id": "unita",
+          "id": "unit",
           "side": "l"
         },
         "label": "",
@@ -1439,11 +1439,11 @@
       {
         "id": "link-21",
         "from": {
-          "id": "prodotto.5",
+          "id": "product.5",
           "side": "r"
         },
         "to": {
-          "id": "iva",
+          "id": "vatrate",
           "side": "l"
         },
         "label": "",
@@ -1454,11 +1454,11 @@
       {
         "id": "link-22",
         "from": {
-          "id": "prodfornitore.1",
+          "id": "supplierproduct.1",
           "side": "r"
         },
         "to": {
-          "id": "prodotto",
+          "id": "product",
           "side": "r"
         },
         "label": "",
@@ -1469,11 +1469,11 @@
       {
         "id": "link-23",
         "from": {
-          "id": "prodfornitore.2",
+          "id": "supplierproduct.2",
           "side": "l"
         },
         "to": {
-          "id": "fornitore",
+          "id": "supplier",
           "side": "r"
         },
         "label": "",
@@ -1484,11 +1484,11 @@
       {
         "id": "link-24",
         "from": {
-          "id": "catprodotto.3",
+          "id": "productcat.3",
           "side": "r"
         },
         "to": {
-          "id": "catprodotto",
+          "id": "productcat",
           "side": "r"
         },
         "label": "",

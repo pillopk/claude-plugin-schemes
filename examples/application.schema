@@ -5,7 +5,7 @@
   "created": "2026-12-03T16:26:16.147Z",
   "modified": "2026-12-03T18:07:20.925Z",
   "schema": {
-    "description": "Applicazione: a sinistra la sidebar con il logo in alto, il menu di 6 voci (icona + titolo, un repeater) e la voce Settings ancorata in fondo; a destra l'header (titolo della pagina, ricerca, notifiche, avatar dell'utente) e sotto il body con il contenuto della pagina.",
+    "description": "Application: on the left the sidebar with the logo at the top, the menu of 6 items (icon + title, a repeater) and the Settings item anchored at the bottom; on the right the header (page title, search, notifications, user avatar) and below it the body with the page content.",
     "ratio": "16:9",
     "fixed": true,
     "columns": [

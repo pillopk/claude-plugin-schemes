@@ -262,18 +262,18 @@ test("heights: a change that doesn't touch the contents keeps the measured heigh
   assert.equal(retitled.entities[0].h, estimateRows(retitled.entities[0]));
 });
 
-test("the test scheme examples/anagrafica.schema stays valid: customers, suppliers, products", () => {
-  const f = normalizeFile(readFileSync(new URL("../examples/anagrafica.schema", import.meta.url), "utf8"));
+test("the test scheme examples/master-data.schema stays valid: customers, suppliers, products", () => {
+  const f = normalizeFile(readFileSync(new URL("../examples/master-data.schema", import.meta.url), "utf8"));
   assert.equal(f.type, "relational");
   const titles = f.schema.entities.map((e) => e.title);
-  for (const t of ["Soggetto", "Cliente", "Fornitore", "Prodotto", "Indirizzo", "Listino", "Aliquota IVA"]) assert.ok(titles.includes(t), t);
+  for (const t of ["Party", "Customer", "Supplier", "Product", "Address", "Price list", "VAT rate"]) assert.ok(titles.includes(t), t);
   assert.equal(f.schema.entities.length, 19);
   assert.equal(f.schema.links.length, 24);
-  assert.ok(f.schema.props.some((p) => p.label === "Chiave esterna"));
+  assert.ok(f.schema.props.some((p) => p.label === "Foreign key"));
   // every property has its data type
   const props = f.schema.entities.flatMap((e) => e.properties);
   assert.ok(props.every((p) => p.type), props.filter((p) => !p.type).map((p) => p.name).join(", "));
-  assert.match(f.schema.entities.find((e) => e.title === "Cliente").properties.find((p) => p.name === "fido").type, /^decimal\(/);
+  assert.match(f.schema.entities.find((e) => e.title === "Customer").properties.find((p) => p.name === "credit limit").type, /^decimal\(/);
 });
 
 test("data types of the properties: between C# and T-SQL, optional, with their size and ?", () => {

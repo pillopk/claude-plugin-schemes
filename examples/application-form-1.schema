@@ -5,7 +5,7 @@
   "created": "2026-12-03T17:17:10.686Z",
   "modified": "2026-12-03T17:20:29.960Z",
   "schema": {
-    "description": "Una pagina con solo l'header (il titolo) e un container con una form locale di dieci campi su due colonne: anagrafica di un nuovo cliente.",
+    "description": "A page with only the header (the title) and a container with a local form of ten fields in two columns: the master data of a new customer.",
     "ratio": "16:9",
     "fixed": true,
     "columns": [
@@ -260,7 +260,7 @@
               },
               {
                 "label": "City",
-                "text": "Milano",
+                "text": "Milan",
                 "type": "text"
               },
               {

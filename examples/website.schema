@@ -5,7 +5,7 @@
   "created": "2026-12-04T11:29:58.154Z",
   "modified": "2026-12-04T11:40:05.700Z",
   "schema": {
-    "description": "Architettura di un classico sito web, a strati.\n\n- **Browser**: l'utente, che chiama il sito in HTTPS.\n- **Web server**: serve le pagine e i file statici e gira le chiamate all'API.\n- **API**: espone in REST / JSON le operazioni del sito.\n- **Business layer**: le regole dell'applicazione; è l'unico strato che parla con i dati.\n- **Database**: i dati strutturati (SQL).\n- **Storage**: i file (immagini, documenti, allegati).\n\nOgni strato chiama solo quello subito dopo.",
+    "description": "Architecture of a classic website, in layers.\n\n- **Browser**: the user, who calls the site over HTTPS.\n- **Web server**: serves the pages and the static files and forwards the calls to the API.\n- **API**: exposes the site's operations as REST / JSON.\n- **Business layer**: the application's rules; it is the only layer that talks to the data.\n- **Database**: the structured data (SQL).\n- **Storage**: the files (images, documents, attachments).\n\nEach layer calls only the one right after it.",
     "legend": [
       {
         "label": "User",
@@ -129,8 +129,8 @@
         "icon": "database",
         "docs": [
           {
-            "label": "anagrafica",
-            "file": "anagrafica.schema"
+            "label": "master-data",
+            "file": "master-data.schema"
           }
         ]
       },

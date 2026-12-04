@@ -5,7 +5,7 @@
   "created": "2026-12-03T17:34:07.870Z",
   "modified": "2026-12-03T17:36:02.980Z",
   "schema": {
-    "description": "Una pagina con l'header (il titolo) e un container: a sinistra la form del fornitore, collegata all'entity Fornitore di anagrafica.schema (id nascosto), a destra le note sul fornitore.",
+    "description": "A page with the header (the title) and a container: on the left the supplier form, linked to the Supplier entity of master-data.schema (id hidden), on the right the notes on the supplier.",
     "ratio": "16:9",
     "fixed": true,
     "columns": [
@@ -264,7 +264,7 @@
               },
               {
                 "label": "City",
-                "text": "Milano",
+                "text": "Milan",
                 "type": "text"
               },
               {
@@ -279,51 +279,51 @@
               }
             ],
             "link": {
-              "file": "anagrafica.schema",
-              "entity": "fornitore",
+              "file": "master-data.schema",
+              "entity": "supplier",
               "fields": [
                 {
                   "label": "id",
                   "text": "",
                   "type": "number",
-                  "prop": "fornitore.0",
+                  "prop": "supplier.0",
                   "hidden": true
                 },
                 {
-                  "label": "soggetto_id",
+                  "label": "party_id",
                   "text": "",
                   "type": "dropdown",
-                  "prop": "fornitore.1"
+                  "prop": "supplier.1"
                 },
                 {
-                  "label": "codice fornitore",
+                  "label": "supplier code",
                   "text": "",
                   "type": "text",
-                  "prop": "fornitore.2"
+                  "prop": "supplier.2"
                 },
                 {
-                  "label": "categoria_id",
+                  "label": "category_id",
                   "text": "",
                   "type": "dropdown",
-                  "prop": "fornitore.3"
+                  "prop": "supplier.3"
                 },
                 {
-                  "label": "pagamento_id",
+                  "label": "payment_terms_id",
                   "text": "",
                   "type": "dropdown",
-                  "prop": "fornitore.4"
+                  "prop": "supplier.4"
                 },
                 {
-                  "label": "valuta_id",
+                  "label": "currency_id",
                   "text": "",
                   "type": "dropdown",
-                  "prop": "fornitore.5"
+                  "prop": "supplier.5"
                 },
                 {
-                  "label": "valutazione (1-5)",
+                  "label": "rating (1-5)",
                   "text": "",
                   "type": "number",
-                  "prop": "fornitore.6"
+                  "prop": "supplier.6"
                 }
               ]
             }

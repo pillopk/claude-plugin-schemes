@@ -556,13 +556,13 @@ test("a linked form: its fields from an entity of a relational scheme, each show
   // in the scheme: link {file, entity, fields}; only the visible ones are drawn; the local fields stay
   const s = applyOps(empty(), [
     { op: "fixed", fixed: true },
-    { op: "form", cols: [1], rows: [1], source: "linked", link: { file: "anagrafica.schema", entity: "cliente", fields: again } },
+    { op: "form", cols: [1], rows: [1], source: "linked", link: { file: "master-data.schema", entity: "customer", fields: again } },
   ]).schema;
   const c = s.contents[0];
-  assert.deepEqual([c.link.file, c.link.entity, c.link.fields.length, c.fields.length], ["anagrafica.schema", "cliente", 3, 4]);
+  assert.deepEqual([c.link.file, c.link.entity, c.link.fields.length, c.fields.length], ["master-data.schema", "customer", 3, 4]);
   assert.deepEqual(shownFields(c).map((f) => f.label), ["country_id", "name"]);
   assert.equal(formLayout(s, c).length, 2);
-  assert.match(describe(s), /campi presi dall'entity cliente dello schema "anagrafica\.schema": 1\. "country_id" dropdown; 2\. "name" text \(nascosti: id\)/);
+  assert.match(describe(s), /campi presi dall'entity customer dello schema "master-data\.schema": 1\. "country_id" dropdown; 2\. "name" text \(nascosti: id\)/);
   // back to local: its own fields again
   const l = applyOps(s, [{ op: "set", id: "form-1", source: "local" }]).schema.contents[0];
   assert.equal(shownFields(l).length, 4);
@@ -580,13 +580,13 @@ test("the test scheme examples/application-form-1.schema stays valid: a header a
   assert.deepEqual([...new Set(form.content.fields.map((x) => x.type))].sort(), ["datetime", "dropdown", "number", "text"]);
 });
 
-test("the test schemes application-form-2 and -3: forms linked to entities of anagrafica.schema", async () => {
+test("the test schemes application-form-2 and -3: forms linked to entities of master-data.schema", async () => {
   const { shownFields } = await import("../web/types/interface/model.js");
-  for (const [n, entity, title] of [[2, "fornitore", "New supplier"], [3, "prodotto", "New product"]]) {
+  for (const [n, entity, title] of [[2, "supplier", "New supplier"], [3, "product", "New product"]]) {
     const f = normalizeFile(readFileSync(new URL(`../examples/application-form-${n}.schema`, import.meta.url), "utf8"));
     assert.equal(f.name, `application-form-${n}`);
     const form = allContents(f.schema).find((x) => x.content.kind === "form").content;
-    assert.deepEqual([form.source, form.link.file, form.link.entity], ["linked", "anagrafica.schema", entity]);
+    assert.deepEqual([form.source, form.link.file, form.link.entity], ["linked", "master-data.schema", entity]);
     assert.ok(shownFields(form).length > 3);
     assert.ok(form.link.fields.some((x) => x.hidden));
     assert.equal(allContents(f.schema).find((x) => x.content.name === "Title").content.text, title);

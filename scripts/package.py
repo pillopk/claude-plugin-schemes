@@ -18,40 +18,40 @@ import zipfile
 from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parent.parent
-FILES = [".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", "package.json", "docs/formato.md"]
+FILES = [".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", "package.json", "docs/format.md"]
 TREES = ["server", "web", "skills", "commands"]
 
 INSTALL = """# Schemes {version}
 
-Plugin di Claude Code per disegnare schemi grafici con cui spiegare a Claude cosa fare: file `.schema`
-(JSON) in una cartella di progetto, un editor web con una scheda per schema, modificabile in tempo
-reale dall'utente e da Claude via MCP. Cinque tipi: lo schema a griglia (celle colorate, icone,
-rettangoli, linee e testi), lo schema relazionale (entity con proprietà, note e link), il diagramma di
-flusso (blocchi start, process, decision ed end collegati da frecce), l'interfaccia (il layout di una
-schermata in colonne e righe, con region, repeater, media e testi con i loro stili) e il software
-(l'architettura di un'applicazione: servizi e parti dell'applicativo con icona e forma, collegati da
-link e raggruppati), con legenda e descrizione.
+Claude Code plugin for drawing graphic schemes that explain to Claude what to do: `.schema` files
+(JSON) in a project folder, a web editor with one tab per scheme, editable in real time by the user
+and by Claude via MCP. Five types: the grid scheme (colored cells, icons, rectangles, lines and
+texts), the relational scheme (entities with properties, notes and links), the flowchart (start,
+process, decision and end blocks connected by arrows), the interface (the layout of a screen in
+columns and rows, with regions, repeaters, media and texts with their styles) and the software scheme
+(the architecture of an application: services and application parts with icon and shape, connected
+by links and grouped), with legend and description.
 
-Serve Node 20 o più recente (c'è dove Claude Code è installato con npm). Nient'altro da installare.
+Requires Node 20 or newer (it is there wherever Claude Code is installed with npm). Nothing else to install.
 
-## Installare (per tutte le sessioni)
+## Install (for all sessions)
 
-Estrai lo zip in una cartella (es. `schemes`), poi da un terminale, con il suo percorso:
+Extract the zip into a folder (e.g. `schemes`), then from a terminal, with its path:
 
-    claude plugin marketplace add "<cartella schemes>"
+    claude plugin marketplace add "<schemes folder>"
     claude plugin install schemes@schemes-local
 
-Per provarlo in una sola sessione, anche senza estrarlo: `claude --plugin-dir schemes-{version}.zip`.
+To try it in a single session, even without extracting it: `claude --plugin-dir schemes-{version}.zip`.
 
-## Usare
+## Use
 
-In una sessione: `/schemes:open` (oppure `/schemes:open <schema>`). Claude chiede la cartella del
-progetto (di solito una cartella `schemes`), poi dà l'indirizzo dell'editor.
-Nell'editor: + New / + Open in alto a destra; Save, Export PNG e Import legend in alto a sinistra;
-strumenti in basso (colore, icona, rettangolo, linea, testo); legenda e descrizione a destra.
-Rotella = zoom, tasto destro = annulla (o trascinato: sposta la vista).
+In a session: `/schemes:open` (or `/schemes:open <scheme>`). Claude asks for the project folder
+(usually a `schemes` folder), then gives the editor address.
+In the editor: + New / + Open at the top right; Save, Export PNG and Import legend at the top left;
+tools at the bottom (color, icon, rectangle, line, text); legend and description on the right.
+Wheel = zoom, right button = cancel (or dragged: pans the view).
 
-Formato dei file: `docs/formato.md`.
+File format: `docs/format.md`.
 """
 
 
