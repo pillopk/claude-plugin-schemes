@@ -23,6 +23,8 @@ const REF = 32;
 const GRID = gridEmpty();
 const NO_CELLS = { color: new Map(), icon: new Map() };
 const SVG = "http://www.w3.org/2000/svg";
+/** The tilt of a decision output's label, in degrees down from the horizontal. */
+const LABEL_TILT = 30;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
@@ -1458,7 +1460,8 @@ export class FlowEditor {
       if (!o || !i) continue;
       this.curves.set(e.id, one(o.p, o.dir, i, { hot: this.edgeHover === e.id, id: e.id, from: a, to: b }));
     }
-    // the labels of the decisions' outputs, under the block, beside where each arrow leaves
+    // the labels of the decisions' outputs, under the block, beside where each arrow leaves, tilted
+    // 30° down from where they start (LABEL_TILT)
     for (const b of s.blocks) {
       if (b.kind !== "decision") continue;
       for (const o of connectors(b).outs) {
@@ -1466,7 +1469,7 @@ export class FlowEditor {
         if (!label) continue;
         const [x, y] = this.screen([o.x, o.y]);
         // small, as the names of the grid scheme's rectangles (the same size at any zoom)
-        parts.push(`<text x="${x + 5}" y="${y + 12}" text-anchor="start" font-size="10" font-weight="600" fill="${b.color}" stroke="${BG}" stroke-width="3" paint-order="stroke" font-family="system-ui, 'Segoe UI', sans-serif">${esc(label)}</text>`);
+        parts.push(`<text x="${x + 5}" y="${y + 12}" transform="rotate(${LABEL_TILT} ${x + 5} ${y + 12})" text-anchor="start" font-size="10" font-weight="600" fill="${b.color}" stroke="${BG}" stroke-width="3" paint-order="stroke" font-family="system-ui, 'Segoe UI', sans-serif">${esc(label)}</text>`);
       }
     }
     // a loop's connectors: "in" at the top, "out" at the bottom, "loop" on its side
@@ -1830,7 +1833,11 @@ export async function renderImage(schema, { cell: fixed, format = "png", backgro
         const label = b.outputs.find((x) => x.id === o.id)?.label;
         if (!label) continue;
         const [x, y] = at([o.x, o.y]);
-        small(label, x + 5, y + 12, b.color);
+        ctx.save();
+        ctx.translate(x + 5, y + 12);
+        ctx.rotate((LABEL_TILT * Math.PI) / 180);
+        small(label, 0, 0, b.color);
+        ctx.restore();
       }
     } else if (b.kind === "loop") {
       // in at the top, out at the bottom, loop on its side
