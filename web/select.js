@@ -1,6 +1,6 @@
 // Select and move for the schemes made of boxes on the grid (relational: entities, flow: blocks), as in
 // the grid scheme: drag an area between grid crossings, then drag the icon in its center to move the
-// area with every box wholly inside it.
+// area with every box wholly inside it, or click the bin beside it to delete them.
 import { bi } from "./icons.js";
 import { el } from "./util.js";
 
@@ -16,10 +16,10 @@ export function areaOf(a, b) {
 }
 
 /**
- * The overlay of an area: dashed outline, its size, and (a done area) the icon in its center that moves
- * it. view = { ox, oy, cell }.
+ * The overlay of an area: dashed outline, its size, and (a done area) the icons in its center: the one
+ * that moves it and, with `del`, the bin that deletes what is inside. view = { ox, oy, cell }.
  */
-export function areaEls(sel, { ox, oy, cell }, { handle = true, moving = false } = {}) {
+export function areaEls(sel, { ox, oy, cell }, { handle = true, moving = false, del = false } = {}) {
   const left = sel.x * cell + ox;
   const top = sel.y * cell + oy;
   const out = [
@@ -27,7 +27,16 @@ export function areaEls(sel, { ox, oy, cell }, { handle = true, moving = false }
     el("div", { class: `size above${moving ? " live" : ""}`, style: `left:${left + (sel.w * cell) / 2}px;top:${top}px` }, `${sel.w}×${sel.h}`),
   ];
   if (handle) {
-    out.push(el("div", { class: "handle-move", "data-h": "selmove", title: "Drag to move the area with everything inside", style: `left:${left + (sel.w * cell) / 2}px;top:${top + (sel.h * cell) / 2}px` }, bi("arrows-move", 15)));
+    const cx = left + (sel.w * cell) / 2;
+    const cy = top + (sel.h * cell) / 2;
+    const k = del && !moving ? 16 : 0;
+    out.push(el("div", { class: "handle-move", "data-h": "selmove", title: "Drag to move the area with everything inside · right click while dragging: cancel", style: `left:${cx - k}px;top:${cy}px` }, bi("arrows-move", 15)));
+    if (k) out.push(deleteHandle(cx + k, cy));
   }
   return out;
+}
+
+/** The bin among the icons in the center of a select area: a click deletes what is wholly inside (after a confirmation). */
+export function deleteHandle(left, top) {
+  return el("div", { class: "handle-move del", "data-h": "seldel", title: "Delete everything wholly inside the area (asks first)", style: `left:${left}px;top:${top}px` }, bi("trash3", 14));
 }

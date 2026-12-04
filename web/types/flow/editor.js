@@ -11,7 +11,7 @@ import { api, el, fill, toast } from "../../util.js";
 import { contrast, drawScene, MAX_CELL, MIN_CELL } from "../grid/editor.js";
 import { empty as gridEmpty } from "../grid/model.js";
 import {
-  addBlock, addGroup, blockName, bounds, connect, connectors, deleteItem, depthOf, sidePoint, SIDES, edgeCurve, edgeFrom, edgeProblem, findBlock, findEdge, findGroup,
+  addBlock, addGroup, blockName, bounds, connect, connectors, deleteArea, deleteItem, depthOf, sidePoint, SIDES, edgeCurve, edgeFrom, edgeProblem, findBlock, findEdge, findGroup,
   GROUP_COLOR, GROUP_PADDING, groupRect, KIND_COLORS, KIND_FILL, KIND_NAMES, KIND_W, KINDS, MAX_PADDING, MIN_H, MIN_W, rowsFor, setBlock, setGroup, setOutputs,
   syncColors, topLevelIn,
 } from "./model.js";
@@ -375,7 +375,7 @@ export class FlowEditor {
     if (this.drag?.type === "place" && this.drag.active) return "Drop the block on the grid · right click: cancel";
     if (this.drag?.type === "area") return "Release: a group around the blocks wholly inside";
     if (this.editing) return "Type the text · drag the arrows to move it, the handle to change its width · Enter or right click: done";
-    if (this.tool === "select") return this.selection ? "Drag the center icon to move the area and the blocks inside · right click: drop the area" : "Drag an area between grid crossings · right click: done";
+    if (this.tool === "select") return this.selection ? "Drag the center icon to move the area and the blocks inside, or delete them with the bin · right click: drop the area" : "Drag an area between grid crossings · right click: done";
     if (this.tool === "group") return "Drag an area around the blocks of the group · Ctrl: the tool stays on · right click: done";
     const spec = this.placeSpec();
     if (spec) return `Click the grid to place a ${KIND_NAMES[spec.kind]} block${spec.color ? " like this one" : ""} · Ctrl: the tool stays on · right click: done`;
@@ -493,6 +493,32 @@ export class FlowEditor {
     deleteItem(this.schema, id); // its arrows go with it, and a group left empty
     this.setHover(null);
     this.commit();
+  }
+
+  /** The select tool's bin: every block wholly inside the area goes, once confirmed. */
+  async askDeleteArea() {
+    const sel = this.selection;
+    if (!sel) return;
+    const list = this.schema.blocks.filter((x) => inside(sel, x));
+    if (!list.length) {
+      toast("No block wholly inside the area", true);
+      return;
+    }
+    const ids = new Set(list.map((b) => b.id));
+    const n = this.schema.edges.filter((e) => ids.has(e.from) || ids.has(e.to)).length;
+    const ds = this.ds;
+    const ok = await this.hooks.confirm(
+      `Delete ${list.length === 1 ? blockName(this.schema, list[0].id) : `${list.length} blocks`}?`,
+      `Everything wholly inside the area is removed${n ? `, with ${n === 1 ? "1 arrow" : `${n} arrows`}` : ""}.`,
+      "Delete",
+    );
+    if (!ok || !this.still(ds)) return;
+    if (this.editing && ids.has(this.editing.id)) this.editing = null;
+    if (!deleteArea(this.schema, sel)) return;
+    this.hover = null;
+    this.groupHover = null;
+    this.commit();
+    this.hooks.onTool?.();
   }
 
   // ------------------------------------------------------------ groups
@@ -886,6 +912,10 @@ export class FlowEditor {
     // select and move: a new area anywhere, or the area's center icon to move it with what is inside
     if (this.tool === "select" && e.button === 0) {
       e.preventDefault();
+      if (t.closest?.("[data-h]")?.dataset.h === "seldel" && this.selection) {
+        this.askDeleteArea();
+        return;
+      }
       if (t.closest?.("[data-h]")?.dataset.h === "selmove" && this.selection) {
         const items = this.schema.blocks.filter((x) => inside(this.selection, x)).map((x) => ({ id: x.id, x: x.x, y: x.y }));
         // the notes' arrows pointing at a cell of the area move with it (as in the grid scheme), whatever their note does
@@ -1451,7 +1481,7 @@ export class FlowEditor {
       const a = areaOf(d.a, d.b);
       if (a) out.push(...areaEls(a, this.ds.view, { handle: false, moving: true }));
     } else if (this.selection) {
-      out.push(...areaEls(this.selection, this.ds.view, { moving: d?.type === "selmove" }));
+      out.push(...areaEls(this.selection, this.ds.view, { moving: d?.type === "selmove", del: true }));
     }
     const hov = !d && this.tool !== "select" && this.tool !== "group" && this.hover && this.hover !== this.editing?.id ? findBlock(s, this.hover) : null;
     if (hov) {

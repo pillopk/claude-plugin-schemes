@@ -474,6 +474,20 @@ export function topLevelIn(s, area) {
   return [...groups.filter((g) => !inner.has(g.id)).map((g) => g.id), ...s.blocks.filter((b) => within(area, b) && !inner.has(b.id)).map((b) => b.id)];
 }
 
+/**
+ * Deletes every block wholly inside an area (with their arrows); the groups left empty go with them.
+ * Returns the number of blocks deleted.
+ */
+export function deleteArea(s, area) {
+  const gone = new Set(s.blocks.filter((b) => within(area, b)).map((b) => b.id));
+  if (!gone.size) return 0;
+  s.blocks = s.blocks.filter((b) => !gone.has(b.id));
+  s.edges = s.edges.filter((e) => !gone.has(e.from) && !gone.has(e.to));
+  cleanGroups(s);
+  syncColors(s);
+  return gone.size;
+}
+
 /** Moves a block, or a group with everything in it (cells); the number of blocks moved. */
 export function moveItem(s, id, dx, dy) {
   const b = findBlock(s, id);
@@ -697,6 +711,7 @@ export const OPS_HELP = `Schema flow (diagramma di flusso). Coordinate intere: x
 - {op:"set", id, x?, y?, w?, text?, color?, fill?, outputs?, file?, side?, pointers?} cambia un blocco (outputs: la nuova lista di etichette; ogni freccia resta con l'uscita della sua etichetta, un'etichetta nuova al posto di una tolta è una rinomina, le frecce delle uscite tolte se ne vanno; oppure [{id, label}]; file null scollega il sottoprocesso; pointers [] toglie le frecce della nota)
 - {op:"group", members:[id…] | area:{x,y,w,h}, name?, color?, padding?, id?} rettangolo con un nome intorno a blocchi (o altri gruppi) che li segue quando si spostano (id automatico group-N; area = i blocchi e i gruppi interamente dentro; padding in celle 0-${MAX_PADDING}, default ${GROUP_PADDING}; colore di default ${GROUP_COLOR}; un elemento sta in un solo gruppo); {op:"set", id:"group-N", name?, color?, padding?, members?} lo cambia
 - {op:"move", id, dx, dy} sposta un blocco, o un gruppo con tutto quello che contiene · {op:"delete", id} elimina un blocco (con le sue frecce), una freccia (edge-N) o un gruppo (i blocchi restano)
+- {op:"delete_area", area:{x,y,w,h}} elimina tutti i blocchi interamente dentro l'area (con le loro frecce; i gruppi rimasti vuoti se ne vanno)
 - {op:"label", color, label} descrizione di un colore in legenda · {op:"recolor", color, to} cambia colore a tutti i blocchi di quel colore
 - {op:"description", text, append?} testo della scheda Description · {op:"clear"} svuota lo schema (tiene la descrizione)`;
 
@@ -757,6 +772,11 @@ function applyOp(s, op) {
     case "delete": {
       const r = deleteItem(s, String(op.id ?? ""));
       return `eliminato ${r.item.id}`;
+    }
+    case "delete_area": {
+      const a = isObj(op.area) ? op.area : {};
+      const n = deleteArea(s, { x: int(a.x, "area.x"), y: int(a.y, "area.y"), w: int(a.w, "area.w"), h: int(a.h, "area.h") });
+      return `eliminati ${n} blocchi`;
     }
     case "label": {
       const c = s.colors.find((x) => x.color === hex(op.color));

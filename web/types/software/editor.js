@@ -7,12 +7,12 @@ import { bi, iconImage, iconsReady, onIconLoaded } from "../../icons.js";
 import { numField } from "../../numfield.js";
 import { colorField, iconBrowser } from "../../pickers.js";
 import { pinEl, pinSvg } from "../../pin.js";
-import { areaEls, areaOf } from "../../select.js";
+import { areaEls, areaOf, deleteHandle, inside } from "../../select.js";
 import { api, el, fill, toast } from "../../util.js";
 import { contrast, drawScene, MAX_CELL, MIN_CELL } from "../grid/editor.js";
 import { empty as gridEmpty } from "../grid/model.js";
 import {
-  addGroup, addLink, addNode, boxOf, bounds, copyArea, deleteItem, entryOf, findGroup, findLink, findNode, GROUP_COLOR, groupRect, ICON_GAP,
+  addGroup, addLink, addNode, boxOf, bounds, copyArea, deleteArea, deleteItem, entryOf, findGroup, findLink, findNode, GROUP_COLOR, groupRect, ICON_GAP,
   iconSize, itemName, KIND_COLORS, KIND_GROUPS, KIND_ICONS, KIND_NAMES, KIND_SHAPES, KINDS, lineHeight, LINK_COLOR, linkCurve, lookKey, MAX_PADDING,
   MAX_SIZE, MIN_SIZE, MIN_W, moveArea, NODE_W, padOf, parentOf, REF, rowsFor, setGroup, setNode, SHAPE_NAMES, SHAPES, shapePaths, textWidth, topLevelIn,
   usesOf, GROUP_PADDING,
@@ -501,7 +501,7 @@ export class SoftwareEditor {
     if (d?.type === "place" && d.active) return "Drop the object on the grid · right click: cancel";
     if (d?.type === "area") return "Release: a group around the objects wholly inside";
     if (this.editing) return "Type the text · drag the arrows to move it, the handle to change its width · Enter or right click: done";
-    if (this.tool === "select") return this.selection ? "Drag the left icon to move what is inside, the right one to copy it · right click: drop the area" : "Drag an area between grid crossings · right click: done";
+    if (this.tool === "select") return this.selection ? "Drag the left icon to move what is inside, the middle one to copy it; the bin deletes it · right click: drop the area" : "Drag an area between grid crossings · right click: done";
     if (this.tool === "group") return "Drag an area around the objects of the group · Ctrl: the tool stays on · right click: done";
     const spec = this.placeSpec();
     if (spec) return `Click the grid to place ${this.specName(spec)} · Ctrl: the tool stays on · right click: done`;
@@ -610,6 +610,32 @@ export class SoftwareEditor {
     deleteItem(this.schema, id);
     this.hover = null;
     this.commit();
+  }
+
+  /** The select tool's bin: every object wholly inside the area goes, once confirmed. */
+  async askDeleteArea() {
+    const sel = this.selection;
+    if (!sel) return;
+    const list = this.schema.nodes.filter((x) => inside(sel, x));
+    if (!list.length) {
+      toast("No object wholly inside the area", true);
+      return;
+    }
+    const ids = new Set(list.map((n) => n.id));
+    const links = this.schema.links.filter((l) => ids.has(l.from) || ids.has(l.to)).length;
+    const ds = this.ds;
+    const ok = await this.hooks.confirm(
+      `Delete ${list.length === 1 ? itemName(this.schema, list[0].id) : `${list.length} objects`}?`,
+      `Everything wholly inside the area is removed${links ? `, with ${links === 1 ? "1 link" : `${links} links`}` : ""}.`,
+      "Delete",
+    );
+    if (!ok || !this.still(ds)) return;
+    if (this.editing && ids.has(this.editing.id)) this.editing = null;
+    if (!deleteArea(this.schema, sel)) return;
+    this.hover = null;
+    this.groupHover = null;
+    this.commit();
+    this.hooks.onTool?.();
   }
 
   async askDeleteLink(id) {
@@ -1106,6 +1132,10 @@ export class SoftwareEditor {
     if (this.tool === "select" && e.button === 0) {
       e.preventDefault();
       const h = t.closest?.("[data-h]")?.dataset.h;
+      if (h === "seldel" && this.selection) {
+        this.askDeleteArea();
+        return;
+      }
       if ((h === "selmove" || h === "selcopy") && this.selection) {
         this.drag = { type: "selmove", copy: h === "selcopy", from: p, start: { ...this.selection }, before: structuredClone(this.schema), dx: 0, dy: 0 };
         return;
@@ -1622,7 +1652,7 @@ export class SoftwareEditor {
     const s = this.schema;
     const { ox, oy, cell } = this.ds.view;
     const d = this.drag;
-    // select and move / copy: the area being drawn, or the one done with its two icons
+    // select and move / copy: the area being drawn, or the one done with its icons (move, copy, delete)
     if (d?.type === "select" || d?.type === "area") {
       const a = areaOf(d.a, d.b);
       if (a) out.push(...areaEls(a, this.ds.view, { handle: false, moving: true }));
@@ -1631,8 +1661,10 @@ export class SoftwareEditor {
       out.push(...areaEls(r, this.ds.view, { handle: false, moving: d?.type === "selmove" }));
       const cx = (r.x + r.w / 2) * cell + ox;
       const cy = (r.y + r.h / 2) * cell + oy;
-      out.push(el("div", { class: "handle-move", "data-h": "selmove", title: "Drag to move what is inside the area · right click while dragging: cancel", style: `left:${cx - 16}px;top:${cy}px` }, bi("arrows-move", 14)));
-      out.push(el("div", { class: "handle-move", "data-h": "selcopy", title: "Drag to copy what is inside the area · right click while dragging: cancel", style: `left:${cx + 16}px;top:${cy}px` }, bi("copy", 14)));
+      const k = d?.type === "selmove" ? 16 : 32;
+      out.push(el("div", { class: "handle-move", "data-h": "selmove", title: "Drag to move what is inside the area · right click while dragging: cancel", style: `left:${cx - k}px;top:${cy}px` }, bi("arrows-move", 14)));
+      out.push(el("div", { class: "handle-move", "data-h": "selcopy", title: "Drag to copy what is inside the area · right click while dragging: cancel", style: `left:${d?.type === "selmove" ? cx + k : cx}px;top:${cy}px` }, bi("copy", 14)));
+      if (d?.type !== "selmove") out.push(deleteHandle(cx + k, cy));
     }
     const free = !d && !this.tool;
     // an object under the pointer: its buttons, and the dots to drag a link from

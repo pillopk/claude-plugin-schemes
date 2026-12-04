@@ -852,6 +852,20 @@ export function moveArea(s, area, dx, dy) {
 }
 
 /**
+ * Deletes the objects wholly inside an area (with their links); the groups left empty go with them
+ * (and their links). Returns the number of objects deleted.
+ */
+export function deleteArea(s, area) {
+  const gone = new Set(itemsIn(s, area).nodes.map((n) => n.id));
+  if (!gone.size) return 0;
+  s.nodes = s.nodes.filter((n) => !gone.has(n.id));
+  s.links = s.links.filter((l) => !gone.has(l.from) && !gone.has(l.to));
+  for (const g of s.groups) g.members = g.members.filter((m) => !gone.has(m));
+  pruneGroups(s);
+  return gone.size;
+}
+
+/**
  * A copy, (dx, dy) cells away, of the objects wholly inside an area, of the groups wholly inside it
  * and of the links between the elements copied. Returns the ids of the new elements.
  */
@@ -901,6 +915,7 @@ Legenda: ogni combinazione di colore + size + icona + forma è una voce (service
 - {op:"set", id, …} cambia un oggetto (x, y, w, text, kind, shape, color, size, icon), un link (from, to, label, start, end, color, badge) o un gruppo (name, color, padding, members)
 - docs (in node, link, group e set): [{label?, file}] collegamenti ad altri documenti, schemi della cartella del progetto (percorso da lì; label di default = nome del file); la lista sostituisce quella che c'era, [] o null li toglie
 - {op:"move", id, dx, dy} sposta un oggetto o un gruppo con tutto il contenuto · {op:"delete", id} elimina un oggetto (con i suoi link), un link o un gruppo (gli oggetti restano)
+- {op:"delete_area", area:{x,y,w,h}} elimina tutti gli oggetti interamente dentro l'area (con i loro link; i gruppi rimasti vuoti se ne vanno)
 - {op:"entry", entry, label?, color?, size?, icon?, shape?} cambia una voce della legenda (entry = la sua etichetta, es. "service-2") e tutti i suoi oggetti · {op:"remove_entry", entry} elimina la voce e tutti i suoi oggetti
 - {op:"description", text, append?} testo della scheda Description · {op:"clear"} svuota lo schema (tiene la descrizione)`;
 
@@ -963,6 +978,11 @@ function applyOp(s, op, iconExists) {
     case "delete": {
       const r = deleteItem(s, String(op.id ?? ""));
       return `eliminato ${r.item.id}`;
+    }
+    case "delete_area": {
+      const a = isObj(op.area) ? op.area : {};
+      const n = deleteArea(s, { x: int(a.x, "area.x"), y: int(a.y, "area.y"), w: int(a.w, "area.w"), h: int(a.h, "area.h") });
+      return `eliminati ${n} oggetti`;
     }
     case "entry": {
       const e = findEntry(s, op.entry);

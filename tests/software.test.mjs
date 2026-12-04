@@ -268,3 +268,15 @@ test("links to other documents: on objects, links and groups, cleaned, set and c
   copyArea(s, { x: 0, y: 0, w: 20, h: 4 }, 0, 10);
   assert.equal(s.nodes.filter((n) => n.docs?.[0]?.file === "x.schema").length, 2);
 });
+
+test("delete_area: the objects wholly inside go, with their links and the groups left empty", () => {
+  let s = applyOps(empty(), [
+    { op: "node", id: "a", x: 0, y: 0 },
+    { op: "node", id: "b", x: 20, y: 0 },
+    { op: "link", from: "a", to: "b" },
+    { op: "group", members: ["a"] },
+  ]).schema;
+  const a = s.nodes.find((x) => x.id === "a");
+  s = applyOps(s, [{ op: "delete_area", area: { x: a.x, y: a.y, w: a.w, h: a.h } }]).schema;
+  assert.deepEqual([s.nodes.map((x) => x.id), s.links.length, s.groups.length], [["b"], 0, 0]);
+});

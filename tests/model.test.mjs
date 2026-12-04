@@ -237,3 +237,19 @@ test("the test scheme examples/dungeon-map.schema stays valid: floor, walls, a d
   assert.deepEqual(s.rects.map((r) => r.label).sort(), ["Hall", "Treasure room"]);
   assert.equal(s.texts.length, 1);
 });
+
+test("delete_area: cells, and the rects, lines and texts wholly inside", () => {
+  let s = applyOps(empty(), [
+    { op: "paint", color: "#ff0000", area: { x: 0, y: 0, w: 4, h: 4 } },
+    { op: "rect", x: 1, y: 1, w: 2, h: 2 },
+    { op: "rect", x: 3, y: 3, w: 4, h: 4 },
+    { op: "line", x1: 0, y1: 1, x2: 2, y2: 1 },
+    { op: "text", x: 0, y: 0, text: "hi", w: 3 },
+  ]).schema;
+  const r = applyOps(s, [{ op: "delete_area", area: { x: 0, y: 0, w: 3, h: 3 } }]);
+  s = r.schema;
+  assert.match(r.results[0], /9 celle e 3 elementi/);
+  assert.equal(s.colors[0].cells.length, 7);
+  assert.deepEqual(s.rects.map((x) => x.x), [3]);
+  assert.deepEqual([s.lines.length, s.texts.length], [0, 0]);
+});

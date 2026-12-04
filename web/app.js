@@ -711,7 +711,7 @@ function gridHint() {
     rect: "Drag between two grid crossings · right click: done",
     line: "Drag along a grid line · right click: done",
     text: "Click a cell to add a text box · edit it (pencil) to move it or change its width · right click: done",
-    select: editor.selection ? "Drag the center icon to move the area and what is inside · right click: drop the area" : "Drag an area between grid crossings · right click: done",
+    select: editor.selection ? "Drag the left icon to move the area and what is inside, the middle one to copy it; the bin deletes it · right click: drop the area" : "Drag an area between grid crossings · right click: done",
   }[editor.tool];
   const like = editor.template && (editor.tool === "rect" || editor.tool === "line") ? `Drawing more “${editor.template.label}” · ${text}` : text;
   return editor.editing ? "Drag the handles or the center · right click or Enter: done · Ctrl+Z undoes" : like;

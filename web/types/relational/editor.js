@@ -6,13 +6,15 @@
 // between entities, and from the legend.
 import { bi, iconImage, iconsReady, onIconLoaded } from "../../icons.js";
 import { colorField, iconBrowser } from "../../pickers.js";
+import { numField } from "../../numfield.js";
 import { areaEls, areaOf, inside } from "../../select.js";
 import { el, fill, toast } from "../../util.js";
 import { contrast, drawScene, MAX_CELL, MIN_CELL } from "../grid/editor.js";
 import { empty as gridEmpty } from "../grid/model.js";
 import {
-  addEntity, addLink, addProperty, bounds, endName, ENTITY_COLOR, ENTITY_MIN_W, entryOf, findEntity, findLink, findProperty, LINK_COLOR, moveProperty,
-  nextLabel, propKey, pruneLinks, setLink, DATA_TYPES, dataType, typeInfo, setItem, kindType,
+  addEntity, addGroup, addLink, addProperty, bounds, deleteArea, deleteItem, depthOf, endName, ENTITY_COLOR, ENTITY_MIN_W, entryOf, findEntity, findGroup, findLink,
+  findProperty, GROUP_COLOR, GROUP_PADDING, groupRect, LINK_COLOR, MAX_PADDING, moveProperty, nextLabel, propKey, pruneLinks, setGroup, setLink, DATA_TYPES, dataType,
+  topLevelIn, typeInfo, setItem, kindType,
 } from "./model.js";
 
 const BG = "#0f1316"; // a little darker than the grid scheme's
@@ -187,12 +189,16 @@ export class RelationalEditor {
     this.layer = el("div", { class: "rel-layer" });
     this.overlay = el("div", { class: "overlay" });
     this.coords = el("div", { class: "coords" });
-    stage.append(this.canvas, this.svg, this.layer, this.overlay, this.coords);
+    // the groups: rectangles under the links, their names on tabs above them
+    this.groupLayer = el("div", { class: "sw-groups" });
+    stage.append(this.canvas, this.groupLayer, this.svg, this.layer, this.overlay, this.coords);
     this.ctx = this.canvas.getContext("2d");
     this.ds = null;
-    this.tool = null; // "select" (select and move) or null: entities are added with a double click
+    this.tool = null; // "select" (select and move), "group" (an area: a group around what is inside) or null: entities are added with a double click
     this.selection = null; // the area of the select tool { x, y, w, h } (grid lines), moved with the entities inside
     this.els = new Map(); // entity id → { box, sig }
+    this.gels = new Map(); // group id → { box, tab }
+    this.groupHover = null; // the group under the pointer
     this.editing = null; // { id, orig } the entity being edited (move, width, title)
     this.nameEdit = null; // { pid, orig } the property whose name is being edited
     this.hover = null; // the entity under the pointer
@@ -237,7 +243,7 @@ export class RelationalEditor {
   setVisible(on) {
     this.visible = on;
     // the attribute, not the property: an <svg> has no `hidden` property (it would stay on screen)
-    for (const e of [this.canvas, this.svg, this.layer, this.overlay, this.coords]) e.toggleAttribute("hidden", !on);
+    for (const e of [this.canvas, this.groupLayer, this.svg, this.layer, this.overlay, this.coords]) e.toggleAttribute("hidden", !on);
     if (on) {
       for (const x of this.els.values()) x.fresh = true; // fields measured while hidden are measured again
       this.stage.dataset.tool = this.tool ?? "";
@@ -256,6 +262,7 @@ export class RelationalEditor {
     this.linkHover = null;
     this.anchorHover = null;
     this.hover = null;
+    this.groupHover = null;
     this.selection = null;
     this.ds = ds;
     if (ds && !ds.view) {
@@ -274,6 +281,7 @@ export class RelationalEditor {
       if (this.nameEdit && !findProperty(this.schema, this.nameEdit.pid)) this.nameEdit = null;
       if (this.linkEdit && !findLink(this.schema, this.linkEdit.id)) this.linkEdit = null;
       if (this.linkHover && !findLink(this.schema, this.linkHover.id)) this.linkHover = null;
+      if (this.groupHover && !findGroup(this.schema, this.groupHover)) this.groupHover = null;
       this.hooks.onTool?.(); // the hint may change (an empty scheme, or one no longer empty)
     }
     this.render();
@@ -338,7 +346,7 @@ export class RelationalEditor {
 
   onWheel(e) {
     if (!this.ds || !this.visible) return;
-    if (e.target !== this.canvas && !this.svg.contains(e.target) && !this.layer.contains(e.target) && !this.overlay.contains(e.target)) return;
+    if (e.target !== this.canvas && !this.groupLayer.contains(e.target) && !this.svg.contains(e.target) && !this.layer.contains(e.target) && !this.overlay.contains(e.target)) return;
     e.preventDefault();
     const r = this.stage.getBoundingClientRect();
     this.zoomAt(e.clientX - r.left, e.clientY - r.top, this.ds.view.cell * Math.exp(-e.deltaY * 0.0015));
@@ -355,15 +363,16 @@ export class RelationalEditor {
     return [Math.round((sx - v.ox) / v.cell), Math.round((sy - v.oy) / v.cell)];
   }
 
-  /** The select and move tool (top bar), or none. */
+  /** The select and move tool (top bar), the group tool (bottom bar), or none. */
   setTool(tool) {
     if (this.editing) this.finishEdit(true);
     if (this.linkEdit) this.finishLinkEdit(true);
     if (this.nameEdit) this.endName(false);
-    this.tool = tool === "select" ? "select" : null;
+    this.tool = tool === "select" || tool === "group" ? tool : null;
     this.selection = null;
     this.anchorHover = null;
     this.linkHover = null;
+    this.groupHover = null;
     this.stage.dataset.tool = this.tool ?? "";
     this.hooks.onTool?.();
     this.render();
@@ -378,7 +387,10 @@ export class RelationalEditor {
   // ------------------------------------------------------------ toolbar, hint, keyboard
 
   toolButtons(toolButton) {
-    return [toolButton("entity", "New entity (N) · or double-click the grid", bi("plus-square", 17), () => this.newEntityAtCenter())];
+    return [
+      toolButton("entity", "New entity (N) · or double-click the grid", bi("plus-square", 17), () => this.newEntityAtCenter()),
+      toolButton("group", "Group: drag an area around some entities; a rectangle with a name follows them (G)", bi("bounding-box-circles", 17), () => this.setTool(this.tool === "group" ? null : "group")),
+    ];
   }
 
   hintText() {
@@ -386,7 +398,9 @@ export class RelationalEditor {
     if (this.drag?.type === "link" || this.drag?.type === "lend") return "Drop on a title or a property: on its left or right half, for that side's dot · right click: cancel";
     if (this.linkEdit) return "Drag an end of the link onto another title or property · Enter or right click: done · Ctrl+Z undoes";
     if (this.editing) return "Drag the arrows to move it, the handle to change its width · Enter or right click: done · Ctrl+Z undoes";
-    if (this.tool === "select") return this.selection ? "Drag the center icon to move the area and the entities inside · right click: drop the area" : "Drag an area between grid crossings · right click: done";
+    if (this.drag?.type === "area") return "Release: a group around the entities wholly inside";
+    if (this.tool === "select") return this.selection ? "Drag the center icon to move the area and the entities inside, or delete them with the bin · right click: drop the area" : "Drag an area between grid crossings · right click: done";
+    if (this.tool === "group") return "Drag an area around the entities of the group · Ctrl: the tool stays on · right click: done";
     if (this.ds && !this.schema.entities.length) return "Double-click the grid to add an entity";
     return null;
   }
@@ -417,6 +431,7 @@ export class RelationalEditor {
     const k = e.key.toLowerCase();
     if (k === "n") this.newEntityAtCenter();
     else if (k === "s") this.setTool(this.tool === "select" ? null : "select");
+    else if (k === "g") this.setTool(this.tool === "group" ? null : "group");
     else if (k === "f") this.fit();
     else if (k === "+" || k === "=") this.zoomBy(1.25);
     else if (k === "-") this.zoomBy(0.8);
@@ -554,9 +569,164 @@ export class RelationalEditor {
     if (!cur) return;
     if (this.editing?.id === id) this.editing = null;
     if (this.nameEdit && findProperty(this.schema, this.nameEdit.pid)?.entity === cur) this.nameEdit = null;
-    this.schema.entities.splice(this.schema.entities.indexOf(cur), 1);
-    pruneLinks(this.schema); // its links go with it
+    deleteItem(this.schema, cur.id); // its links go with it, and a group left empty
     this.setHover(null);
+    this.commit();
+    this.hooks.onTool?.();
+  }
+
+  // ------------------------------------------------------------ groups
+
+  /** The settings of a group: name, color, padding (cells). Resolves the values or null. */
+  async groupDialog({ title, group, count, onChange }) {
+    const name = el("input", { type: "text", spellcheck: "false", autocomplete: "off", value: group.name });
+    const color = colorField({ color: group.color, used: [...new Set([GROUP_COLOR, ...(this.schema.groups ?? []).map((g) => g.color)])], onChange: (c) => onChange?.({ color: c }) });
+    const padding = numField({ value: group.padding, min: 0, max: MAX_PADDING, step: 1, width: 52 });
+    padding.addEventListener("input", () => {
+      const v = Number(padding.value);
+      if (padding.value !== "" && v >= 0 && v <= MAX_PADDING) onChange?.({ padding: v });
+    });
+    padding.addEventListener("keydown", (e) => e.stopPropagation());
+    name.addEventListener("input", () => onChange?.({ name: name.value }));
+    const ok = await this.hooks.modal({
+      title,
+      side: !!onChange,
+      wide: true,
+      body: [
+        el("label", { class: "lbl" }, "Name"), name,
+        el("label", { class: "lbl gap" }, "Color"), color.root,
+        el("label", { class: "lbl gap" }, "Padding ", el("span", { class: "muted" }, "· the room around the entities")),
+        el("div", { class: "if-inline" }, padding.wrap, el("span", { class: "unit" }, "cells")),
+        el("div", { class: "where" }, `${count === 1 ? "1 element" : `${count} elements`} inside: the rectangle follows them when they move.`),
+      ],
+      ok: group.id ? "Save" : "Create",
+      focus: name,
+      select: true,
+      validate: () => {
+        if (!name.value.trim()) return "The name is required";
+        const v = Number(padding.value);
+        return padding.value === "" || v < 0 || v > MAX_PADDING ? `Padding: from 0 to ${MAX_PADDING} cells` : null;
+      },
+    });
+    return ok ? { name: name.value.trim(), color: color.get(), padding: Number(padding.value) } : null;
+  }
+
+  /** A group around what is wholly inside an area (asks its name, color and padding). */
+  async createGroup(area) {
+    const members = topLevelIn(this.schema, area);
+    if (!members.length) {
+      toast("No entity wholly inside the area", true);
+      return;
+    }
+    const ds = this.ds;
+    const v = await this.groupDialog({ title: "New group", group: { name: "Group", color: GROUP_COLOR, padding: GROUP_PADDING }, count: members.length });
+    if (!v || !this.still(ds)) return;
+    try {
+      addGroup(this.schema, { ...v, members: members.filter((m) => findEntity(this.schema, m) || findGroup(this.schema, m)) });
+    } catch (e) {
+      toast(e.message, true);
+      return;
+    }
+    this.commit();
+  }
+
+  async editGroup(id) {
+    const g = findGroup(this.schema, id);
+    if (!g) return;
+    const ds = this.ds;
+    const orig = structuredClone(g);
+    const cur = () => (this.still(ds) ? findGroup(this.schema, id) : null);
+    const v = await this.groupDialog({
+      title: `Group ${g.id}`, group: g, count: g.members.length,
+      onChange: (props) => {
+        if (!cur()) return;
+        try {
+          setGroup(this.schema, id, props);
+        } catch {
+          return;
+        }
+        this.render();
+      },
+    });
+    const c = cur();
+    if (!c) return;
+    Object.assign(c, orig);
+    if (!v) return this.render();
+    setGroup(this.schema, id, v);
+    if (JSON.stringify(c) !== JSON.stringify(orig)) this.commit();
+    else this.render();
+  }
+
+  async askDeleteGroup(id) {
+    const g = findGroup(this.schema, id);
+    if (!g) return;
+    const ds = this.ds;
+    const ok = await this.hooks.confirm(`Delete the group “${g.name}”?`, "Only its rectangle goes: the entities inside stay where they are.", "Delete");
+    if (!ok || !this.still(ds) || !findGroup(this.schema, id)) return;
+    deleteItem(this.schema, id);
+    this.groupHover = null;
+    this.commit();
+  }
+
+  /** The whole rectangle of a group goes into the select tool: its center icon moves it. */
+  selectGroup(id) {
+    const r = groupRect(this.schema, id);
+    if (!r) return;
+    if (this.editing) this.finishEdit(true);
+    if (this.linkEdit) this.finishLinkEdit(true);
+    if (this.nameEdit) this.endName(false);
+    this.tool = "select";
+    this.stage.dataset.tool = "select";
+    this.selection = { ...r };
+    this.hover = null;
+    this.groupHover = null;
+    this.anchorHover = null;
+    this.linkHover = null;
+    this.hooks.onTool?.();
+    this.render();
+  }
+
+  /** The deepest group whose rectangle holds the stage point p, or null. */
+  groupAt(p) {
+    const v = this.ds.view;
+    const x = (p[0] - v.ox) / v.cell;
+    const y = (p[1] - v.oy) / v.cell;
+    let best = null;
+    let bestArea = Infinity;
+    for (const g of this.schema.groups ?? []) {
+      const r = groupRect(this.schema, g.id);
+      if (!r || x < r.x || y < r.y || x > r.x + r.w || y > r.y + r.h) continue;
+      if (r.w * r.h < bestArea) {
+        best = g.id;
+        bestArea = r.w * r.h;
+      }
+    }
+    return best;
+  }
+
+  /** The select tool's bin: everything wholly inside the area goes, once confirmed. */
+  async askDeleteArea() {
+    const sel = this.selection;
+    if (!sel) return;
+    const list = this.schema.entities.filter((x) => inside(sel, x));
+    if (!list.length) {
+      toast("No entity wholly inside the area", true);
+      return;
+    }
+    const ids = new Set(list.flatMap((e) => [e.id, ...e.properties.map((p) => p.id)]));
+    const nl = (this.schema.links ?? []).filter((l) => ids.has(l.from.id) || ids.has(l.to.id)).length;
+    const ds = this.ds;
+    const ok = await this.hooks.confirm(
+      `Delete ${list.length === 1 ? `“${list[0].title}”` : `${list.length} entities`}?`,
+      `Everything wholly inside the area is removed${nl ? `, with ${nl === 1 ? "1 link" : `${nl} links`} to it` : ""}.`,
+      "Delete",
+    );
+    if (!ok || !this.still(ds)) return;
+    if (this.editing && list.some((e) => e.id === this.editing.id)) this.editing = null;
+    if (this.nameEdit && ids.has(this.nameEdit.pid)) this.nameEdit = null;
+    if (!deleteArea(this.schema, sel)) return;
+    this.hover = null;
+    this.groupHover = null;
     this.commit();
     this.hooks.onTool?.();
   }
@@ -1004,8 +1174,15 @@ export class RelationalEditor {
   }
 
   onDouble(e) {
-    if (!this.ds || !this.visible || this.tool) return;
+    if (!this.ds || !this.visible) return;
     if (e.target.closest?.("textarea, button")) return;
+    // a group's name: the whole rectangle into move (also with the select tool on)
+    const tab = e.target.closest?.(".sw-gname");
+    if (tab) {
+      this.selectGroup(tab.dataset.group);
+      return;
+    }
+    if (this.tool) return;
     const hit = e.target.closest?.("[data-link]");
     if (hit) {
       this.startLinkEdit(hit.dataset.link);
@@ -1058,10 +1235,14 @@ export class RelationalEditor {
     // a click anywhere else leaves the field being typed in (the drags below prevent the default focus change)
     this.leaveField();
     if (e.button === 0 && t.closest?.("button")) return;
-    if (t !== this.canvas && !this.svg.contains(t) && !this.layer.contains(t) && !this.overlay.contains(t)) return;
+    if (t !== this.canvas && !this.groupLayer.contains(t) && !this.svg.contains(t) && !this.layer.contains(t) && !this.overlay.contains(t)) return;
     // select and move: a new area anywhere, or the area's center icon to move it with what is inside
     if (this.tool === "select" && e.button === 0) {
       e.preventDefault();
+      if (t.closest?.("[data-h]")?.dataset.h === "seldel" && this.selection) {
+        this.askDeleteArea();
+        return;
+      }
       if (t.closest?.("[data-h]")?.dataset.h === "selmove" && this.selection) {
         const items = this.schema.entities.filter((x) => inside(this.selection, x)).map((x) => ({ id: x.id, x: x.x, y: x.y }));
         this.drag = { type: "selmove", from: p, start: { ...this.selection }, items, dx: 0, dy: 0 };
@@ -1070,6 +1251,15 @@ export class RelationalEditor {
       const a = this.pointAt(p);
       this.selection = null;
       this.drag = { type: "select", a, b: a };
+      this.render();
+      return;
+    }
+    // the group tool: an area
+    if (this.tool === "group" && e.button === 0) {
+      e.preventDefault();
+      const a = this.pointAt(p);
+      this.drag = { type: "area", a, b: a };
+      this.hooks.onTool?.();
       this.render();
       return;
     }
@@ -1122,7 +1312,7 @@ export class RelationalEditor {
       e.preventDefault();
       return;
     }
-    if (e.button === 1 || e.button === 2 || (e.button === 0 && (t === this.canvas || this.svg.contains(t)))) {
+    if (e.button === 1 || e.button === 2 || (e.button === 0 && (t === this.canvas || this.svg.contains(t) || this.groupLayer.contains(t)))) {
       e.preventDefault();
       this.drag = { type: "pan", button: e.button, start: p, view: { ...this.ds.view }, moved: false };
     }
@@ -1140,7 +1330,16 @@ export class RelationalEditor {
     this.pointer = this.local(e);
     const t = e.target;
     const onButtons = t.closest?.(".overlay .actions");
-    if (!onButtons) this.setHover(t.closest?.(".rel-entity")?.dataset.id ?? null);
+    if (!onButtons) {
+      const entity = t.closest?.(".rel-entity")?.dataset.id ?? null;
+      // a group under the pointer (not over an entity or a link, no tool): its buttons
+      const group = entity || this.tool || t.closest?.("[data-link]") ? null : t.closest?.(".sw-gname")?.dataset.group ?? this.groupAt(this.pointer);
+      if (group !== this.groupHover) {
+        this.groupHover = group;
+        this.render();
+      }
+      this.setHover(entity);
+    }
     // the dots of a title or a property (not while something is being edited)
     if (!onButtons && !t.closest?.(".rel-anchor")) {
       let a = null;
@@ -1190,7 +1389,7 @@ export class RelationalEditor {
       v.ox = d.view.ox + p[0] - d.start[0];
       v.oy = d.view.oy + p[1] - d.start[1];
       this.render();
-    } else if (d.type === "select") {
+    } else if (d.type === "select" || d.type === "area") {
       d.b = this.pointAt(p);
       this.render();
     } else if (d.type === "selmove") {
@@ -1288,6 +1487,11 @@ export class RelationalEditor {
     } else if (d.type === "select") {
       this.selection = areaOf(d.a, d.b);
       this.hooks.onTool?.(); // the hint
+    } else if (d.type === "area") {
+      const area = areaOf(d.a, d.b);
+      if (!(e.ctrlKey || e.metaKey)) this.setTool(null);
+      else this.hooks.onTool?.();
+      if (area) this.createGroup(area);
     } else if (d.type === "selmove") {
       if (d.dx || d.dy) this.commit();
     } else if (d.type === "move" || d.type === "width") {
@@ -1365,9 +1569,11 @@ export class RelationalEditor {
       this.svgHitHtml = "";
       fill(this.overlay);
       this.coords.textContent = "";
+      this.syncGroups();
       return;
     }
     drawScene(ctx, GRID, NO_CELLS, this.ds.view, W, H, { background: BG });
+    this.syncGroups();
     this.syncEntities();
     this.stageRect = r;
     this.drawLinks();
@@ -1379,6 +1585,43 @@ export class RelationalEditor {
   signature(e) {
     const ne = this.nameEdit && e.properties.some((p) => p.id === this.nameEdit.pid) ? this.nameEdit.pid : null;
     return JSON.stringify([e.title, e.color, e.properties, typeof e.note === "string", this.editing?.id === e.id, ne, this.highlight]);
+  }
+
+  /** The groups' rectangles and name tabs, outer ones first (under the inner ones). */
+  syncGroups() {
+    const s = this.schema;
+    const list = this.ds ? [...(s.groups ?? [])].sort((a, b) => depthOf(s, a.id) - depthOf(s, b.id)) : [];
+    const alive = new Set(list.map((g) => g.id));
+    for (const [id, x] of this.gels) {
+      if (!alive.has(id)) {
+        x.box.remove();
+        this.gels.delete(id);
+      }
+    }
+    if (!this.ds) return;
+    const { ox, oy, cell } = this.ds.view;
+    const k = cell / REF;
+    for (const g of list) {
+      const r = groupRect(s, g.id);
+      let x = this.gels.get(g.id);
+      if (!x) {
+        const tab = el("div", { class: "sw-gname", "data-group": g.id, title: "Double-click: move the whole group" });
+        x = { box: el("div", { class: "sw-group" }, tab), tab };
+        this.gels.set(g.id, x);
+      }
+      this.groupLayer.append(x.box); // in depth order
+      if (!r) {
+        x.box.hidden = true;
+        continue;
+      }
+      x.box.hidden = false;
+      Object.assign(x.box.style, { left: `${r.x * cell + ox}px`, top: `${r.y * cell + oy}px`, width: `${r.w * cell}px`, height: `${r.h * cell}px` });
+      x.box.style.setProperty("--c", g.color);
+      x.box.style.setProperty("--ink", contrast(g.color));
+      x.box.classList.toggle("hover", this.groupHover === g.id);
+      if (x.tab.textContent !== g.name) x.tab.textContent = g.name;
+      x.tab.style.fontSize = `${clamp(12 * k, 9, 18)}px`;
+    }
   }
 
   /** The boxes of the entities: built when their contents change, placed and measured at every frame. */
@@ -1516,12 +1759,21 @@ export class RelationalEditor {
       }
     }
     const d = this.drag;
-    // select and move: the area being drawn, or the one done (with its center icon)
-    if (d?.type === "select") {
+    // select and move: the area being drawn, or the one done (with its center icons); the group tool's area
+    if (d?.type === "select" || d?.type === "area") {
       const a = areaOf(d.a, d.b);
       if (a) out.push(...areaEls(a, this.ds.view, { handle: false, moving: true }));
     } else if (this.selection) {
-      out.push(...areaEls(this.selection, this.ds.view, { moving: d?.type === "selmove" }));
+      out.push(...areaEls(this.selection, this.ds.view, { moving: d?.type === "selmove", del: true }));
+    }
+    // a group under the pointer: its buttons
+    const gh = !d && !this.tool && !hov && this.groupHover ? findGroup(s, this.groupHover) : null;
+    const gr = gh && groupRect(s, gh.id);
+    if (gr) {
+      out.push(el("div", { class: "actions", style: `left:${(gr.x + gr.w) * cell + ox}px;top:${gr.y * cell + oy}px` },
+        el("button", { type: "button", title: "Edit: name, color, padding", onclick: () => this.editGroup(gh.id) }, bi("pencil", 12)),
+        el("button", { type: "button", title: "Move the whole group (double-click its name too)", onclick: () => this.selectGroup(gh.id) }, bi("arrows-move", 12)),
+        el("button", { type: "button", class: "danger", title: "Delete the group (the entities stay)", onclick: () => this.askDeleteGroup(gh.id) }, bi("trash3", 12))));
     }
     // the dots of the title or property under the pointer: drag one onto another title or property
     if (!d && this.anchorHover && !this.editing && !this.nameEdit && !this.linkEdit) {
@@ -1770,6 +2022,32 @@ export async function renderPng(schema, { cell: fixed } = {}) {
   const view = { ox: ruler + (margin - b.x) * cell, oy: ruler + (margin - b.y) * cell, cell };
   drawScene(ctx, GRID, NO_CELLS, view, W, H, { background: BG });
   const k = cell / REF;
+  // the groups, outer ones first: a tinted rectangle with its border, the name on a tab above it
+  for (const g of [...(schema.groups ?? [])].sort((a, c) => depthOf(schema, a.id) - depthOf(schema, c.id))) {
+    const r = groupRect(schema, g.id);
+    if (!r) continue;
+    const x0 = view.ox + r.x * cell;
+    const y0 = view.oy + r.y * cell;
+    const w = r.w * cell;
+    const h = r.h * cell;
+    ctx.fillStyle = `${g.color}14`;
+    ctx.fillRect(x0, y0, w, h);
+    ctx.strokeStyle = g.color;
+    ctx.lineWidth = Math.max(1, 1.5 * k);
+    ctx.setLineDash([6 * k, 4 * k]);
+    ctx.strokeRect(x0, y0, w, h);
+    ctx.setLineDash([]);
+    const fs = clamp(12 * k, 9, 18);
+    ctx.font = `600 ${fs}px ${FONT}`;
+    const tw = ctx.measureText(g.name).width + 12 * Math.max(0.6, k);
+    const th = fs + 8 * Math.max(0.6, k);
+    ctx.fillStyle = g.color;
+    ctx.fillRect(x0, y0 - th, tw, th);
+    ctx.fillStyle = contrast(g.color);
+    ctx.textBaseline = "middle";
+    ctx.fillText(g.name, x0 + 6 * Math.max(0.6, k), y0 - th / 2);
+    ctx.textBaseline = "alphabetic";
+  }
   // the entities laid out first: the links (under them) need where their ends are
   const laid = schema.entities.map((e) => ({ e, ...layoutEntity(ctx, e) }));
   const ends = new Map();

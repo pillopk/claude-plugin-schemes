@@ -13,6 +13,9 @@
 //   links: [{ id: "link-1", from: { id, side }, to: { id, side }, label, start, end, color }]
 //          a link joins two ends: the title of an entity (its id) or a property (its id), on the left
 //          ("l") or right ("r") side; start / end: an arrow at that end; label: optional, shown on the canvas
+//   groups: [{ id: "group-1", name, color, padding, members: [entity or group ids] }]
+//          a rectangle with a name around entities (or other groups) that follows them when they move;
+//          padding in cells; each entity or group is in one group at most
 // }
 // Cells are integer (x, y), x to the right, y down. An entity's box is snapped to the grid: its top
 // left corner is the cell (x, y), it is w cells wide and h cells tall; h follows its contents (the
@@ -28,11 +31,14 @@ export const ENTITY_COLOR = "#4472c4";
 export const ENTITY_W = 8;
 export const ENTITY_MIN_W = 4;
 export const LINK_COLOR = "#c8cfd4"; // light grey
+export const GROUP_COLOR = "#5b9bd5";
+export const GROUP_PADDING = 1;
+export const MAX_PADDING = 8;
 
 const LIMIT = 100000;
 
 export function empty() {
-  return { description: "", props: [], entities: [], links: [] };
+  return { description: "", props: [], entities: [], links: [], groups: [] };
 }
 
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -260,9 +266,9 @@ function idOf(v, ids, prefix, reserved) {
   return id;
 }
 
-/** Every id of the schema: entities, properties and links. */
+/** Every id of the schema: entities, properties, links and groups. */
 export function everyId(s) {
-  return new Set([...s.entities.flatMap((e) => [e.id, ...e.properties.map((p) => p.id)]), ...(s.links ?? []).map((l) => l.id)]);
+  return new Set([...s.entities.flatMap((e) => [e.id, ...e.properties.map((p) => p.id)]), ...(s.links ?? []).map((l) => l.id), ...(s.groups ?? []).map((g) => g.id)]);
 }
 
 function propertyOf(p, ids, entityColor, reserved) {
@@ -317,9 +323,11 @@ export function normalize(raw) {
   // the ids written in the file: an element without one (or with a duplicate) never takes one of these
   const rawEntities = Array.isArray(s.entities) ? s.entities : [];
   const rawLinks = Array.isArray(s.links) ? s.links : [];
+  const rawGroups = Array.isArray(s.groups) ? s.groups : [];
   const reserved = new Set([
     ...rawEntities.flatMap((e) => [cleanId(e?.id), ...(Array.isArray(e?.properties) ? e.properties : []).map((p) => cleanId(p?.id))]),
     ...rawLinks.flatMap((l) => [cleanId(l?.id), cleanId(l?.from?.id), cleanId(l?.to?.id)]), // a link to a missing id must not land on a new one
+    ...rawGroups.flatMap((g) => [cleanId(g?.id), ...(Array.isArray(g?.members) ? g.members : []).map((m) => cleanId(String(m ?? "")))]),
   ].filter(Boolean));
   const ids = new Set();
   for (const e of rawEntities) out.entities.push(entityOf(e, ids, reserved));
@@ -330,6 +338,20 @@ export function normalize(raw) {
     const link = linkOf(l, ids, out, reserved);
     if (link) out.links.push(link);
   }
+  // groups: around entities or other groups (members that exist, one group each, no cycles, none empty)
+  for (const g of rawGroups) {
+    if (!isObj(g)) throw new Error("gruppo non valido");
+    const color = g.color === undefined || g.color === null ? GROUP_COLOR : hex(g.color);
+    if (!color) throw new Error(`colore non valido: ${JSON.stringify(g.color)}`);
+    out.groups.push({
+      id: idOf(g.id, ids, "group", reserved),
+      name: text(typeof g.name === "string" && g.name.trim() ? g.name.trim() : "Group", 200),
+      color,
+      padding: paddingOf(g.padding),
+      members: (Array.isArray(g.members) ? g.members : []).map((m) => cleanId(String(m ?? ""))).filter(Boolean),
+    });
+  }
+  cleanGroups(out);
   return out;
 }
 
@@ -422,6 +444,168 @@ export function pruneLinks(s) {
   return before - s.links.length;
 }
 
+// ------------------------------------------------------------------ groups
+
+export const findGroup = (s, id) => (s.groups ?? []).find((g) => g.id === id);
+
+/** The group an entity or a group is in, or undefined. */
+export const parentOf = (s, id) => (s.groups ?? []).find((g) => g.members.includes(id));
+
+/** How deep a group is (0: in no group). */
+export function depthOf(s, id) {
+  let d = 0;
+  for (let p = parentOf(s, id); p && d < 50; p = parentOf(s, p.id)) d++;
+  return d;
+}
+
+function paddingOf(v) {
+  if (v === undefined || v === null) return GROUP_PADDING;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 0 || n > MAX_PADDING) throw new Error(`padding deve essere un intero tra 0 e ${MAX_PADDING} (celle): ${JSON.stringify(v)}`);
+  return n;
+}
+
+/** The box (cells) of an entity or of a group's rectangle. */
+export function boxOf(s, id, seen) {
+  const e = findEntity(s, id);
+  if (e) return { x: e.x, y: e.y, w: e.w, h: e.h };
+  return groupRect(s, id, seen ? new Set(seen) : undefined);
+}
+
+/** The rectangle of a group in cells { x, y, w, h }: the box around its members plus its padding (null when empty). */
+export function groupRect(s, id, seen = new Set()) {
+  const g = findGroup(s, id);
+  if (!g || seen.has(id)) return null;
+  seen.add(id);
+  const boxes = g.members.map((m) => boxOf(s, m, seen)).filter(Boolean);
+  if (!boxes.length) return null;
+  const x0 = Math.min(...boxes.map((b) => b.x)) - g.padding;
+  const y0 = Math.min(...boxes.map((b) => b.y)) - g.padding;
+  const x1 = Math.max(...boxes.map((b) => b.x + b.w)) + g.padding;
+  const y1 = Math.max(...boxes.map((b) => b.y + b.h)) + g.padding;
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/** Every entity and group inside a group, at any depth. */
+export function descendants(s, id, out = new Set()) {
+  for (const m of findGroup(s, id)?.members ?? []) {
+    if (out.has(m)) continue;
+    out.add(m);
+    if (findGroup(s, m)) descendants(s, m, out);
+  }
+  return out;
+}
+
+/** Groups cleaned: members that exist, one group each, no cycles, no empty groups. */
+function cleanGroups(s) {
+  s.groups ??= [];
+  const entities = new Set(s.entities.map((e) => e.id));
+  for (;;) {
+    const groups = new Set(s.groups.map((g) => g.id));
+    const taken = new Set();
+    for (const g of s.groups) {
+      g.members = g.members.filter((m) => {
+        if (m === g.id || taken.has(m) || (!entities.has(m) && !groups.has(m))) return false;
+        if (groups.has(m) && descendants(s, m).has(g.id)) return false; // a group may not hold one it is inside of
+        taken.add(m);
+        return true;
+      });
+    }
+    if (!s.groups.some((g) => !g.members.length)) return;
+    s.groups = s.groups.filter((g) => g.members.length);
+  }
+}
+
+/**
+ * A group around `members` (entities or groups): each leaves the group it was in, which takes the new
+ * group in its place when it held all of them.
+ */
+export function addGroup(s, { id, name, color, padding, members } = {}) {
+  s.groups ??= [];
+  const list = [...new Set((Array.isArray(members) ? members : []).map((m) => String(m)))];
+  if (!list.length) throw new Error("un gruppo contiene almeno un'entity");
+  for (const m of list) if (!findEntity(s, m) && !findGroup(s, m)) throw new Error(`entity o gruppo inesistente: ${m}`);
+  const ids = everyId(s);
+  if (cleanId(id) && ids.has(cleanId(id))) throw new Error(`id già usato: ${cleanId(id)}`);
+  const c = color === undefined || color === null ? GROUP_COLOR : hex(color);
+  if (!c) throw new Error(`colore non valido: ${color}`);
+  const g = { id: cleanId(id) || nextId(ids, "group"), name: text(typeof name === "string" && name.trim() ? name.trim() : "Group", 200), color: c, padding: paddingOf(padding), members: [] };
+  const parents = new Set(list.map((m) => parentOf(s, m)).filter(Boolean));
+  const into = parents.size === 1 ? [...parents][0] : null;
+  for (const p of parents) p.members = p.members.filter((m) => !list.includes(m));
+  g.members = list;
+  s.groups.push(g);
+  if (into) into.members.push(g.id);
+  cleanGroups(s);
+  return g;
+}
+
+/** Changes a group: name, color, padding, members. */
+export function setGroup(s, id, props) {
+  const g = findGroup(s, id);
+  if (!g) throw new Error(`gruppo inesistente: ${id}`);
+  if (props.name !== undefined) g.name = text(String(props.name ?? ""), 200).trim() || g.name;
+  if (props.padding !== undefined) g.padding = paddingOf(props.padding);
+  if (props.color !== undefined) {
+    const c = hex(props.color);
+    if (!c) throw new Error(`colore non valido: ${props.color}`);
+    g.color = c;
+  }
+  if (props.members !== undefined) {
+    const list = [...new Set((Array.isArray(props.members) ? props.members : []).map(String))];
+    if (!list.length) throw new Error("un gruppo contiene almeno un'entity");
+    for (const m of list) {
+      if (!findEntity(s, m) && !findGroup(s, m)) throw new Error(`entity o gruppo inesistente: ${m}`);
+      if (m === g.id || (findGroup(s, m) && descendants(s, m).has(g.id))) throw new Error(`${m} contiene già il gruppo ${g.id}`);
+    }
+    for (const o of s.groups) if (o !== g) o.members = o.members.filter((m) => !list.includes(m));
+    g.members = list;
+    cleanGroups(s);
+  }
+  return g;
+}
+
+/** Is the box (cells) wholly inside the area? */
+const within = (a, b) => b.x >= a.x && b.y >= a.y && b.x + b.w <= a.x + a.w && b.y + b.h <= a.y + a.h;
+
+/**
+ * The elements a group made on an area holds: the groups wholly inside it that are in no other group
+ * inside it, and the entities wholly inside it that are in none of those groups.
+ */
+export function topLevelIn(s, area) {
+  const groups = (s.groups ?? []).filter((g) => {
+    const r = groupRect(s, g.id);
+    return r && within(area, r);
+  });
+  const inner = new Set(groups.flatMap((g) => [...descendants(s, g.id)]));
+  return [...groups.filter((g) => !inner.has(g.id)).map((g) => g.id), ...s.entities.filter((e) => within(area, e) && !inner.has(e.id)).map((e) => e.id)];
+}
+
+/** Moves an entity, or a group with everything in it (cells); the number of entities moved. */
+export function moveItem(s, id, dx, dy) {
+  const e = findEntity(s, id);
+  const list = e ? [e] : findGroup(s, id) ? [...descendants(s, id)].map((m) => findEntity(s, m)).filter(Boolean) : null;
+  if (!list) throw new Error(`entity o gruppo inesistente: ${id}`);
+  for (const x of list) {
+    x.x = int(x.x + dx, "x");
+    x.y = int(x.y + dy, "y");
+  }
+  return list.length;
+}
+
+/**
+ * Deletes every entity wholly inside an area (with their links); the groups left empty go with them.
+ * Returns the number of entities deleted.
+ */
+export function deleteArea(s, area) {
+  const gone = new Set(s.entities.filter((e) => within(area, e)).map((e) => e.id));
+  if (!gone.size) return 0;
+  s.entities = s.entities.filter((e) => !gone.has(e.id));
+  pruneLinks(s);
+  cleanGroups(s);
+  return gone.size;
+}
+
 // ------------------------------------------------------------------ finding and changing
 
 export function findEntity(s, id) {
@@ -490,14 +674,26 @@ export function moveProperty(s, id, entityId, index) {
   return { prop: f.prop, from: f.entity, to, index: at };
 }
 
-/** Deletes an entity, a property or a link (with an entity or a property go the links to it). */
+/**
+ * Deletes an entity, a property, a link (with an entity or a property go the links to it) or a group
+ * (its members stay, in the group it was in).
+ */
 export function deleteItem(s, id) {
   const li = (s.links ?? []).findIndex((l) => l.id === id);
   if (li >= 0) return { kind: "link", item: s.links.splice(li, 1)[0] };
+  const gi = (s.groups ?? []).findIndex((g) => g.id === id);
+  if (gi >= 0) {
+    const item = s.groups.splice(gi, 1)[0];
+    const parent = parentOf(s, id);
+    if (parent) parent.members.splice(parent.members.indexOf(id), 1, ...item.members);
+    cleanGroups(s);
+    return { kind: "group", item };
+  }
   const i = s.entities.findIndex((e) => e.id === id);
   if (i >= 0) {
     const item = s.entities.splice(i, 1)[0];
     pruneLinks(s);
+    cleanGroups(s);
     return { kind: "entity", item };
   }
   const f = findProperty(s, id);
@@ -506,7 +702,7 @@ export function deleteItem(s, id) {
     pruneLinks(s);
     return { kind: "property", item: f.prop };
   }
-  throw new Error(`entity, proprietà o link inesistente: ${id}`);
+  throw new Error(`entity, proprietà, link o gruppo inesistente: ${id}`);
 }
 
 /** The properties of a legend entry (color + icon), in every entity. */
@@ -652,7 +848,9 @@ export const OPS_HELP = `Schema relational (entity su griglia con proprietà). C
 - {op:"property", entity, name, color?, icon?, type?, index?, label?, id?} aggiunge una proprietà all'entity (in fondo, o alla posizione index); label = descrizione della voce di legenda (id automatico prop-N); type = tipo di dato facoltativo, a metà tra C# e T-SQL: ${DATA_TYPES.map((t) => `${t.name}${t.args ? (t.args === "length" ? "(n)" : "(p,s)") : ""} = ${t.cs}/${t.sql}`).join(", ")}; "?" in fondo = può essere null (es. "string(100)?", "decimal(18,2)", "int"); si possono scrivere anche i nomi C# o T-SQL (nvarchar(100) null, bigint, Guid…)
 - {op:"move_property", id, entity, index?} sposta una proprietà in un'entity (anche la stessa), alla posizione index (default in fondo)
 - {op:"set", id, ...} per un'entity: x?, y?, w?, title?, color?, note? (stringa; null toglie la nota) · per una proprietà: name?, color?, icon? (null la toglie), type? (null lo toglie)
-- {op:"move", id, dx, dy} sposta un'entity · {op:"delete", id} elimina un'entity o una proprietà
+- {op:"move", id, dx, dy} sposta un'entity, o un gruppo con tutto quello che contiene · {op:"delete", id} elimina un'entity, una proprietà o un gruppo (le entity restano)
+- {op:"group", members:[id…] | area:{x,y,w,h}, name?, color?, padding?, id?} rettangolo con un nome intorno a entity (o altri gruppi) che le segue quando si spostano (id automatico group-N; area = le entity e i gruppi interamente dentro; padding in celle 0-${MAX_PADDING}, default ${GROUP_PADDING}; colore di default ${GROUP_COLOR}; un elemento sta in un solo gruppo); {op:"set", id:"group-N", name?, color?, padding?, members?} lo cambia
+- {op:"delete_area", area:{x,y,w,h}} elimina tutte le entity interamente dentro l'area (con i loro link; i gruppi rimasti vuoti se ne vanno)
 - {op:"label", color, icon?, label} descrizione di una voce della legenda · {op:"remove", color, icon?} toglie la voce e tutte le proprietà di quel tipo
 - {op:"kind", color, icon?, new_color?, new_icon?, label?, type?} cambia una voce della legenda: colore, icona (null la toglie), descrizione e tipo di dato (null lo toglie); tutte le proprietà di quel tipo cambiano con lei; una proprietà nuova senza type prende quello della sua voce
 - {op:"link", from, to, from_side?, to_side?, label?, start?, end?, color?, id?} collega due elementi: from e to sono id di un'entity (il suo titolo) o di una proprietà; il lato è "l" (sinistro) o "r" (destro), default from "r" e to "l"; end (default true) e start (default false) = freccia a quel capo; label facoltativa (default vuota), se c'è si vede sul canvas; colore default grigio chiaro (id automatico link-N)
@@ -706,7 +904,26 @@ function applyOp(s, op, iconExists) {
       const l = addLink(s, { ...op, from: { id: op.from, side: op.from_side ?? "r" }, to: { id: op.to, side: op.to_side ?? "l" } });
       return `creato ${l.id} "${l.label}": ${endName(s, l.from.id)} → ${endName(s, l.to.id)}`;
     }
+    case "group": {
+      let members = op.members;
+      if (op.area) {
+        const a = { x: int(op.area.x, "area.x"), y: int(op.area.y, "area.y"), w: int(op.area.w, "area.w"), h: int(op.area.h, "area.h") };
+        members = topLevelIn(s, a);
+      }
+      const g = addGroup(s, { ...op, members });
+      const r = groupRect(s, g.id);
+      return `creato ${g.id} "${g.name}" con ${g.members.join(", ")} — rettangolo x=${r.x} y=${r.y} ${r.w}×${r.h}`;
+    }
+    case "delete_area": {
+      const a = op.area ?? {};
+      const n = deleteArea(s, { x: int(a.x, "area.x"), y: int(a.y, "area.y"), w: int(a.w, "area.w"), h: int(a.h, "area.h") });
+      return `eliminate ${n} entity`;
+    }
     case "set": {
+      if (findGroup(s, String(op.id ?? ""))) {
+        setGroup(s, String(op.id), op);
+        return `modificato ${op.id}`;
+      }
       if (findLink(s, String(op.id ?? ""))) {
         const l = setLink(s, String(op.id), op);
         return `modificato ${l.id}`;
@@ -715,20 +932,18 @@ function applyOp(s, op, iconExists) {
       return `modificata ${r.item.id}`;
     }
     case "move": {
-      const e = findEntity(s, String(op.id ?? ""));
-      if (!e) throw new Error(`entity inesistente: ${op.id}`);
+      const id = String(op.id ?? "");
       const dx = int(op.dx ?? 0, "dx");
       const dy = int(op.dy ?? 0, "dy");
-      e.x = int(e.x + dx, "x");
-      e.y = int(e.y + dy, "y");
-      return `spostata ${e.id} di (${dx}, ${dy})`;
+      const n = moveItem(s, id, dx, dy);
+      return findEntity(s, id) ? `spostata ${id} di (${dx}, ${dy})` : `spostato ${id} di (${dx}, ${dy}) (${n} entity)`;
     }
     case "delete": {
       // only the entity that loses a property needs a new height estimate
       const owner = findProperty(s, String(op.id ?? ""))?.entity;
       const r = deleteItem(s, String(op.id ?? ""));
       if (r.kind === "property" && owner) owner.h = estimateRows(owner);
-      return `eliminata ${r.item.id}`;
+      return `${r.kind === "group" || r.kind === "link" ? "eliminato" : "eliminata"} ${r.item.id}`;
     }
     case "label": {
       const color = hex(op.color);
@@ -773,10 +988,13 @@ function applyOp(s, op, iconExists) {
 /** Bounds (in cells) of the entities, or null when there are none. */
 export function bounds(s) {
   if (!s.entities.length) return null;
-  const x0 = Math.min(...s.entities.map((e) => e.x));
-  const y0 = Math.min(...s.entities.map((e) => e.y));
-  const x1 = Math.max(...s.entities.map((e) => e.x + e.w));
-  const y1 = Math.max(...s.entities.map((e) => e.y + e.h));
+  // the entities and the groups' rectangles (their names above them)
+  const rects = (s.groups ?? []).map((g) => groupRect(s, g.id)).filter(Boolean);
+  const boxes = [...s.entities, ...rects];
+  const x0 = Math.min(...boxes.map((e) => e.x));
+  const y0 = Math.min(...boxes.map((e) => e.y)) - (rects.length ? 1 : 0);
+  const x1 = Math.max(...boxes.map((e) => e.x + e.w));
+  const y1 = Math.max(...boxes.map((e) => e.y + e.h));
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
@@ -813,6 +1031,14 @@ export function describe(s) {
     for (const l of s.links) {
       const arrows = l.start && l.end ? "frecce a entrambi i capi" : l.start ? "freccia all'inizio" : l.end ? "freccia alla fine" : "senza frecce";
       lines.push(`  ${l.id}${l.label ? ` ${JSON.stringify(l.label)}` : " (senza nome)"}: ${JSON.stringify(endName(s, l.from.id))} [${l.from.id}, lato ${SIDE[l.from.side]}] → ${JSON.stringify(endName(s, l.to.id))} [${l.to.id}, lato ${SIDE[l.to.side]}], ${arrows}, colore ${l.color}`);
+    }
+  }
+  if (s.groups?.length) {
+    lines.push("", "GRUPPI (rettangoli con un nome intorno alle entity, seguono le entity quando si spostano):");
+    for (const g of [...s.groups].sort((a, c) => depthOf(s, a.id) - depthOf(s, c.id))) {
+      const r = groupRect(s, g.id);
+      const parent = parentOf(s, g.id);
+      lines.push(`  ${g.id} ${JSON.stringify(g.name)} colore ${g.color} padding ${g.padding}${r ? `, rettangolo x=${r.x} y=${r.y} ${r.w}×${r.h}` : ""}${parent ? `, dentro ${parent.id}` : ""}: ${g.members.map((m) => (findGroup(s, m) ? m : `${m} (${findEntity(s, m)?.title ?? m})`)).join(", ")}`);
     }
   }
   lines.push("", s.description.trim() ? `DESCRIZIONE:\n${s.description.trim()}` : "DESCRIZIONE: (vuota)");

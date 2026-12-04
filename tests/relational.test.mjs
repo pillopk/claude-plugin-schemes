@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { newFile, normalizeFile, serializeFile, TYPES } from "../web/schema.js";
 import {
-  addEntity, addLink, addProperty, applyOps, deleteItem, endName, pruneLinks, setLink, describe, editEntry, empty, entryOf, estimateRows, importLegend, moveProperty, nextLabel, normalize, removeEntry, dataType, typeInfo, kindType,
+  addEntity, addLink, addProperty, applyOps, deleteItem, findEntity, findGroup, groupRect, endName, pruneLinks, setLink, describe, editEntry, empty, entryOf, estimateRows, importLegend, moveProperty, nextLabel, normalize, removeEntry, dataType, typeInfo, kindType,
 } from "../web/types/relational/model.js";
 import { MemoryStore, Session } from "../server/session.mjs";
 import { tools } from "../server/tools.mjs";
@@ -331,4 +331,54 @@ test("the Stencil tab: valid data types, one kind (color + icon) per field, icon
     assert.ok(f.field && f.label);
   }
   assert.equal(new Set(items.map((f) => `${f.color}|${f.icon}`)).size, items.length);
+});
+
+test("groups: around entities, nested, follow the entities, cleaned, deleted, in the text", () => {
+  let s = applyOps(empty(), [
+    { op: "entity", id: "a", x: 0, y: 0, title: "A" },
+    { op: "entity", id: "b", x: 10, y: 0, title: "B" },
+    { op: "entity", id: "c", x: 0, y: 10, title: "C" },
+    { op: "property", entity: "b", name: "Id", id: "pb" },
+    { op: "link", from: "a", to: "pb" },
+  ]).schema;
+  s = applyOps(s, [
+    { op: "group", members: ["a", "b"], name: "Top", padding: 2 },
+    { op: "group", area: { x: -5, y: -5, w: 30, h: 30 }, name: "All", color: "#ff8800" },
+  ]).schema;
+  assert.deepEqual(s.groups.map((g) => [g.id, g.name, g.members]), [["group-1", "Top", ["a", "b"]], ["group-2", "All", ["group-1", "c"]]]);
+  const r = groupRect(s, "group-1");
+  assert.deepEqual([r.x, r.y, r.w], [-2, -2, 22]);
+  // a group moves with what it holds; set changes it
+  s = applyOps(s, [{ op: "move", id: "group-1", dx: 3, dy: 1 }, { op: "set", id: "group-1", name: "Upper", padding: 0 }]).schema;
+  assert.deepEqual([findEntity(s, "a").x, findEntity(s, "b").y, findEntity(s, "c").x], [3, 1, 0]);
+  assert.equal(findGroup(s, "group-1").name, "Upper");
+  assert.match(describe(s), /GRUPPI[\s\S]*group-1 "Upper"[\s\S]*dentro group-2/);
+  assert.throws(() => applyOps(s, [{ op: "set", id: "group-1", members: ["group-2"] }]), /contiene già/);
+  // the file keeps them; a member that no longer exists goes
+  const back = normalize(JSON.parse(JSON.stringify(s)));
+  assert.deepEqual(back.groups, s.groups);
+  assert.deepEqual(normalize({ ...s, groups: [{ id: "g", members: ["zz"] }] }).groups, []);
+  // deleting a group: its members go into the group it was in
+  const d = structuredClone(s);
+  deleteItem(d, "group-1");
+  assert.deepEqual(d.groups.map((g) => [g.id, g.members]), [["group-2", ["a", "b", "c"]]]);
+  // deleting an entity takes it out of its group; an empty group goes
+  s = applyOps(s, [{ op: "delete", id: "c" }, { op: "delete", id: "a" }]).schema;
+  assert.deepEqual(s.groups.map((g) => [g.id, g.members]), [["group-1", ["b"]], ["group-2", ["group-1"]]]);
+});
+
+test("delete_area: the entities wholly inside go, with their links and the groups left empty", () => {
+  let s = applyOps(empty(), [
+    { op: "entity", id: "a", x: 0, y: 0, w: 4, title: "A" },
+    { op: "entity", id: "b", x: 10, y: 0, w: 4, title: "B" },
+    { op: "link", from: "a", to: "b" },
+    { op: "group", members: ["a"], name: "G" },
+  ]).schema;
+  const h = findEntity(s, "a").h;
+  s = applyOps(s, [{ op: "delete_area", area: { x: 0, y: 0, w: 4, h } }]).schema;
+  assert.deepEqual(s.entities.map((e) => e.id), ["b"]);
+  assert.deepEqual([s.links.length, s.groups.length], [0, 0]);
+  // only partly inside: it stays
+  s = applyOps(s, [{ op: "delete_area", area: { x: 10, y: 0, w: 3, h: 40 } }]).schema;
+  assert.equal(s.entities.length, 1);
 });

@@ -24,6 +24,7 @@ Celle di un'op: cells:[[x,y],...] oppure area:{x,y,w,h, outline?:true (solo il b
 - {op:"line", x1, y1, x2, y2, color?, label?, id?} linea orizzontale o verticale (id automatico line-N)
 - {op:"text", x, y, text, w? (default 4, minimo 3), color?, pointers?, id?} riquadro di testo con l'angolo in alto a sinistra sulla cella (x, y): larghezza fissa in celle, l'altezza segue il testo (id automatico text-N)
 - {op:"move_area", area:{x, y, w, h}, dx, dy} sposta un'area (coordinate delle linee della griglia) col suo contenuto: celle colorate e icone, e rettangoli, linee e testi interamente dentro; le celle spostate sostituiscono quelle di arrivo
+- {op:"delete_area", area:{x, y, w, h}} svuota un'area: celle colorate e icone, e rettangoli, linee e testi interamente dentro
 - {op:"set", id, x?, y?, w?, h?, x1?, y1?, x2?, y2?, color?, label?, text?} (per un testo: x, y, w, text, color, pointers:[{corner:"nw"|"ne"|"sw"|"se", x, y}] = frecce da uno spigolo al centro della cella (x, y), una per spigolo; [] le toglie) · {op:"move", id, dx, dy} · {op:"delete", id}
 - {op:"remove", color:"#rrggbb"} o {op:"remove", icon:"nome"} toglie la voce dalla legenda e tutte le sue celle
 - {op:"label", color|icon|id, label} cambia la descrizione di una voce della legenda (per un testo è il testo stesso)

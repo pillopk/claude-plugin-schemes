@@ -266,3 +266,15 @@ test("the test scheme examples/order-flow.schema stays valid: decision, reorder 
   assert.deepEqual(pairs, ["check>stock", "items>pick", "items>ship", "reorder>check", "ship>end", "start>check", "stock>items", "stock>reorder"]);
   assert.deepEqual(s.groups.map((g) => g.name), ["Warehouse"]);
 });
+
+test("delete_area: the blocks wholly inside go, with their arrows and the groups left empty", () => {
+  let s = applyOps(empty(), [
+    { op: "block", id: "a", kind: "start", x: 0, y: 0 },
+    { op: "block", id: "b", kind: "end", x: 0, y: 10 },
+    { op: "connect", from: "a", to: "b" },
+    { op: "group", members: ["a"] },
+  ]).schema;
+  const a = s.blocks.find((x) => x.id === "a");
+  s = applyOps(s, [{ op: "delete_area", area: { x: a.x, y: a.y, w: a.w, h: a.h } }]).schema;
+  assert.deepEqual([s.blocks.map((x) => x.id), s.edges.length, s.groups.length], [["b"], 0, 0]);
+});

@@ -1,8 +1,9 @@
 // The grid scheme's canvas: infinite grid, zoom 8-128 px per cell, the tools (color, icon,
 // rectangle, line, text), editing with handles, and the image for Claude.
 import { bi, iconCursor, iconImage, iconsReady, onIconLoaded } from "../../icons.js";
-import { el, fill, mod } from "../../util.js";
-import { addLine, addRect, addText, bounds, boxCells, copyArea, deleteItem, find, index, key, LINE_COLOR, moveArea, paint, cornerPoint, CORNERS, RECT_COLOR, segmentCells, TEXT_MIN_W, TEXT_W } from "./model.js";
+import { deleteHandle } from "../../select.js";
+import { el, fill, mod, toast } from "../../util.js";
+import { addLine, addRect, addText, bounds, boxCells, copyArea, deleteArea, deleteItem, find, index, key, LINE_COLOR, moveArea, paint, cornerPoint, CORNERS, RECT_COLOR, segmentCells, TEXT_MIN_W, TEXT_W } from "./model.js";
 
 export const MIN_CELL = 8;
 export const MAX_CELL = 128;
@@ -605,6 +606,26 @@ export class GridEditor {
     this.commit();
   }
 
+  /** The select tool's bin: what is in the area goes (cells, and rects, lines and texts wholly inside), once confirmed. */
+  async askDeleteArea() {
+    const sel = this.selection;
+    if (!sel) return;
+    const r = deleteArea(structuredClone(this.schema), sel); // a dry run, to say what goes
+    if (!r.cells && !r.items) {
+      toast("Nothing inside the area", true);
+      return;
+    }
+    const what = [r.cells ? (r.cells === 1 ? "1 cell" : `${r.cells} cells`) : "", r.items ? (r.items === 1 ? "1 rectangle, line or text" : `${r.items} rectangles, lines or texts`) : ""].filter(Boolean).join(" and ");
+    const ds = this.ds;
+    const ok = await this.hooks.confirm("Delete what is inside the area?", `${what[0].toUpperCase()}${what.slice(1)} ${r.cells + r.items === 1 ? "is" : "are"} removed.`, "Delete");
+    if (!ok || this.ds !== ds || !ds) return;
+    deleteArea(this.schema, sel);
+    if (this.editing && !find(this.schema, this.editing.id)) this.editing = null;
+    this.hover = null;
+    this.commit();
+    this.hooks.onTool?.();
+  }
+
   commit() {
     this.idx = index(this.schema);
     this.hooks.onCommit?.(this.ds);
@@ -643,6 +664,11 @@ export class GridEditor {
     }
     if (e.button !== 0) return;
     const handle = e.target.closest?.("[data-h]");
+    if (handle?.dataset.h === "seldel" && this.selection) {
+      e.preventDefault();
+      this.askDeleteArea();
+      return;
+    }
     if ((handle?.dataset.h === "selmove" || handle?.dataset.h === "selcopy") && this.selection) {
       // the first icon moves the area with its contents, the second copies them (the originals stay)
       this.drag = { type: "selmove", copy: handle.dataset.h === "selcopy", from: p, start: { ...this.selection }, before: structuredClone(this.schema), dx: 0, dy: 0 };
@@ -1198,12 +1224,14 @@ export class GridEditor {
       sizeTag(sizeText(r), (r.x + r.w / 2) * cell + ox, r.y * cell + oy - 2, "above live");
     }
     if (this.selection && d?.type !== "select") {
-      // two icons side by side in the middle: move (left) and copy (right)
+      // icons side by side in the middle: move (left), copy, and (not while dragging) delete
       const r = this.selection;
       const cx = (r.x + r.w / 2) * cell + ox;
       const cy = (r.y + r.h / 2) * cell + oy;
-      out.push(el("div", { class: "handle-move", "data-h": "selmove", title: "Drag to move the area and what is inside it · right click while dragging: cancel", style: `left:${cx - 16}px;top:${cy}px` }, bi("arrows-move", 14)));
-      out.push(el("div", { class: "handle-move", "data-h": "selcopy", title: "Drag to copy what is inside the area · right click while dragging: cancel", style: `left:${cx + 16}px;top:${cy}px` }, bi("copy", 14)));
+      const k = d?.type === "selmove" ? 16 : 32;
+      out.push(el("div", { class: "handle-move", "data-h": "selmove", title: "Drag to move the area and what is inside it · right click while dragging: cancel", style: `left:${cx - k}px;top:${cy}px` }, bi("arrows-move", 14)));
+      out.push(el("div", { class: "handle-move", "data-h": "selcopy", title: "Drag to copy what is inside the area · right click while dragging: cancel", style: `left:${d?.type === "selmove" ? cx + k : cx}px;top:${cy}px` }, bi("copy", 14)));
+      if (d?.type !== "selmove") out.push(deleteHandle(cx + k, cy));
     }
     if (preview?.rect) {
       const r = preview.rect;

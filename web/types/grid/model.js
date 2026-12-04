@@ -350,6 +350,31 @@ export function moveArea(s, { x, y, w, h }, dx, dy) {
 }
 
 /**
+ * Deletes what is in an area (grid-line coordinates x, y, w, h): the colors and icons of its cells, and
+ * the rects, lines and texts wholly inside it. Returns { cells, items }.
+ */
+export function deleteArea(s, { x, y, w, h }) {
+  const inSrc = (cx, cy) => cx >= x && cx < x + w && cy >= y && cy < y + h;
+  const emptied = new Set(); // a cell with a color and an icon counts once
+  for (const list of [s.colors, s.icons]) {
+    for (const e of list) {
+      e.cells = e.cells.filter(([cx, cy]) => {
+        if (!inSrc(cx, cy)) return true;
+        emptied.add(`${cx},${cy}`);
+        return false;
+      });
+    }
+  }
+  const cells = emptied.size;
+  const inside = (ax, ay, bx, by) => ax >= x && ay >= y && bx <= x + w && by <= y + h;
+  const n = s.rects.length + s.lines.length + (s.texts?.length ?? 0);
+  s.rects = s.rects.filter((r) => !inside(r.x, r.y, r.x + r.w, r.y + r.h));
+  s.lines = s.lines.filter((l) => !inside(Math.min(l.x1, l.x2), Math.min(l.y1, l.y2), Math.max(l.x1, l.x2), Math.max(l.y1, l.y2)));
+  if (s.texts) s.texts = s.texts.filter((t) => !inside(t.x, t.y, t.x + t.w, t.y + t.h));
+  return { cells, items: n - (s.rects.length + s.lines.length + (s.texts?.length ?? 0)) };
+}
+
+/**
  * Copies an area (grid-line coordinates x, y, w, h) by (dx, dy) cells: the colors and icons of its cells,
  * and the rects, lines and texts wholly inside it; the originals stay. As with a move, the cells copied
  * replace the ones where they land (even empty ones). The copies of rects, lines and texts get new ids;
@@ -586,6 +611,13 @@ function applyOp(s, op, iconExists) {
       if (area.w < 1 || area.h < 1) throw new Error("area: w e h almeno 1");
       const r = moveArea(s, area, int(op.dx ?? 0, "dx"), int(op.dy ?? 0, "dy"));
       return `spostata l'area di (${op.dx ?? 0}, ${op.dy ?? 0}): ${r.cells} celle e ${r.items} elementi`;
+    }
+    case "delete_area": {
+      const a = isObj(op.area) ? op.area : {};
+      const area = { x: int(a.x, "area.x"), y: int(a.y, "area.y"), w: int(a.w, "area.w"), h: int(a.h, "area.h") };
+      if (area.w < 1 || area.h < 1) throw new Error("area: w e h almeno 1");
+      const r = deleteArea(s, area);
+      return `eliminato il contenuto dell'area: ${r.cells} celle e ${r.items} elementi`;
     }
     case "move": {
       const f = find(s, String(op.id ?? ""));
