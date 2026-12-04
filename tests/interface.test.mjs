@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { newFile, normalizeFile } from "../web/schema.js";
 import { addContent, addStyle, allContents, contentBoxes, findContent, removeContent, removeStyle, setContent, setStyle, styled } from "../web/types/interface/model.js";
-import { addRegion, allRegions, applyOps, cut, cutAt, describe, empty, everyId, findRegion, findSeg, frameOf, layout, moveDivider, normalize, pageSize, pathTo, remBase, screenSize, textPx, textSizeText, regionBoxes, removeRegion, removeSeg, setRatio, setRegion, setSize, setUnit, split, swapNext, touched } from "../web/types/interface/model.js";
+import { addRegion, allRegions, applyOps, cut, cutAt, describe, empty, everyId, findRegion, findSeg, frameOf, layout, moveDivider, normalize, pageSize, pathTo, RATIO_NAMES, remBase, screenSize, textPx, textSizeText, regionBoxes, removeRegion, removeSeg, setRatio, setRegion, setSize, setUnit, split, swapNext, touched } from "../web/types/interface/model.js";
 
 const px = (s, axis) => layout(s, axis).map((x) => Math.round(x.px));
 
@@ -467,18 +467,18 @@ test("a flow page: rows in px, each with its own height, the page as tall as the
   assert.deepEqual(applyOps(s, [{ op: "split", axis: "rows", sizes: ["80px", "50%", "*", "400px"] }]).schema.rows.map((x) => x.size), [80, 540, 60, 400]);
 });
 
-test("formats and rem: Mobile and Desktop screens, texts in rem (1rem = 16px) or px", () => {
+test("formats and rem: the four screens, texts in rem (1rem = 16px) or px", () => {
   const s = empty();
   assert.equal(s.rem, undefined);
   const t = applyOps(s, [
     { op: "text", cols: [1], rows: [1], name: "Title", size: 1.5, unit: "rem" },
     { op: "text", cols: [1], rows: [1], name: "Note", size: 12 },
-    { op: "ratio", ratio: "mobile" },
+    { op: "ratio", ratio: "9:16" },
   ]).schema;
-  assert.deepEqual(screenSize(t), [390, 844]);
+  assert.deepEqual(screenSize(t), [1080, 1920]);
   assert.equal(remBase(t), 16);
   assert.deepEqual(t.contents.map((c) => `${textSizeText(c)} = ${textPx(t, c)}px`), ["1.5rem = 24px", "12px = 12px"]);
-  assert.match(describe(t), /Schermata Mobile 9:16 \(mobile\) di 390×844 px, /);
+  assert.match(describe(t), /Schermata 9:16 di 1080×1920 px, /);
   assert.match(describe(t), /1\.5rem \(24px\)/);
   // only the unit: the same size in the other one
   const u = applyOps(t, [{ op: "set", id: "text-2", unit: "rem" }, { op: "set", id: "text-1", unit: "px" }]).schema;
@@ -487,7 +487,11 @@ test("formats and rem: Mobile and Desktop screens, texts in rem (1rem = 16px) or
   const old = normalize({ contents: [{ kind: "text", cells: { cols: ["col-1"], rows: ["row-1"] }, size: 24 }], rem: { mobile: 14 } });
   assert.deepEqual([old.contents[0].size, old.contents[0].unit, old.rem], [24, "px", undefined]);
   assert.throws(() => applyOps(s, [{ op: "rem", base: 14 }]), /op sconosciuta/);
-  assert.deepEqual(screenSize(applyOps(s, [{ op: "ratio", ratio: "mobile-landscape" }]).schema), [844, 390]);
+  // only four screens; the phones of older files become 9:16 and 16:9
+  assert.deepEqual(RATIO_NAMES, ["9:16", "16:9", "4:3", "1:1"]);
+  assert.deepEqual([normalize({ ratio: "mobile" }).ratio, normalize({ ratio: "mobile-landscape" }).ratio], ["9:16", "16:9"]);
+  assert.deepEqual(screenSize(applyOps(s, [{ op: "ratio", ratio: "mobile-landscape" }]).schema), [1920, 1080]);
+  assert.throws(() => applyOps(s, [{ op: "ratio", ratio: "21:9" }]), /rapporto non valido: 21:9 \(9:16, 16:9, 4:3, 1:1\)/);
   // a style keeps the unit, and its texts with it
   const v = applyOps(empty(), [{ op: "text", cols: [1], rows: [1] }, { op: "style", name: "Body", from: "text-1" }, { op: "set", id: "style-1", size: 1.125, unit: "rem" }]).schema;
   assert.deepEqual([v.styles[0].size, v.styles[0].unit, v.contents[0].size, v.contents[0].unit], [1.125, "rem", 1.125, "rem"]);

@@ -21,7 +21,7 @@ import { api, el, fill, toast } from "../../util.js";
 import {
   addContent, addRegion, addStyle, ALIGNS, MEDIA_TYPES, findStyle, setStyle, styled, allContents, allRegions, AXES, CONTENT_NAMES, contentBoxes, findContent, removeContent, setContent, TEXT_SIZES, VALIGNS, cellBox, cut, cutAt, findRegion, findSeg, frameOf, fromPx, layout, MAX_SPACE, MIN_PX, moveDivider, pathTo, RATIOS, RATIO_NAMES,
   frames, fieldsFromEntity, pageTexts, syncRepeats, isBody, pageLabel, previewPage, refit, regionBoxes, regionSpan, REPEAT_COUNT, removeRegion, removeSeg, STEP, segName, setRatio, setRegion, setSize, setUnit, screenSize, sizeText, toPx, touched, addRow, FLOW_ROW, isFlow, pageSize, setFixed,
-  RATIO_GROUPS, RATIO_LABELS, RATIO_TITLES, TEXT_REMS, FORM, FORM_COLUMNS, FORM_LABELS, formLayout, FIELD_FONT, REGION_COLORS, textPx, textSizeText,
+  TEXT_REMS, FORM, FORM_COLUMNS, FORM_LABELS, formLayout, FIELD_FONT, REGION_COLORS, textPx, textSizeText,
 } from "./model.js";
 
 const BG = "#0f1316";
@@ -2232,14 +2232,12 @@ export class InterfaceEditor {
     const sig = JSON.stringify([s.ratio]);
     if (sig === this.ratioSig && this.ratioBar.firstChild) return;
     this.ratioSig = sig;
-    // the phones first, then the desktop screens
     fill(this.ratioBar,
-      el("div", { class: "if-formats" }, RATIO_GROUPS.map((g) => el("div", { class: "group" },
-        el("span", { class: "if-fmt-cap" }, g.name),
-        g.ratios.map((r) => el("button", {
-          type: "button", class: s.ratio === r ? "on" : "", title: `${RATIO_TITLES[r]}: ${RATIOS[r][0]} × ${RATIOS[r][1]} px`,
+      el("div", { class: "if-formats" }, el("div", { class: "group" },
+        RATIO_NAMES.map((r) => el("button", {
+          type: "button", class: s.ratio === r ? "on" : "", title: `${r}: ${RATIOS[r][0]} × ${RATIOS[r][1]} px`,
           onclick: () => this.setRatio(r),
-        }, RATIO_LABELS[r]))))));
+        }, r)))));
   }
 }
 

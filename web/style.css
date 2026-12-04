@@ -679,7 +679,6 @@ input, select, textarea { font: inherit; color: var(--text-bright); }
 /* the interface: a text's size and its unit */
 .if-ratio { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .if-formats { display: flex; gap: 6px; }
-.if-fmt-cap { display: flex; align-items: center; padding: 0 6px 0 9px; font: 600 10px var(--sans); text-transform: uppercase; letter-spacing: .05em; color: var(--text-dim); }
 .if-tsize select.if-tunit { height: 32px; padding: 0 6px; background: var(--bg); border: 1px solid var(--line-2); border-radius: 4px; font: 13px var(--mono); color: var(--text-bright); }
 
 /* the interface: the data of a form in the right column */

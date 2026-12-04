@@ -2,7 +2,7 @@
 
 [← Schemes](../README.md) · [Grid](grid.md) · [Relational](relational.md) · [Flowchart](flowchart.md) · [Interface](interface.md) · [Software](software.md)
 
-The layout of a screen (16:9, 9:16, 1:1 or 4:3, mobile or desktop) divided into columns and rows, with regions, repeaters, media, texts and forms. Type in the file: `interface`.
+The layout of a screen (16:9, 9:16, 1:1 or 4:3) divided into columns and rows, with regions, repeaters, media, texts and forms. Type in the file: `interface`.
 
 ![The example `examples/application.schema`](images/interface.png)
 
@@ -14,9 +14,9 @@ The layout of a screen (16:9, 9:16, 1:1 or 4:3, mobile or desktop) divided into 
 
 ## Editor
 
-- **Screen**: a rectangle with a light gray border on the dark canvas, as large as the screen of the chosen format. **Mobile** (in CSS px): 9:16 = 390×844 (a phone in portrait; the real ratio is about 9:19.5) and 16:9 = 844×390 (landscape). **Desktop**: 9:16 = 1080×1920, 16:9 = 1920×1080 (default), 4:3 = 1280×960, 1:1 = 1280×1280. The wheel zooms (from 5% to 400%); a click on the zoom number opens an upward menu with 25, 50, 75, 100, 150, 200 and 400% (100% = the screen at its real size) and Fit, a double click goes straight to 100%; dragging on empty space (or with the right or middle button) pans, F refits the view.
+- **Screen**: a rectangle with a light gray border on the dark canvas, as large as the screen of the chosen format. 9:16 = 1080×1920, 16:9 = 1920×1080 (default), 4:3 = 1280×960, 1:1 = 1280×1280. The wheel zooms (from 5% to 400%); a click on the zoom number opens an upward menu with 25, 50, 75, 100, 150, 200 and 400% (100% = the screen at its real size) and Fit, a double click goes straight to 100%; dragging on empty space (or with the right or middle button) pans, F refits the view.
 - **Fixed or Flow**: as soon as a new Interface is opened, a dialog asks how it behaves. **Fixed** = a finished screen, as tall as the display (window form, dialog, app view): rows in % or px that fill it. **Flow** = a scrolling page (a website). The choice is mandatory: the dialog has no Cancel and does not close with Esc or a click outside. An Interface created by Claude without a choice (`fixed: null`) behaves like Fixed until its tab is opened.
-- **Top-right toolbar**: the formats in two groups, first **Mobile** (9:16, 16:9) and then **Desktop** (9:16, 16:9, 4:3, 1:1). 1rem is always 16 px.
+- **Top-right toolbar**: the four formats 9:16, 16:9, 4:3 and 1:1. 1rem is always 16 px.
 - **Flow page**: the row bar (on the left, on the screen; inside regions it stays as in Fixed) has only rows in px, each with its own height; at the start there is only one, as tall as the screen. Below the bar the **+** button adds at the end a row of 240 px. The bottom border of each row (even the last) can be dragged and changes only the height of that row (steps of 10 px, Shift free): the page gets longer or shorter; clicking on the border opens no dialogs. Hovering over the measure shows only the delete button (the page gets shorter); a click on the measure opens a dialog to type its height. A click on the bar still cuts the row in two. Immediately to the right of the bar an orange **scrollbar**, as tall as the page, has a thumb as tall as the screen (e.g. 1080 px): from its two ends two dashed orange lines run across the canvas and what lies outside is slightly dimmed; dragging the thumb up and down (if the page is taller than the screen) previews the visible part of the page. Export image shows the whole page, with a dashed line where the screen ends.
 - **Bars**: at the top the **columns** bar, on the left the **rows** bar, anchored to the canvas edges even when zooming and panning; each column or row has the color of its unit, pastel blue for percentages and pastel peach for fixed pixels; they follow the screen in length. At the start there is a single column and a single row of 100%, with the measure in the center.
   - Hovering over a bar shows a dashed line, with the two measures that would result; a **click cuts** in two there (pieces at whole percentage points, or at 10 px if the column is in px; with Shift without rounding).

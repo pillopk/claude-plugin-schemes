@@ -133,7 +133,7 @@ The layout of a screen, divided into columns and rows.
 }
 ```
 
-- **ratio**: the screen format. Mobile (CSS px): `"mobile"` = 390×844 (portrait, "9:16" in the toolbar), `"mobile-landscape"` = 844×390 (landscape, "16:9"). Desktop: `"9:16"` = 1080×1920, `"16:9"` = 1920×1080 (default), `"4:3"` = 1280×960, `"1:1"` = 1280×1280.
+- **ratio**: the screen format. `"9:16"` = 1080×1920, `"16:9"` = 1920×1080 (default), `"4:3"` = 1280×960, `"1:1"` = 1280×1280. Older files with the phone screens `"mobile"` and `"mobile-landscape"` open as `"9:16"` and `"16:9"`.
 - **fixed**: `true` = **fixed** screen, finished (a window form); `false` = scrolling **flow** page (a website); `null` (a new scheme) = not yet chosen: the editor asks the user as soon as it shows the tab. In a flow page the screen rows are all in `px`, each with its own height (no other absorbs the difference), and the page is as tall as their sum; the screen of the ratio is the part visible without scrolling. The `%` rows of a flow file are converted to px (in % of the screen height). Columns and inner regions work as in a fixed screen.
 - **columns** (left to right) and **rows** (top to bottom): each with `id` (`col-N`, `row-N`, unique in the scheme), `unit` (`"%"` or `"px"`) and `size`. A `%` size is a part of the width (columns) or height (rows) of the screen, with at most two decimals; a `px` one is fixed, an integer. Every column or row is at least 8 px.
 - The sizes of a list always fill the screen: the server adjusts them if they don't add up. The px ones stay, the % ones share the remaining space keeping the proportions (if all are in px, the last takes the rest). So, when `ratio` changes, the px columns and rows stay and the % ones adapt.

@@ -4,8 +4,8 @@
 //
 // schema = {
 //   description: "",
-//   ratio: the screen. Mobile: "mobile" (portrait, 390×844), "mobile-landscape" (844×390), in CSS px;
-//          desktop: "9:16" (1080×1920), "16:9" (1920×1080, the default), "4:3" (1280×960), "1:1" (1280×1280)
+//   ratio: the screen: "9:16" (1080×1920), "16:9" (1920×1080, the default), "4:3" (1280×960), "1:1" (1280×1280)
+//          (the old phone screens "mobile" and "mobile-landscape" are read as "9:16" and "16:9")
 //   fixed: null,                              true: a finished screen (a window form, "fixed"); false: a page
 //                                             that scrolls (a web site, "flow"); null: not chosen yet (the editor asks)
 //   columns: [{ id: "col-1", unit: "%" | "px", size }],   left to right
@@ -66,13 +66,18 @@ export const TITLE = "Interface";
 export const MEASURED = [];
 
 /** The screens, in the order of the toolbar: name → [width, height] in px. */
-export const RATIOS = { mobile: [390, 844], "mobile-landscape": [844, 390], "9:16": [1080, 1920], "16:9": [1920, 1080], "4:3": [1280, 960], "1:1": [1280, 1280] };
+export const RATIOS = { "9:16": [1080, 1920], "16:9": [1920, 1080], "4:3": [1280, 960], "1:1": [1280, 1280] };
 export const RATIO_NAMES = Object.keys(RATIOS);
-/** The groups of the toolbar: the phones, then the desktop screens. */
-export const RATIO_GROUPS = [{ name: "Mobile", ratios: ["mobile", "mobile-landscape"] }, { name: "Desktop", ratios: ["9:16", "16:9", "4:3", "1:1"] }];
-/** How the toolbar names them (inside their group), and their full names. */
-export const RATIO_LABELS = { mobile: "9:16", "mobile-landscape": "16:9", "9:16": "9:16", "16:9": "16:9", "4:3": "4:3", "1:1": "1:1" };
-export const RATIO_TITLES = { mobile: "Mobile 9:16", "mobile-landscape": "Mobile 16:9", "9:16": "Desktop 9:16", "16:9": "Desktop 16:9", "4:3": "Desktop 4:3", "1:1": "Desktop 1:1" };
+/** The phone screens of older files, and the screen they become. */
+const OLD_RATIOS = { mobile: "9:16", "mobile-landscape": "16:9" };
+
+/** "16/9", " 16:9 ", "mobile"… → the name of a screen. Throws a readable error. */
+function ratioName(v) {
+  const r = String(v ?? "").replace("/", ":").replace(/\s/g, "").toLowerCase();
+  const name = OLD_RATIOS[r] ?? r;
+  if (!RATIOS[name]) throw new Error(`rapporto non valido: ${v} (${RATIO_NAMES.join(", ")})`);
+  return name;
+}
 /** 1rem in px, on every screen. */
 export const REM_BASE = 16;
 export const AXES = ["columns", "rows"];
@@ -516,11 +521,7 @@ export function normalize(raw) {
   if (!isObj(s)) throw new Error("schema deve essere un oggetto");
   const out = empty();
   out.description = text(s.description, 100000);
-  if (s.ratio !== undefined) {
-    const r = String(s.ratio).replace("/", ":").replace(/\s/g, "").toLowerCase();
-    if (!RATIOS[r]) throw new Error(`rapporto non valido: ${s.ratio} (${RATIO_NAMES.join(", ")})`);
-    out.ratio = r;
-  }
+  if (s.ratio !== undefined) out.ratio = ratioName(s.ratio);
   out.fixed = s.fixed === true ? true : s.fixed === false ? false : null;
   const ids = new Set();
   out.columns = listOf(s.columns, "columns", ids);
@@ -1118,8 +1119,7 @@ export function setFixed(s, fixed) {
 
 /** Another screen: the sizes in px stay, those in percent adapt (in every frame). */
 export function setRatio(s, ratio) {
-  const r = String(ratio ?? "").replace("/", ":").replace(/\s/g, "").toLowerCase();
-  if (!RATIOS[r]) throw new Error(`rapporto non valido: ${ratio} (${RATIO_NAMES.join(", ")})`);
+  const r = ratioName(ratio);
   s.ratio = r;
   refit(s);
   return r;
@@ -1514,7 +1514,7 @@ export function pathTo(s, id) {
 
 // ------------------------------------------------------------------ MCP edits
 
-export const OPS_HELP = `Schema interface (layout di una schermata). La schermata ha un formato (ratio): mobile "mobile" = un telefono in verticale 390×844 e "mobile-landscape" = in orizzontale 844×390 (px CSS); desktop "9:16" = 1080×1920, "16:9" = 1920×1080 (default), "4:3" = 1280×960, "1:1" = 1280×1280; 1rem = 16px su tutti. fixed = true: schermata "fixed", finita (una window form); false: pagina "flow" a scorrimento (un sito web): le righe della schermata sono solo in px, ognuna con la sua altezza, e la pagina è alta quanto la loro somma (la schermata del rapporto è la parte visibile); null: non ancora scelto (l'editor lo chiede all'utente: impostalo con op fixed se lo sai). È divisa in colonne (columns, da sinistra a destra) e righe (rows, dall'alto in basso): ogni colonna o riga ha un id (col-N, row-N) e una misura in percentuale della larghezza/altezza del suo spazio ("%") o in pixel fissi ("px"); le misure riempiono sempre lo spazio. Cambiando rapporto le misure in px restano, quelle in % si adeguano.
+export const OPS_HELP = `Schema interface (layout di una schermata). La schermata ha un formato (ratio): "9:16" = 1080×1920, "16:9" = 1920×1080 (default), "4:3" = 1280×960, "1:1" = 1280×1280; 1rem = 16px su tutti. fixed = true: schermata "fixed", finita (una window form); false: pagina "flow" a scorrimento (un sito web): le righe della schermata sono solo in px, ognuna con la sua altezza, e la pagina è alta quanto la loro somma (la schermata del rapporto è la parte visibile); null: non ancora scelto (l'editor lo chiede all'utente: impostalo con op fixed se lo sai). È divisa in colonne (columns, da sinistra a destra) e righe (rows, dall'alto in basso): ogni colonna o riga ha un id (col-N, row-N) e una misura in percentuale della larghezza/altezza del suo spazio ("%") o in pixel fissi ("px"); le misure riempiono sempre lo spazio. Cambiando rapporto le misure in px restano, quelle in % si adeguano.
 Le region sono rettangoli sopra un gruppo di celle; ogni region ha a sua volta colonne e righe (all'inizio una sola di 100%) che dividono il suo contenuto (dentro il bordo meno il padding), e region dentro di sé. Gli id sono unici in tutto lo schema. Le op cut, split e region lavorano sulla schermata o, con in: "region-N", dentro quella region.
 - {op:"ratio", ratio} cambia il formato · {op:"fixed", fixed:true|false} schermata fixed o pagina flow (passando a flow le righe diventano px) · {op:"row", size?} (solo flow) una riga in fondo alla pagina, alta size px (default 240)
 - in una pagina flow, sulle righe della schermata: size cambia solo quella riga (la pagina si allunga o accorcia), delete accorcia la pagina, split accetta px (o % dell'altezza della schermata; "*" = il resto della schermata), unit non vale
@@ -1604,7 +1604,7 @@ function applyOp(s, op) {
     case "ratio": {
       const r = setRatio(s, op.ratio);
       const [w, h] = screenSize(s);
-      return `schermo ${RATIO_TITLES[r]} (${w}×${h} px)`;
+      return `schermo ${r} (${w}×${h} px)`;
     }
     case "fixed": {
       setFixed(s, op.fixed === true || op.fixed === "fixed");
@@ -1713,7 +1713,7 @@ export function describe(s) {
   const kind = s.fixed === true ? "fixed: finita (window form, non scorre)"
     : s.fixed === false ? `flow: una pagina a scorrimento (sito web) alta ${pageSize(s)[1]} px, di cui la schermata è la parte visibile; righe in px, ognuna con la sua altezza`
     : "tipo non ancora scelto (fixed o flow): l'editor lo chiede all'utente; se lo sai impostalo con op fixed";
-  lines.push(`Schermata ${RATIO_TITLES[s.ratio]} (${s.ratio}) di ${w}×${h} px, ${kind}.`);
+  lines.push(`Schermata ${s.ratio} di ${w}×${h} px, ${kind}.`);
   lines.push(`${s.columns.length} colonne × ${s.rows.length} righe = ${s.columns.length * s.rows.length} zone. Le misure in % sono della larghezza (colonne) o dell'altezza (righe) del loro spazio e si adeguano se cambia; quelle in px restano.`);
   const map = frames(s);
   const lists = (F, pad) => {
