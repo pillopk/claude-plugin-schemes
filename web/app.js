@@ -4,15 +4,15 @@
 import { bi, loadIcons } from "./icons.js";
 import { numField } from "./numfield.js";
 import { iconBrowser, paletteEl, paletteState } from "./pickers.js";
-import { GridEditor, MAX_CELL, MIN_CELL, renderPng as renderGridPng } from "./types/grid/editor.js";
+import { GridEditor, MAX_CELL, MIN_CELL, renderImage as renderGridImage } from "./types/grid/editor.js";
 import { GridLegend } from "./types/grid/legend.js";
-import { RelationalEditor, renderPng as renderRelationalPng } from "./types/relational/editor.js";
+import { RelationalEditor, renderImage as renderRelationalImage } from "./types/relational/editor.js";
 import { RelationalLegend } from "./types/relational/legend.js";
-import { FlowEditor, renderPng as renderFlowPng } from "./types/flow/editor.js";
+import { FlowEditor, renderImage as renderFlowImage } from "./types/flow/editor.js";
 import { FlowLegend } from "./types/flow/legend.js";
-import { InterfaceEditor, renderPng as renderInterfacePng } from "./types/interface/editor.js";
+import { InterfaceEditor, renderImage as renderInterfaceImage } from "./types/interface/editor.js";
 import { InterfaceLegend } from "./types/interface/legend.js";
-import { SoftwareEditor, renderPng as renderSoftwarePng } from "./types/software/editor.js";
+import { SoftwareEditor, renderImage as renderSoftwareImage } from "./types/software/editor.js";
 import { SoftwareLegend } from "./types/software/legend.js";
 import { $, api, el, fill, mod, toast, typing } from "./util.js";
 import { schemeDocs } from "./schema.js";
@@ -53,11 +53,11 @@ const hooks = {
 
 /** The editor, legend and image of each kind of scheme: made the first time a scheme of that kind is shown. */
 const KINDS = {
-  grid: { Editor: GridEditor, Legend: GridLegend, renderPng: renderGridPng },
-  relational: { Editor: RelationalEditor, Legend: RelationalLegend, renderPng: renderRelationalPng },
-  flow: { Editor: FlowEditor, Legend: FlowLegend, renderPng: renderFlowPng },
-  interface: { Editor: InterfaceEditor, Legend: InterfaceLegend, renderPng: renderInterfacePng },
-  software: { Editor: SoftwareEditor, Legend: SoftwareLegend, renderPng: renderSoftwarePng },
+  grid: { Editor: GridEditor, Legend: GridLegend, renderImage: renderGridImage },
+  relational: { Editor: RelationalEditor, Legend: RelationalLegend, renderImage: renderRelationalImage },
+  flow: { Editor: FlowEditor, Legend: FlowLegend, renderImage: renderFlowImage },
+  interface: { Editor: InterfaceEditor, Legend: InterfaceLegend, renderImage: renderInterfaceImage },
+  software: { Editor: SoftwareEditor, Legend: SoftwareLegend, renderImage: renderSoftwareImage },
 };
 const made = new Map();
 function uiFor(type) {
@@ -73,7 +73,7 @@ function uiFor(type) {
       renderLegend(...a);
       if (legend === lg) renderStyles();
     };
-    u = { type: t, editor: ed, legend: lg, renderPng: KINDS[t].renderPng };
+    u = { type: t, editor: ed, legend: lg, renderImage: KINDS[t].renderImage };
     made.set(t, u);
     ed.setVisible(false);
   }
@@ -451,9 +451,23 @@ const EXPORT_PRESETS = [16, 24, 32, 48, 64];
 const MIN_EXPORT_CELL = 16;
 let exportCell = 24;
 let exportNames = false; // the names of rects and lines in the image: off by default
+let exportFormat = "png";
 
-/** Export PNG: asks the name and the size of a cell in pixels (at least 16), then downloads <name>.png. */
-async function exportPng() {
+/** A row of choices, one of them on: its value is read with `get()`. */
+function choices(list, value) {
+  const root = el("div", { class: "presets" });
+  let cur = value;
+  const show = () => fill(root, list.map(([v, label]) => el("button", { type: "button", class: v === cur ? "on" : "", onclick: () => { cur = v; show(); root.dispatchEvent(new Event("change")); } }, label)));
+  show();
+  return { root, get: () => cur };
+}
+
+/**
+ * Export image: asks the name, the format (PNG or SVG), the background (transparent by default, white
+ * or black) and the size of a cell in pixels (at least 16), then downloads <name>.png or <name>.svg.
+ * The grid is never in the image.
+ */
+async function exportImage() {
   const ds = editor.ds;
   if (!ds) return;
   const cells = editor.exportCells !== false; // a scheme on a grid of cells: their size in the image
@@ -462,6 +476,8 @@ async function exportPng() {
   const where = el("div", { class: "where" });
   const presets = el("div", { class: "presets" });
   const names = el("input", { type: "checkbox", checked: exportNames });
+  const format = choices([["png", "PNG"], ["svg", "SVG"]], exportFormat);
+  const background = choices([["transparent", "Transparent"], ["white", "White"], ["black", "Black"]], "transparent");
   const showPresets = () => fill(presets, EXPORT_PRESETS.map((p) => el("button", {
     type: "button", class: Number(size.value) === p ? "on" : "",
     onclick: () => { size.value = String(p); showPresets(); },
@@ -469,14 +485,17 @@ async function exportPng() {
   size.addEventListener("input", showPresets);
   size.addEventListener("keydown", (e) => e.stopPropagation());
   showPresets();
-  const fileName = () => `${input.value.trim().replace(/\.png$/i, "").replace(/[\/:*?"<>|]+/g, "-") || ds.doc.name}.png`;
+  const fileName = () => `${input.value.trim().replace(/\.(png|svg)$/i, "").replace(/[\/:*?"<>|]+/g, "-") || ds.doc.name}.${format.get()}`;
   const showName = () => fill(where, "↓ ", el("code", {}, fileName()), " · downloaded by the browser");
   input.addEventListener("input", showName);
+  format.root.addEventListener("change", showName);
   showName();
   const ok = await modal({
-    title: "Export PNG",
+    title: "Export image",
     body: [
       el("label", { class: "lbl" }, "Name"), input, where,
+      el("label", { class: "lbl gap" }, "Format ", el("span", { class: "muted" }, "· SVG: vector shapes and text, sharp at any size")), format.root,
+      el("label", { class: "lbl gap" }, "Background"), background.root,
       cells ? el("div", { class: "row2" }, el("label", { class: "lbl" }, "Cell size"), size.wrap, el("span", { class: "unit" }, `px (at least ${MIN_EXPORT_CELL})`)) : null,
       cells ? presets : el("div", { class: "where" }, "At the real size of the screen"),
       ui.type === "grid" ? el("label", { class: "check" }, names, "Show the names of rectangles and lines") : null,
@@ -490,17 +509,20 @@ async function exportPng() {
   if (cells && (!Number.isFinite(cell) || cell < MIN_EXPORT_CELL || cell > 256)) return toast(`The cell size must be between ${MIN_EXPORT_CELL} and 256 px`, true);
   if (cells) exportCell = cell;
   exportNames = names.checked;
+  exportFormat = format.get();
   let out;
   try {
-    out = await (KINDS[ds.doc.type] ?? KINDS.grid).renderPng(ds.doc.schema, { cell, names: names.checked });
+    out = await (KINDS[ds.doc.type] ?? KINDS.grid).renderImage(ds.doc.schema, { cell, names: names.checked, format: format.get(), background: background.get() });
   } catch (e) {
     return toast(`Export failed: ${e.message}`, true);
   }
   // a download, as any file the browser saves (Claude's schemes_export writes the file instead)
-  const a = el("a", { href: out.png, download: fileName() });
+  const href = out.svg !== undefined ? URL.createObjectURL(new Blob([out.svg], { type: "image/svg+xml" })) : out.png;
+  const a = el("a", { href, download: fileName() });
   document.body.append(a);
   a.click();
   a.remove();
+  if (out.svg !== undefined) setTimeout(() => URL.revokeObjectURL(href), 10000);
   toast(`Downloaded ${fileName()} (${out.width}×${out.height})`);
 }
 
@@ -609,7 +631,7 @@ function renderTools() {
   }, bi(icon, 15));
   fill($("#file-bar"), el("div", { class: "group" },
     fileButton("Save (Ctrl+S)", "floppy", () => { closeMenus(); save(); }),
-    fileButton("Export PNG (Ctrl+E)", "file-earmark-image", () => { closeMenus(); exportPng(); }),
+    fileButton("Export image: PNG or SVG (Ctrl+E)", "file-earmark-image", () => { closeMenus(); exportImage(); }),
     editor.legendImport === false ? null : fileButton("Import the legend of another scheme (its colors and icons, with their descriptions)", "journal-arrow-down", () => importLegend())),
   // the select and move tool, the same in every kind of scheme
   has && editor.selectable !== false ? el("div", { class: "group" },
@@ -1021,8 +1043,8 @@ description.addEventListener("keydown", (e) => e.stopPropagation());
 async function onRender(req) {
   try {
     const schema = app.docs.get(req.tab)?.doc.schema ?? req.doc.schema;
-    const out = await (KINDS[req.doc?.type] ?? KINDS.grid).renderPng(schema, { cell: req.cell ?? undefined, names: req.names === true });
-    await api.post("/api/rendered", { id: req.id, png: out.png, width: out.width, height: out.height });
+    const out = await (KINDS[req.doc?.type] ?? KINDS.grid).renderImage(schema, { cell: req.cell ?? undefined, names: req.names === true, format: req.format, background: req.background });
+    await api.post("/api/rendered", { id: req.id, png: out.png, svg: out.svg, width: out.width, height: out.height });
   } catch (e) {
     await api.post("/api/rendered", { id: req.id, error: e.message });
   }
@@ -1039,7 +1061,7 @@ document.addEventListener("keydown", (e) => {
   }
   if (mod(e) && e.code === "KeyE") {
     e.preventDefault();
-    exportPng();
+    exportImage();
     return;
   }
   if (typing()) return;

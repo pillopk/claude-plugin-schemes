@@ -13,6 +13,7 @@
 // click on its size sets it, "+" below adds a row; right of the bar a scrollbar as tall as the screen
 // is dragged along the page, its two ends marked by dashed lines across it: the part seen at once.
 import { bi, iconCursor, iconImage, iconsReady, onIconLoaded } from "../../icons.js";
+import { newImage } from "../../image.js";
 import { numField } from "../../numfield.js";
 import { drawPin } from "../../pin.js";
 import { colorField } from "../../pickers.js";
@@ -2247,15 +2248,18 @@ export class InterfaceEditor {
  * of each axis, and the screen as a light grey border on top (a flow page: all the page, as tall as
  * its rows).
  */
-export function drawScreen(ctx, s, view, W, H, { divider = null, background = BG, frame = null } = {}) {
+export function drawScreen(ctx, s, view, W, H, { divider = null, background = BG, frame = null, clear = false } = {}) {
   const [SW, SH] = pageSize(s);
   const { ox, oy, scale } = view;
   const F = frame ?? frameOf(s, "");
+  // an exported image (clear): the page stays as it is, only the screen has the editor's dark color,
+  // and no line of the columns and rows crosses the image
   ctx.fillStyle = background;
-  ctx.fillRect(0, 0, W, H);
+  if (clear) ctx.fillRect(ox, oy, SW * scale, SH * scale);
+  else ctx.fillRect(0, 0, W, H);
   ctx.lineWidth = 1;
   // the lines of the frame shown: the screen's, or (drilled into a region) the region's
-  for (const axis of AXES) {
+  for (const axis of clear ? [] : AXES) {
     const L = layout(s, axis, F.id);
     const o = axis === "rows" ? F.y : F.x;
     const cuts = [0, ...L.map((x) => x.end)].map((c) => o + c);
@@ -2742,10 +2746,13 @@ function contrast(hex) {
 }
 
 /**
- * The scheme as a PNG: the screen with its columns and rows and the two bars with the sizes. For
- * Claude (no `cell`) at most 1400 px wide or tall; an export at the real size of the screen.
+ * The scheme as an image: the screen with its regions and contents and the two bars with the sizes.
+ * For Claude (no `cell`) a PNG at most 1400 px wide or tall, with the lines of the columns and rows; an
+ * export at the real size of the screen, PNG or SVG (`format`), without those lines: the screen keeps
+ * its dark color (the mockup itself), the bars and the rest of the image the transparent, white or
+ * black `background`.
  */
-export async function renderPng(schema, { cell } = {}) {
+export async function renderImage(schema, { cell, format = "png", background = "transparent" } = {}) {
   const [SW, SH] = pageSize(schema);
   await iconsReady([
     ...allRegions(schema).filter((x) => x.region.position === "absolute").map((x) => ["pin-angle-fill", contrast(x.region.color)]),
@@ -2756,12 +2763,10 @@ export async function renderPng(schema, { cell } = {}) {
   const top = BAR + LABEL_H + 2; // the screen starts lower: the names of the regions at its top sit above it
   const W = Math.ceil(BAR + SW * scale + 1);
   const H = Math.ceil(top + SH * scale + 1);
-  const canvas = document.createElement("canvas");
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext("2d");
+  const img = newImage(W, H, cell ? { format, background } : { background: BG });
+  const ctx = img.ctx;
   const view = { ox: BAR, oy: top, scale };
-  drawScreen(ctx, schema, view, W, H);
+  drawScreen(ctx, schema, view, W, H, { clear: !!cell });
   drawRegions(ctx, schema, view);
   drawContents(ctx, schema, view);
   drawRepeats(ctx, schema, view);
@@ -2778,10 +2783,12 @@ export async function renderPng(schema, { cell } = {}) {
     ctx.stroke();
     ctx.restore();
   }
-  // the bars, with the sizes
-  ctx.fillStyle = "#0d1215";
-  ctx.fillRect(0, 0, W, BAR);
-  ctx.fillRect(0, 0, BAR, H);
+  // the bars, with the sizes (an export keeps its own background behind them)
+  if (!cell) {
+    ctx.fillStyle = "#0d1215";
+    ctx.fillRect(0, 0, W, BAR);
+    ctx.fillRect(0, 0, BAR, H);
+  }
   ctx.font = `600 11px ${FONT}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -2804,5 +2811,5 @@ export async function renderPng(schema, { cell } = {}) {
       ctx.restore();
     }
   }
-  return { png: canvas.toDataURL("image/png"), width: W, height: H };
+  return img.done();
 }

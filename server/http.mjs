@@ -293,7 +293,7 @@ export class WebServer {
             s.setSelection(String(data.tab), data.selection);
             return json(res, 200, { ok: true });
           case "/api/rendered":
-            s.renderDone(String(data.id), pngOf(data.png), data.error ? String(data.error) : undefined, data);
+            s.renderDone(String(data.id), typeof data.svg === "string" ? data.svg : pngOf(data.png), data.error ? String(data.error) : undefined, data);
             return json(res, 200, { ok: true });
         }
       } catch (e) {

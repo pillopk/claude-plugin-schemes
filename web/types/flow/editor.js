@@ -3,6 +3,7 @@
 // the zoom; only its box is snapped to the grid (x, y, w; h follows the text). The arrows, under the
 // blocks, are drawn in SVG from the connectors' geometry (model.js).
 import { bi, onIconLoaded } from "../../icons.js";
+import { inkOn, newImage, pageColor, path2d } from "../../image.js";
 import { numField } from "../../numfield.js";
 import { pinEl } from "../../pin.js";
 import { colorField } from "../../pickers.js";
@@ -1684,10 +1685,11 @@ function paintBlock(ctx, b) {
 }
 
 /**
- * The flowchart as a PNG, with one cell of margin. For Claude (no `cell`): cell size fitted to the
- * image, with the cell numbers on the edges. Export (`cell` px per cell): just the scheme.
+ * The flowchart as an image, with one cell of margin. For Claude (no `cell`): a PNG on the editor's dark
+ * grid, cell size fitted to the image, with the cell numbers on the edges. Export (`cell` px per cell):
+ * PNG or SVG (`format`) of just the scheme, without the grid, on a transparent, white or black `background`.
  */
-export async function renderPng(schema, { cell: fixed } = {}) {
+export async function renderImage(schema, { cell: fixed, format = "png", background = "transparent" } = {}) {
   const b0 = bounds(schema) ?? { x: 0, y: 0, w: 8, h: 6 };
   const margin = 1;
   const cols = b0.w + 2 * margin;
@@ -1696,13 +1698,14 @@ export async function renderPng(schema, { cell: fixed } = {}) {
   const ruler = fixed ? 0 : 22;
   const W = cols * cell + ruler;
   const H = rows * cell + ruler;
-  if (W > 16000 || H > 16000) throw new Error(`immagine troppo grande (${W}×${H} px): usa celle più piccole`);
-  const canvas = document.createElement("canvas");
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext("2d");
+  // for Claude a PNG on the editor's dark grid; an export without the grid, on the background asked
+  const img = newImage(W, H, fixed ? { format, background } : { background: BG });
+  const ctx = img.ctx;
   const view = { ox: ruler + (margin - b0.x) * cell, oy: ruler + (margin - b0.y) * cell, cell };
-  drawScene(ctx, GRID, NO_CELLS, view, W, H, { background: BG });
+  if (!fixed) drawScene(ctx, GRID, NO_CELLS, view, W, H, { background: BG });
+  // the colors drawn straight on the page, and the halo behind the labels on it (none on a transparent one)
+  const ink = (c) => (fixed ? inkOn(c, background) : c);
+  const halo = fixed ? pageColor(background) : BG;
   const k = cell / REF;
   const at = ([x, y]) => [x * cell + view.ox, y * cell + view.oy];
   // the groups, outer ones first: a tinted rectangle with its border, the name on a tab above it
@@ -1739,9 +1742,9 @@ export async function renderPng(schema, { cell: fixed } = {}) {
     if (!o || !i) continue;
     const box = (x) => [...at([x.x, x.y]), ...at([x.x + x.w, x.y + x.h])];
     const c = edgeCurve(at([o.x, o.y]), o.dir, at([i.x, i.y]), cell, box(a), box(b));
-    ctx.strokeStyle = "#c8cfd4";
-    ctx.fillStyle = "#c8cfd4";
-    ctx.stroke(new Path2D(c.d));
+    ctx.strokeStyle = ink("#c8cfd4");
+    ctx.fillStyle = ink("#c8cfd4");
+    ctx.stroke(path2d(c.d));
     const t = arrowPoints(c.B, c.into, Math.max(6, 10 * k));
     ctx.beginPath();
     ctx.moveTo(...t[0]);
@@ -1756,8 +1759,8 @@ export async function renderPng(schema, { cell: fixed } = {}) {
     for (const q of b.pointers ?? []) {
       const A = arrowStart(at(sidePoint(b, q.side)), q.side, 3 * k);
       const B = at([q.x + 0.5, q.y + 0.5]);
-      ctx.strokeStyle = b.color;
-      ctx.fillStyle = b.color;
+      ctx.strokeStyle = ink(b.color);
+      ctx.fillStyle = ink(b.color);
       ctx.lineWidth = Math.max(1.5, 1.2 * k);
       ctx.beginPath();
       ctx.moveTo(...A);
@@ -1777,7 +1780,7 @@ export async function renderPng(schema, { cell: fixed } = {}) {
     if (b.kind !== "note") continue;
     for (const q of b.pointers ?? []) {
       const B = at([q.x + 0.5, q.y + 0.5]);
-      ctx.fillStyle = b.color;
+      ctx.fillStyle = ink(b.color);
       ctx.beginPath();
       ctx.arc(B[0], B[1], Math.max(3, cell * 0.12), 0, Math.PI * 2);
       ctx.fill();
@@ -1789,10 +1792,12 @@ export async function renderPng(schema, { cell: fixed } = {}) {
   ctx.lineJoin = "round";
   const small = (label, x, y, color, align = "left") => {
     ctx.textAlign = align;
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = BG;
-    ctx.strokeText(label, x, y);
-    ctx.fillStyle = color;
+    if (halo) {
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = halo;
+      ctx.strokeText(label, x, y);
+    }
+    ctx.fillStyle = ink(color);
     ctx.fillText(label, x, y);
   };
   for (const b of schema.blocks) {
@@ -1828,5 +1833,5 @@ export async function renderPng(schema, { cell: fixed } = {}) {
     for (let x = b0.x - margin; x < b0.x + b0.w + margin; x++) if (x % step === 0) ctx.fillText(String(x), view.ox + (x + 0.5) * cell, ruler / 2);
     for (let y = b0.y - margin; y < b0.y + b0.h + margin; y++) if (y % step === 0) ctx.fillText(String(y), ruler / 2, view.oy + (y + 0.5) * cell);
   }
-  return { png: canvas.toDataURL("image/png"), width: W, height: H };
+  return img.done();
 }

@@ -6,6 +6,7 @@
 // between entities, and from the legend.
 import { bi, iconImage, iconsReady, onIconLoaded } from "../../icons.js";
 import { colorField, iconBrowser } from "../../pickers.js";
+import { inkOn, newImage, pageColor } from "../../image.js";
 import { numField } from "../../numfield.js";
 import { areaEls, areaOf, inside } from "../../select.js";
 import { el, fill, toast } from "../../util.js";
@@ -1972,7 +1973,7 @@ function layoutEntity(ctx, e) {
 }
 
 /** The links on a canvas (under the entities), with `at(id, side)` giving the point of an end. */
-function paintLinks(ctx, links, at, k) {
+function paintLinks(ctx, links, at, k, { ink = (c) => c, halo = BG } = {}) {
   const path = (c) => {
     ctx.beginPath();
     ctx.moveTo(...c.A);
@@ -1991,8 +1992,8 @@ function paintLinks(ctx, links, at, k) {
     const B = at(l.to.id, l.to.side);
     if (!A || !B) continue;
     const c = linkCurve(A, l.from.side, B, l.to.side, k);
-    ctx.strokeStyle = l.color;
-    ctx.fillStyle = l.color;
+    ctx.strokeStyle = ink(l.color);
+    ctx.fillStyle = ink(l.color);
     ctx.lineWidth = Math.max(1.5, 2 * k);
     path(c);
     ctx.stroke();
@@ -2003,11 +2004,13 @@ function paintLinks(ctx, links, at, k) {
       ctx.font = `${12 * k}px ${FONT}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "alphabetic";
-      ctx.lineWidth = 4 * k;
-      ctx.strokeStyle = BG;
-      ctx.lineJoin = "round";
-      ctx.strokeText(l.label, c.mid[0], c.mid[1] - 6 * k);
-      ctx.fillStyle = l.color;
+      if (halo) {
+        ctx.lineWidth = 4 * k;
+        ctx.strokeStyle = halo;
+        ctx.lineJoin = "round";
+        ctx.strokeText(l.label, c.mid[0], c.mid[1] - 6 * k);
+      }
+      ctx.fillStyle = ink(l.color);
       ctx.fillText(l.label, c.mid[0], c.mid[1] - 6 * k);
       ctx.textAlign = "left";
     }
@@ -2015,10 +2018,11 @@ function paintLinks(ctx, links, at, k) {
 }
 
 /**
- * The scheme as a PNG, with one cell of margin. For Claude (no `cell`): cell size fitted to the image,
- * with the cell numbers on the edges. Export (`cell` px per cell): just the scheme.
+ * The scheme as an image, with one cell of margin. For Claude (no `cell`): a PNG on the editor's dark
+ * grid, cell size fitted to the image, with the cell numbers on the edges. Export (`cell` px per cell):
+ * PNG or SVG (`format`) of just the scheme, without the grid, on a transparent, white or black `background`.
  */
-export async function renderPng(schema, { cell: fixed } = {}) {
+export async function renderImage(schema, { cell: fixed, format = "png", background = "transparent" } = {}) {
   const pairs = schema.entities.flatMap((e) => e.properties.filter((p) => p.icon).map((p) => [p.icon, contrast(p.color)]));
   await iconsReady(pairs);
   const b = bounds(schema) ?? { x: 0, y: 0, w: 8, h: 6 };
@@ -2029,13 +2033,14 @@ export async function renderPng(schema, { cell: fixed } = {}) {
   const ruler = fixed ? 0 : 22;
   const W = cols * cell + ruler;
   const H = rows * cell + ruler;
-  if (W > 16000 || H > 16000) throw new Error(`immagine troppo grande (${W}×${H} px): usa celle più piccole`);
-  const canvas = document.createElement("canvas");
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext("2d");
+  // for Claude a PNG on the editor's dark grid; an export without the grid, on the background asked
+  const img = newImage(W, H, fixed ? { format, background } : { background: BG });
+  const ctx = img.ctx;
   const view = { ox: ruler + (margin - b.x) * cell, oy: ruler + (margin - b.y) * cell, cell };
-  drawScene(ctx, GRID, NO_CELLS, view, W, H, { background: BG });
+  if (!fixed) drawScene(ctx, GRID, NO_CELLS, view, W, H, { background: BG });
+  // the colors drawn straight on the page, and the halo behind the labels on it (none on a transparent one)
+  const ink = (c) => (fixed ? inkOn(c, background) : c);
+  const halo = fixed ? pageColor(background) : BG;
   const k = cell / REF;
   // the groups, outer ones first: a tinted rectangle with its border, the name on a tab above it
   for (const g of [...(schema.groups ?? [])].sort((a, c) => depthOf(schema, a.id) - depthOf(schema, c.id))) {
@@ -2074,7 +2079,7 @@ export async function renderPng(schema, { cell: fixed } = {}) {
   paintLinks(ctx, schema.links, (id, side) => {
     const q = ends.get(id);
     return q ? [q[side], q.y] : null;
-  }, k);
+  }, k, { ink, halo });
   for (const { e, paint } of laid) {
     ctx.save();
     ctx.translate(view.ox + e.x * cell, view.oy + e.y * cell);
@@ -2095,5 +2100,5 @@ export async function renderPng(schema, { cell: fixed } = {}) {
     for (let x = b.x - margin; x < b.x + b.w + margin; x++) if (x % step === 0) ctx.fillText(String(x), view.ox + (x + 0.5) * cell, ruler / 2);
     for (let y = b.y - margin; y < b.y + b.h + margin; y++) if (y % step === 0) ctx.fillText(String(y), ruler / 2, view.oy + (y + 0.5) * cell);
   }
-  return { png: canvas.toDataURL("image/png"), width: W, height: H };
+  return img.done();
 }

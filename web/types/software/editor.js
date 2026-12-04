@@ -4,6 +4,7 @@
 // DOM element laid out at a 32 px cell and scaled with the zoom; only its box is snapped to the grid
 // (x, y, w; h follows the text). Links are drawn in SVG under the objects, groups under the links.
 import { bi, iconImage, iconsReady, onIconLoaded } from "../../icons.js";
+import { inkOn, newImage, pageColor, path2d } from "../../image.js";
 import { numField } from "../../numfield.js";
 import { colorField, iconBrowser } from "../../pickers.js";
 import { pinEl, pinSvg } from "../../pin.js";
@@ -1768,12 +1769,12 @@ function paintNode(ctx, n) {
   ctx.lineJoin = "round";
   ctx.strokeStyle = n.color;
   ctx.fillStyle = nodeFill(n.color);
-  const body = new Path2D(p.d);
+  const body = path2d(p.d);
   ctx.fill(body);
   ctx.stroke(body);
-  if (p.lines) ctx.stroke(new Path2D(p.lines));
+  if (p.lines) ctx.stroke(path2d(p.lines));
   if (p.extra) {
-    const x = new Path2D(p.extra);
+    const x = path2d(p.extra);
     ctx.fill(x);
     ctx.stroke(x);
   }
@@ -1802,10 +1803,11 @@ function paintNode(ctx, n) {
 }
 
 /**
- * The scheme as a PNG, with one cell of margin. For Claude (no `cell`): cell size fitted to the image,
- * with the cell numbers on the edges. Export (`cell` px per cell): just the scheme.
+ * The scheme as an image, with one cell of margin. For Claude (no `cell`): a PNG on the editor's dark
+ * grid, cell size fitted to the image, with the cell numbers on the edges. Export (`cell` px per cell):
+ * PNG or SVG (`format`) of just the scheme, without the grid, on a transparent, white or black `background`.
  */
-export async function renderPng(schema, { cell: fixed } = {}) {
+export async function renderImage(schema, { cell: fixed, format = "png", background = "transparent" } = {}) {
   await iconsReady(schema.nodes.filter((n) => n.icon).map((n) => [n.icon, nodeIcon(n.color)]));
   const b0 = bounds(schema) ?? { x: 0, y: 0, w: 8, h: 6 };
   const margin = 1;
@@ -1815,13 +1817,14 @@ export async function renderPng(schema, { cell: fixed } = {}) {
   const ruler = fixed ? 0 : 22;
   const W = cols * cell + ruler;
   const H = rows * cell + ruler;
-  if (W > 16000 || H > 16000) throw new Error(`immagine troppo grande (${W}×${H} px): usa celle più piccole`);
-  const canvas = document.createElement("canvas");
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext("2d");
+  // for Claude a PNG on the editor's dark grid; an export without the grid, on the background asked
+  const img = newImage(W, H, fixed ? { format, background } : { background: BG });
+  const ctx = img.ctx;
   const view = { ox: ruler + (margin - b0.x) * cell, oy: ruler + (margin - b0.y) * cell, cell };
-  drawScene(ctx, GRID, NO_CELLS, view, W, H, { background: BG });
+  if (!fixed) drawScene(ctx, GRID, NO_CELLS, view, W, H, { background: BG });
+  // the colors drawn straight on the page, and the halo behind the labels on it (none on a transparent one)
+  const ink = (c) => (fixed ? inkOn(c, background) : c);
+  const halo = fixed ? pageColor(background) : BG;
   const k = cell / REF;
   const at = ([x, y]) => [x * cell + view.ox, y * cell + view.oy];
   const box = (b) => [...at([b.x, b.y]), ...at([b.x + b.w, b.y + b.h])];
@@ -1857,10 +1860,10 @@ export async function renderPng(schema, { cell: fixed } = {}) {
     const b = boxOf(schema, l.to);
     if (!a || !b) continue;
     const c = linkCurve(box(a), box(b), cell);
-    ctx.strokeStyle = l.color;
-    ctx.fillStyle = l.color;
+    ctx.strokeStyle = ink(l.color);
+    ctx.fillStyle = ink(l.color);
     ctx.lineWidth = Math.max(1.5, 2 * k);
-    ctx.stroke(new Path2D(c.d));
+    ctx.stroke(path2d(c.d));
     for (const [on, tip, from] of [[l.end, c.B, c.c2], [l.start, c.A, c.c1]]) {
       if (!on) continue;
       const t = arrowPoints(tip, from, size);
@@ -1903,10 +1906,12 @@ export async function renderPng(schema, { cell: fixed } = {}) {
       ctx.font = `${fs}px ${FONT}`;
       continue;
     }
-    ctx.lineWidth = Math.max(3, 4 * k);
-    ctx.strokeStyle = BG;
-    ctx.strokeText(l.label, x, y);
-    ctx.fillStyle = l.color;
+    if (halo) {
+      ctx.lineWidth = Math.max(3, 4 * k);
+      ctx.strokeStyle = halo;
+      ctx.strokeText(l.label, x, y);
+    }
+    ctx.fillStyle = ink(l.color);
     ctx.fillText(l.label, x, y);
   }
   ctx.textAlign = "left";
@@ -1923,6 +1928,6 @@ export async function renderPng(schema, { cell: fixed } = {}) {
     for (let x = b0.x - margin; x < b0.x + b0.w + margin; x++) if (x % step === 0) ctx.fillText(String(x), view.ox + (x + 0.5) * cell, ruler / 2);
     for (let y = b0.y - margin; y < b0.y + b0.h + margin; y++) if (y % step === 0) ctx.fillText(String(y), ruler / 2, view.oy + (y + 0.5) * cell);
   }
-  return { png: canvas.toDataURL("image/png"), width: W, height: H };
+  return img.done();
 }
 

@@ -1,6 +1,7 @@
 // The grid scheme's canvas: infinite grid, zoom 8-128 px per cell, the tools (color, icon,
 // rectangle, line, text), editing with handles, and the image for Claude.
 import { bi, iconCursor, iconImage, iconsReady, onIconLoaded } from "../../icons.js";
+import { inkOn, newImage } from "../../image.js";
 import { deleteHandle } from "../../select.js";
 import { el, fill, mod, toast } from "../../util.js";
 import { addLine, addRect, addText, bounds, boxCells, copyArea, deleteArea, deleteItem, find, index, key, LINE_COLOR, moveArea, paint, cornerPoint, CORNERS, RECT_COLOR, segmentCells, TEXT_MIN_W, TEXT_W } from "./model.js";
@@ -77,12 +78,16 @@ const sizeText = (o) => (o.w !== undefined ? `${o.w}×${o.h}` : `${Math.abs(o.x2
 
 /**
  * Draws the scheme. view = { ox, oy, cell } (screen = cell coordinate × cell + offset).
- * opts: labels (names and sizes on the canvas, for images), preview, highlight, editing, hoverCell, tool.
+ * opts: labels (names and sizes on the canvas, for images), preview, highlight, editing, hoverCell, tool;
+ * clear (an exported image: no background, no grid lines), ink(color) (the colors drawn on the page).
  */
 export function drawScene(ctx, schema, idx, view, W, H, opts = {}) {
   const { ox, oy, cell } = view;
-  ctx.fillStyle = opts.background ?? BG;
-  ctx.fillRect(0, 0, W, H);
+  const ink = opts.ink ?? ((c) => c);
+  if (!opts.clear) {
+    ctx.fillStyle = opts.background ?? BG;
+    ctx.fillRect(0, 0, W, H);
+  }
   const cx0 = Math.floor(-ox / cell) - 1;
   const cy0 = Math.floor(-oy / cell) - 1;
   const cx1 = Math.ceil((W - ox) / cell) + 1;
@@ -105,9 +110,9 @@ export function drawScene(ctx, schema, idx, view, W, H, opts = {}) {
     ctx.fillRect(0, y * cell + oy, W, cell);
   }
 
-  // grid lines
+  // grid lines (never in an exported image)
   ctx.lineWidth = 1;
-  for (let x = cx0; x <= cx1; x++) {
+  for (let x = opts.clear ? cx1 + 1 : cx0; x <= cx1; x++) {
     ctx.strokeStyle = x === 0 ? "rgba(255,255,255,.28)" : x % 10 === 0 ? "rgba(255,255,255,.14)" : "rgba(255,255,255,.07)";
     const sx = Math.round(x * cell + ox) + 0.5;
     ctx.beginPath();
@@ -115,7 +120,7 @@ export function drawScene(ctx, schema, idx, view, W, H, opts = {}) {
     ctx.lineTo(sx, H);
     ctx.stroke();
   }
-  for (let y = cy0; y <= cy1; y++) {
+  for (let y = opts.clear ? cy1 + 1 : cy0; y <= cy1; y++) {
     ctx.strokeStyle = y === 0 ? "rgba(255,255,255,.28)" : y % 10 === 0 ? "rgba(255,255,255,.14)" : "rgba(255,255,255,.07)";
     const sy = Math.round(y * cell + oy) + 0.5;
     ctx.beginPath();
@@ -131,13 +136,13 @@ export function drawScene(ctx, schema, idx, view, W, H, opts = {}) {
       const [ax, ay] = cornerPoint(t, ptr.corner, measureText(t.text, t.w).rows);
       const bx = (ptr.x + 0.5) * cell + ox;
       const by = (ptr.y + 0.5) * cell + oy;
-      ctx.strokeStyle = t.color;
+      ctx.strokeStyle = ink(t.color);
       ctx.lineWidth = Math.max(1.5, lineWidth(cell) * 0.6);
       ctx.beginPath();
       ctx.moveTo(ax * cell + ox, ay * cell + oy);
       ctx.lineTo(bx, by);
       ctx.stroke();
-      ctx.fillStyle = t.color;
+      ctx.fillStyle = ink(t.color);
       ctx.beginPath();
       ctx.arc(bx, by, Math.max(3, cell * 0.12), 0, Math.PI * 2);
       ctx.fill();
@@ -178,7 +183,7 @@ export function drawScene(ctx, schema, idx, view, W, H, opts = {}) {
   // rects and lines
   const lw = lineWidth(cell);
   const strokeItem = (o, kind, emphasis) => {
-    ctx.strokeStyle = o.color;
+    ctx.strokeStyle = ink(o.color);
     ctx.lineWidth = emphasis ? lw + 2 : lw;
     ctx.lineCap = "square";
     if (emphasis) {
@@ -276,7 +281,7 @@ export function drawScene(ctx, schema, idx, view, W, H, opts = {}) {
       const w = ctx.measureText(text).width;
       const bx = align === "left" ? x : align === "center" ? x - w / 2 : x - w;
       ctx.fillRect(bx - 3, y - 15, w + 6, 15);
-      ctx.fillStyle = color;
+      ctx.fillStyle = ink(color);
       ctx.fillText(text, x, y - 2);
     };
     for (const r of schema.rects) {
@@ -292,11 +297,12 @@ export function drawScene(ctx, schema, idx, view, W, H, opts = {}) {
 }
 
 /**
- * The scheme as a PNG, with one cell of margin. For Claude (no `cell`): the cell size fits the image,
- * with coordinates on the edges and the sizes of rects and lines. Export (`cell` px per cell): just
- * the scheme and its texts, with the names of rects and lines only if `names`.
+ * The scheme as an image, with one cell of margin. For Claude (no `cell`): a PNG on the editor's dark
+ * grid, the cell size fitting the image, with coordinates on the edges and the sizes of rects and lines.
+ * Export (`cell` px per cell): PNG or SVG (`format`) on a transparent, white or black `background`,
+ * without the grid: just the scheme and its texts, with the names of rects and lines only if `names`.
  */
-export async function renderPng(schema, { cell: fixed, names = false } = {}) {
+export async function renderImage(schema, { cell: fixed, names = false, format = "png", background = "transparent" } = {}) {
   const idx = index(schema);
   const pairs = [];
   for (const [k, name] of idx.icon) pairs.push([name, contrast(idx.color.get(k))]);
@@ -316,14 +322,13 @@ export async function renderPng(schema, { cell: fixed, names = false } = {}) {
   const head = fixed ? 0 : 18;
   const W = cols * cell + ruler;
   const H = rows * cell + ruler + head;
-  if (W > 16000 || H > 16000) throw new Error(`immagine troppo grande (${W}×${H} px): usa celle più piccole`);
-  const canvas = document.createElement("canvas");
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext("2d");
+  const img = newImage(W, H, fixed ? { format, background } : { background: BG });
+  const ctx = img.ctx;
   const view = { ox: ruler + (margin - b.x) * cell, oy: ruler + head + (margin - b.y) * cell, cell };
-  drawScene(ctx, schema, idx, view, W, H, { labels: true, sizes: !fixed, names: !fixed || names, print: !!fixed });
-  if (fixed) return { png: canvas.toDataURL("image/png"), width: W, height: H };
+  drawScene(ctx, schema, idx, view, W, H, fixed
+    ? { labels: true, sizes: false, names, print: true, clear: true, ink: (c) => inkOn(c, background) }
+    : { labels: true, sizes: true, names: true });
+  if (fixed) return img.done();
   // rulers with the cell numbers
   ctx.fillStyle = "#0b0f12";
   ctx.fillRect(0, 0, W, ruler + 18);
@@ -337,7 +342,7 @@ export async function renderPng(schema, { cell: fixed, names = false } = {}) {
   for (let y = b.y - margin; y < b.y + b.h + margin; y++) if (y % step === 0) ctx.fillText(String(y), ruler / 2, view.oy + (y + 0.5) * cell);
   ctx.textAlign = "left";
   ctx.fillText("x →   y ↓", 4, 9);
-  return { png: canvas.toDataURL("image/png"), width: W, height: H };
+  return img.done();
 }
 
 const RECT_HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];

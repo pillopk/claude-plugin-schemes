@@ -140,6 +140,11 @@ test("export PNG and import legend", () => {
   assert.throws(() => s.writeExport(b.id, "picture", png), (e) => e.status === 409 && e.exists);
   s.writeExport(b.id, "picture.png", png, { overwrite: true });
   assert.throws(() => s.writeExport(b.id, "x", Buffer.from("nope")), /PNG/);
+  // an SVG: the text, as <name>.svg
+  const svg = s.writeExport(b.id, "picture.svg", '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+  assert.ok(svg.endsWith("/p5/picture.svg"));
+  assert.match(readFileSync(svg, "utf8"), /^<svg /);
+  assert.throws(() => s.writeExport(b.id, "y", "<html>"), /SVG/);
   s.close();
 });
 

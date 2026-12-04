@@ -114,7 +114,7 @@ Each scheme has a text reserved for you, the AI models: the **AI notes** (`schem
 ## Tabs and files
 
 - `schemes_open` opens a `.schema` of the folder (or any path); `new=true` creates a new unsaved scheme (name: the type and a number, e.g. `relational-1`), of type `type` (`grid` by default, `relational`, `flow`, `interface` or `software`).
-- `schemes_export` writes the PNG of the scheme (`cell` = pixels per cell, minimum 16, default 24; `names:true` for the names of rectangles and lines, absent by default); it needs the editor open in the browser. Export only if the user asks.
+- `schemes_export` writes the image of the scheme, without the grid (`format` = `png`, the default, or `svg`; `background` = `transparent`, the default, `white` or `black`; `cell` = pixels per cell, minimum 16, default 24; `names:true` for the names of rectangles and lines, absent by default); it needs the editor open in the browser. Export only if the user asks.
 - `schemes_import_legend` with `from` (another .schema) adds its colors and icons with the descriptions to the legend: useful to reuse the same legend across several schemes.
 - `schemes_tabs` lists the tabs (ids `t1`, `t2`…), the files of the folder and the connected browsers.
 - The `.schema` file is JSON: `name`, `type` (`grid`, `relational`, `flow`, `interface` or `software`), `version`, `created`, `modified` and the `schema` object. Full format: `docs/format.md` of the plugin.

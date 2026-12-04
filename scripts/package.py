@@ -47,7 +47,7 @@ To try it in a single session, even without extracting it: `claude --plugin-dir 
 
 In a session: `/schemes:open` (or `/schemes:open <scheme>`). Claude asks for the project folder
 (usually a `schemes` folder), then gives the editor address.
-In the editor: + New / + Open at the top right; Save, Export PNG and Import legend at the top left;
+In the editor: + New / + Open at the top right; Save, Export image and Import legend at the top left;
 tools at the bottom (color, icon, rectangle, line, text); legend and description on the right.
 Wheel = zoom, right button = cancel (or dragged: pans the view).
 

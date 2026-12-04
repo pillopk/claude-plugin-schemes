@@ -420,26 +420,29 @@ export class Session extends EventEmitter {
 
   /** Where a save with this name goes: next to the tab's file, or in the project folder. */
   target(tab, name, ext = EXT) {
-    const n = validName(String(name ?? tab.doc.name).replace(/\.png$/i, ""));
+    const n = validName(String(name ?? tab.doc.name).replace(/\.(png|svg)$/i, ""));
     if (!n) throw fail(`nome non valido: ${name}`);
     const dir = tab.file ? dirname(tab.file) : this.requireRoot();
     return { name: n, file: slash(join(dir, `${n}${ext}`)) };
   }
 
   /**
-   * Writes the PNG of a tab as `<name>.png` next to its file (or in the project folder). Another
-   * existing file is replaced only with `overwrite` (otherwise status 409 and `exists`).
+   * Writes the image of a tab as `<name>.png` (a PNG Buffer) or `<name>.svg` (the SVG text) next to its
+   * file (or in the project folder). Another existing file is replaced only with `overwrite` (otherwise
+   * status 409 and `exists`).
    */
-  writeExport(ref, name, png, { overwrite = false } = {}) {
+  writeExport(ref, name, image, { overwrite = false } = {}) {
     const tab = this.pick(ref);
-    if (!Buffer.isBuffer(png) || png.length < 8 || png.readUInt32BE(0) !== 0x89504e47) throw fail("PNG non valido");
-    const { file } = this.target(tab, name, ".png");
+    const svg = typeof image === "string";
+    if (svg && !/^<svg[\s>]/.test(image)) throw fail("SVG non valido");
+    if (!svg && (!Buffer.isBuffer(image) || image.length < 8 || image.readUInt32BE(0) !== 0x89504e47)) throw fail("PNG non valido");
+    const { file } = this.target(tab, name, svg ? ".svg" : ".png");
     if (existsSync(file)) {
       if (statSync(file).isDirectory()) throw fail(`è una cartella: ${this.display(file)}`);
       if (!overwrite) throw fail(`esiste già: ${this.display(file)}`, 409, { exists: true, file });
     }
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, png);
+    writeFileSync(file, image);
     return file;
   }
 
@@ -538,7 +541,7 @@ export class Session extends EventEmitter {
 
   /** Asks the editor to draw a tab to PNG. Resolves with { png: Buffer, width, height }. */
   /** `cell`: the size in px of a cell in the image (export); without it, an image for Claude to look at. */
-  render(ref, { timeout = 20000, cell, names } = {}) {
+  render(ref, { timeout = 20000, cell, names, format, background } = {}) {
     const tab = this.pick(ref);
     if (this.viewers === 0) return Promise.reject(new Error("nessun editor aperto nel browser: l'immagine la disegna l'editor. Apri l'indirizzo (schemes_tabs) e riprova."));
     const id = `r${++this.counter}`;
@@ -548,17 +551,18 @@ export class Session extends EventEmitter {
         ko(new Error("l'editor non ha risposto in tempo (la pagina è aperta?)"));
       }, timeout);
       this.pending.set(id, { resolve: ok, reject: ko, timer });
-      this.emit("render", { id, tab: tab.id, doc: tab.doc, cell, names });
+      this.emit("render", { id, tab: tab.id, doc: tab.doc, cell, names, format, background });
     });
   }
 
-  renderDone(id, png, error, meta = {}) {
+  /** The image drawn by the editor: a PNG (Buffer) or an SVG (text). */
+  renderDone(id, image, error, meta = {}) {
     const p = this.pending.get(id);
     if (!p) return;
     this.pending.delete(id);
     clearTimeout(p.timer);
-    if (error || !png) p.reject(new Error(error || "rendering fallito"));
-    else p.resolve({ png, width: Number(meta.width) || 0, height: Number(meta.height) || 0 });
+    if (error || !image) p.reject(new Error(error || "rendering fallito"));
+    else p.resolve({ [typeof image === "string" ? "svg" : "png"]: image, width: Number(meta.width) || 0, height: Number(meta.height) || 0 });
   }
 }
 
