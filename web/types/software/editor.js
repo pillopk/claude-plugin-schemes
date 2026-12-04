@@ -17,6 +17,7 @@ import {
   iconSize, itemName, KIND_COLORS, KIND_GROUPS, KIND_ICONS, KIND_NAMES, KIND_SHAPES, KINDS, lineHeight, LINK_COLOR, linkCurve, lookKey, MAX_PADDING,
   MAX_SIZE, MIN_SIZE, MIN_W, moveArea, NODE_W, padOf, parentOf, REF, rowsFor, setGroup, setNode, SHAPE_NAMES, SHAPES, shapePaths, textWidth, topLevelIn,
   usesOf, GROUP_PADDING,
+  deleteGroupAll, descendants,
 } from "./model.js";
 
 const BG = "#0f1316";
@@ -651,13 +652,29 @@ export class SoftwareEditor {
     this.commit();
   }
 
+  /**
+   * Deletes a group, asking first whether what it holds goes too (objects and groups inside it, with
+   * their links) or only its rectangle.
+   */
   async askDeleteGroup(id) {
     const g = findGroup(this.schema, id);
     if (!g) return;
     const ds = this.ds;
-    const ok = await this.hooks.confirm(`Delete the group “${g.name}”?`, "Only its rectangle goes: the objects inside stay where they are.", "Delete");
-    if (!ok || !this.still(ds) || !findGroup(this.schema, id)) return;
-    deleteItem(this.schema, id);
+    const inside = [...descendants(this.schema, id)];
+    const items = this.schema.nodes.filter((x) => inside.includes(x.id)).length;
+    const groups = inside.filter((m) => findGroup(this.schema, m)).length;
+    const n = (k, a, b) => `${k} ${k === 1 ? a : b}`;
+    const what = [items ? n(items, "object", "objects") : null, groups ? n(groups, "group", "groups") : null].filter(Boolean).join(" and ");
+    const choice = await this.hooks.modal({
+      title: `Delete the group “${g.name}”?`,
+      body: [el("p", {}, `It holds ${what}. Delete ${items + groups === 1 ? "it" : "them"} too, or only the group's rectangle?`)],
+      ok: "Delete all",
+      danger: true,
+      extra: [{ label: "Only the group", value: "group", title: "The objects inside stay where they are" }],
+    });
+    if (!choice || !this.still(ds) || !findGroup(this.schema, id)) return;
+    if (choice === "group") deleteItem(this.schema, id);
+    else deleteGroupAll(this.schema, id);
     this.groupHover = null;
     this.commit();
   }
@@ -1706,7 +1723,7 @@ export class SoftwareEditor {
         el("button", { type: "button", title: "Edit: name, color, padding", onclick: () => this.editGroup(gh.id) }, bi("pencil", 12)),
         el("button", { type: "button", title: "Move or copy the whole group (double-click its name too)", onclick: () => this.selectGroup(gh.id) }, bi("arrows-move", 12)),
         this.docsButton(gh.id),
-        el("button", { type: "button", class: "danger", title: "Delete the group (the objects stay)", onclick: () => this.askDeleteGroup(gh.id) }, bi("trash3", 12))));
+        el("button", { type: "button", class: "danger", title: "Delete the group (asks whether the objects inside go too)", onclick: () => this.askDeleteGroup(gh.id) }, bi("trash3", 12))));
       if (!this.editing) out.push(...this.dots(gr, gh.id));
     }
     // drawing a link: the object or group it would go to

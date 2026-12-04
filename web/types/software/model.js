@@ -806,6 +806,22 @@ export function deleteItem(s, id) {
   return { kind: "group", item };
 }
 
+/**
+ * Deletes a group with everything in it: its objects and the groups inside it, with their links.
+ * The number of objects gone.
+ */
+export function deleteGroupAll(s, id) {
+  if (!findGroup(s, id)) throw new Error(`gruppo inesistente: ${id}`);
+  const gone = descendants(s, id).add(id);
+  const n = s.nodes.filter((x) => gone.has(x.id)).length;
+  s.nodes = s.nodes.filter((x) => !gone.has(x.id));
+  s.groups = s.groups.filter((g) => !gone.has(g.id));
+  s.links = s.links.filter((l) => !gone.has(l.from) && !gone.has(l.to));
+  for (const g of s.groups) g.members = g.members.filter((m) => !gone.has(m));
+  pruneGroups(s);
+  return n;
+}
+
 /** Groups left empty go, with their links. */
 function pruneGroups(s) {
   const before = new Set(s.groups.map((g) => g.id));
@@ -914,7 +930,7 @@ Legenda: ogni combinazione di colore + size + icona + forma è una voce (service
 - {op:"group", members:[id…] | area:{x,y,w,h}, name?, color?, padding?, id?} rettangolo intorno a oggetti (o altri gruppi) che li segue quando si spostano (id automatico group-N; area = gli oggetti e i gruppi interamente dentro; padding in celle 0-${MAX_PADDING}, default ${GROUP_PADDING}; un elemento sta in un solo gruppo)
 - {op:"set", id, …} cambia un oggetto (x, y, w, text, kind, shape, color, size, icon), un link (from, to, label, start, end, color, badge) o un gruppo (name, color, padding, members)
 - docs (in node, link, group e set): [{label?, file}] collegamenti ad altri documenti, schemi della cartella del progetto (percorso da lì; label di default = nome del file); la lista sostituisce quella che c'era, [] o null li toglie
-- {op:"move", id, dx, dy} sposta un oggetto o un gruppo con tutto il contenuto · {op:"delete", id} elimina un oggetto (con i suoi link), un link o un gruppo (gli oggetti restano)
+- {op:"move", id, dx, dy} sposta un oggetto o un gruppo con tutto il contenuto · {op:"delete", id} elimina un oggetto (con i suoi link), un link o un gruppo (gli oggetti restano; con contents:true se ne vanno anche loro e i gruppi dentro)
 - {op:"delete_area", area:{x,y,w,h}} elimina tutti gli oggetti interamente dentro l'area (con i loro link; i gruppi rimasti vuoti se ne vanno)
 - {op:"entry", entry, label?, color?, size?, icon?, shape?} cambia una voce della legenda (entry = la sua etichetta, es. "service-2") e tutti i suoi oggetti · {op:"remove_entry", entry} elimina la voce e tutti i suoi oggetti
 - {op:"description", text, append?} testo della scheda Description · {op:"clear"} svuota lo schema (tiene la descrizione)`;
@@ -976,7 +992,9 @@ function applyOp(s, op, iconExists) {
       return `spostato ${op.id} (${n} oggetti)`;
     }
     case "delete": {
-      const r = deleteItem(s, String(op.id ?? ""));
+      const id = String(op.id ?? "");
+      if (op.contents === true && findGroup(s, id)) return `eliminato ${id} con ${deleteGroupAll(s, id)} oggetti`;
+      const r = deleteItem(s, id);
       return `eliminato ${r.item.id}`;
     }
     case "delete_area": {

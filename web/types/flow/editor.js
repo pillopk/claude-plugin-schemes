@@ -15,6 +15,7 @@ import {
   addBlock, addGroup, blockName, bounds, connect, connectors, deleteArea, deleteItem, depthOf, sidePoint, SIDES, edgeCurve, edgeFrom, edgeProblem, findBlock, findEdge, findGroup,
   GROUP_COLOR, GROUP_PADDING, groupRect, KIND_COLORS, KIND_FILL, KIND_NAMES, KIND_W, KINDS, MAX_PADDING, MIN_H, MIN_W, rowsFor, setBlock, setGroup, setOutputs,
   syncColors, topLevelIn,
+  deleteGroupAll, descendants,
 } from "./model.js";
 
 const BG = "#0f1316";
@@ -605,13 +606,29 @@ export class FlowEditor {
     else this.render();
   }
 
+  /**
+   * Deletes a group, asking first whether what it holds goes too (blocks and groups inside it, with
+   * their links) or only its rectangle.
+   */
   async askDeleteGroup(id) {
     const g = findGroup(this.schema, id);
     if (!g) return;
     const ds = this.ds;
-    const ok = await this.hooks.confirm(`Delete the group “${g.name}”?`, "Only its rectangle goes: the blocks inside stay where they are.", "Delete");
-    if (!ok || !this.still(ds) || !findGroup(this.schema, id)) return;
-    deleteItem(this.schema, id);
+    const inside = [...descendants(this.schema, id)];
+    const items = this.schema.blocks.filter((x) => inside.includes(x.id)).length;
+    const groups = inside.filter((m) => findGroup(this.schema, m)).length;
+    const n = (k, a, b) => `${k} ${k === 1 ? a : b}`;
+    const what = [items ? n(items, "block", "blocks") : null, groups ? n(groups, "group", "groups") : null].filter(Boolean).join(" and ");
+    const choice = await this.hooks.modal({
+      title: `Delete the group “${g.name}”?`,
+      body: [el("p", {}, `It holds ${what}. Delete ${items + groups === 1 ? "it" : "them"} too, or only the group's rectangle?`)],
+      ok: "Delete all",
+      danger: true,
+      extra: [{ label: "Only the group", value: "group", title: "The blocks inside stay where they are" }],
+    });
+    if (!choice || !this.still(ds) || !findGroup(this.schema, id)) return;
+    if (choice === "group") deleteItem(this.schema, id);
+    else deleteGroupAll(this.schema, id);
     this.groupHover = null;
     this.commit();
   }
@@ -1535,7 +1552,7 @@ export class FlowEditor {
       out.push(el("div", { class: "actions", style: `left:${(gr.x + gr.w) * cell + ox}px;top:${gr.y * cell + oy}px` },
         el("button", { type: "button", title: "Edit: name, color, padding", onclick: () => this.editGroup(gh.id) }, bi("pencil", 12)),
         el("button", { type: "button", title: "Move the whole group (double-click its name too)", onclick: () => this.selectGroup(gh.id) }, bi("arrows-move", 12)),
-        el("button", { type: "button", class: "danger", title: "Delete the group (the blocks stay)", onclick: () => this.askDeleteGroup(gh.id) }, bi("trash3", 12))));
+        el("button", { type: "button", class: "danger", title: "Delete the group (asks whether the blocks inside go too)", onclick: () => this.askDeleteGroup(gh.id) }, bi("trash3", 12))));
     }
     // a place tool (bottom bar, legend, keys): the ghost of the block where a click puts it
     const spec = !d && this.pointer && this.ghostAt ? this.placeSpec() : null;

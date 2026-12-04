@@ -280,3 +280,14 @@ test("delete_area: the objects wholly inside go, with their links and the groups
   s = applyOps(s, [{ op: "delete_area", area: { x: a.x, y: a.y, w: a.w, h: a.h } }]).schema;
   assert.deepEqual([s.nodes.map((x) => x.id), s.links.length, s.groups.length], [["b"], 0, 0]);
 });
+
+test("a group deleted with its contents: objects, nested groups and their links go", () => {
+  let s = base();
+  addGroup(s, { members: ["node-3"], name: "Orders" });
+  addGroup(s, { members: ["group-1", "node-4"], name: "Data" });
+  addLink(s, { from: "node-1", to: "group-1" });
+  s = applyOps(s, [{ op: "delete", id: "group-2", contents: true }]).schema;
+  assert.deepEqual(s.nodes.map((n) => n.id), ["node-1", "node-2"]);
+  assert.deepEqual(s.links.map((l) => `${l.from}->${l.to}`), ["node-1->node-2"]);
+  assert.equal(s.groups.length, 0);
+});

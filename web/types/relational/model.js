@@ -606,6 +606,22 @@ export function deleteArea(s, area) {
   return gone.size;
 }
 
+/**
+ * Deletes a group with everything in it: its entities (with their links) and the groups inside it.
+ * The number of entities gone.
+ */
+export function deleteGroupAll(s, id) {
+  if (!findGroup(s, id)) throw new Error(`gruppo inesistente: ${id}`);
+  const gone = descendants(s, id).add(id);
+  const n = s.entities.filter((e) => gone.has(e.id)).length;
+  s.entities = s.entities.filter((e) => !gone.has(e.id));
+  s.groups = s.groups.filter((g) => !gone.has(g.id));
+  for (const g of s.groups) g.members = g.members.filter((m) => !gone.has(m));
+  pruneLinks(s);
+  cleanGroups(s);
+  return n;
+}
+
 // ------------------------------------------------------------------ finding and changing
 
 export function findEntity(s, id) {
@@ -848,7 +864,7 @@ export const OPS_HELP = `Schema relational (entity su griglia con proprietà). C
 - {op:"property", entity, name, color?, icon?, type?, index?, label?, id?} aggiunge una proprietà all'entity (in fondo, o alla posizione index); label = descrizione della voce di legenda (id automatico prop-N); type = tipo di dato facoltativo, a metà tra C# e T-SQL: ${DATA_TYPES.map((t) => `${t.name}${t.args ? (t.args === "length" ? "(n)" : "(p,s)") : ""} = ${t.cs}/${t.sql}`).join(", ")}; "?" in fondo = può essere null (es. "string(100)?", "decimal(18,2)", "int"); si possono scrivere anche i nomi C# o T-SQL (nvarchar(100) null, bigint, Guid…)
 - {op:"move_property", id, entity, index?} sposta una proprietà in un'entity (anche la stessa), alla posizione index (default in fondo)
 - {op:"set", id, ...} per un'entity: x?, y?, w?, title?, color?, note? (stringa; null toglie la nota) · per una proprietà: name?, color?, icon? (null la toglie), type? (null lo toglie)
-- {op:"move", id, dx, dy} sposta un'entity, o un gruppo con tutto quello che contiene · {op:"delete", id} elimina un'entity, una proprietà o un gruppo (le entity restano)
+- {op:"move", id, dx, dy} sposta un'entity, o un gruppo con tutto quello che contiene · {op:"delete", id} elimina un'entity, una proprietà o un gruppo (le entity restano; con contents:true se ne vanno anche loro e i gruppi dentro)
 - {op:"group", members:[id…] | area:{x,y,w,h}, name?, color?, padding?, id?} rettangolo con un nome intorno a entity (o altri gruppi) che le segue quando si spostano (id automatico group-N; area = le entity e i gruppi interamente dentro; padding in celle 0-${MAX_PADDING}, default ${GROUP_PADDING}; colore di default ${GROUP_COLOR}; un elemento sta in un solo gruppo); {op:"set", id:"group-N", name?, color?, padding?, members?} lo cambia
 - {op:"delete_area", area:{x,y,w,h}} elimina tutte le entity interamente dentro l'area (con i loro link; i gruppi rimasti vuoti se ne vanno)
 - {op:"label", color, icon?, label} descrizione di una voce della legenda · {op:"remove", color, icon?} toglie la voce e tutte le proprietà di quel tipo
@@ -939,6 +955,7 @@ function applyOp(s, op, iconExists) {
       return findEntity(s, id) ? `spostata ${id} di (${dx}, ${dy})` : `spostato ${id} di (${dx}, ${dy}) (${n} entity)`;
     }
     case "delete": {
+      if (op.contents === true && findGroup(s, String(op.id ?? ""))) return `eliminato ${op.id} con ${deleteGroupAll(s, String(op.id))} entity`;
       // only the entity that loses a property needs a new height estimate
       const owner = findProperty(s, String(op.id ?? ""))?.entity;
       const r = deleteItem(s, String(op.id ?? ""));

@@ -382,3 +382,24 @@ test("delete_area: the entities wholly inside go, with their links and the group
   s = applyOps(s, [{ op: "delete_area", area: { x: 10, y: 0, w: 3, h: 40 } }]).schema;
   assert.equal(s.entities.length, 1);
 });
+
+test("a group deleted with its contents: entities, nested groups and links go", () => {
+  let s = applyOps(empty(), [
+    { op: "entity", id: "a", x: 0, y: 0, title: "A" },
+    { op: "entity", id: "b", x: 10, y: 0, title: "B" },
+    { op: "entity", id: "c", x: 0, y: 10, title: "C" },
+    { op: "property", entity: "c", name: "Id", id: "pc" },
+    { op: "link", from: "a", to: "pc" },
+    { op: "group", members: ["a"], name: "Inner" },
+    { op: "group", members: ["group-1", "b"], name: "Outer" },
+  ]).schema;
+  s = applyOps(s, [{ op: "delete", id: "group-2", contents: true }]).schema;
+  assert.deepEqual(s.entities.map((e) => e.id), ["c"]);
+  assert.equal((s.links ?? []).length, 0);
+  assert.equal((s.groups ?? []).length, 0);
+  // without contents only the rectangle goes
+  s = applyOps(s, [{ op: "group", members: ["c"], name: "G" }]).schema;
+  s = applyOps(s, [{ op: "delete", id: s.groups[0].id }]).schema;
+  assert.equal(s.groups.length, 0);
+  assert.deepEqual(s.entities.map((e) => e.id), ["c"]);
+});

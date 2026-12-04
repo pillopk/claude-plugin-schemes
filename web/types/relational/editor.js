@@ -16,6 +16,7 @@ import {
   addEntity, addGroup, addLink, addProperty, bounds, deleteArea, deleteItem, depthOf, endName, ENTITY_COLOR, ENTITY_MIN_W, entryOf, findEntity, findGroup, findLink,
   findProperty, GROUP_COLOR, GROUP_PADDING, groupRect, LINK_COLOR, MAX_PADDING, moveProperty, nextLabel, propKey, pruneLinks, setGroup, setLink, DATA_TYPES, dataType,
   topLevelIn, typeInfo, setItem, kindType,
+  deleteGroupAll, descendants,
 } from "./model.js";
 
 const BG = "#0f1316"; // a little darker than the grid scheme's
@@ -659,13 +660,29 @@ export class RelationalEditor {
     else this.render();
   }
 
+  /**
+   * Deletes a group, asking first whether what it holds goes too (entities and groups inside it, with
+   * their links) or only its rectangle.
+   */
   async askDeleteGroup(id) {
     const g = findGroup(this.schema, id);
     if (!g) return;
     const ds = this.ds;
-    const ok = await this.hooks.confirm(`Delete the group “${g.name}”?`, "Only its rectangle goes: the entities inside stay where they are.", "Delete");
-    if (!ok || !this.still(ds) || !findGroup(this.schema, id)) return;
-    deleteItem(this.schema, id);
+    const inside = [...descendants(this.schema, id)];
+    const items = this.schema.entities.filter((x) => inside.includes(x.id)).length;
+    const groups = inside.filter((m) => findGroup(this.schema, m)).length;
+    const n = (k, a, b) => `${k} ${k === 1 ? a : b}`;
+    const what = [items ? n(items, "entity", "entities") : null, groups ? n(groups, "group", "groups") : null].filter(Boolean).join(" and ");
+    const choice = await this.hooks.modal({
+      title: `Delete the group “${g.name}”?`,
+      body: [el("p", {}, `It holds ${what}. Delete ${items + groups === 1 ? "it" : "them"} too, or only the group's rectangle?`)],
+      ok: "Delete all",
+      danger: true,
+      extra: [{ label: "Only the group", value: "group", title: "The entities inside stay where they are" }],
+    });
+    if (!choice || !this.still(ds) || !findGroup(this.schema, id)) return;
+    if (choice === "group") deleteItem(this.schema, id);
+    else deleteGroupAll(this.schema, id);
     this.groupHover = null;
     this.commit();
   }
@@ -1794,7 +1811,7 @@ export class RelationalEditor {
       out.push(el("div", { class: "actions", style: `left:${(gr.x + gr.w) * cell + ox}px;top:${gr.y * cell + oy}px` },
         el("button", { type: "button", title: "Edit: name, color, padding", onclick: () => this.editGroup(gh.id) }, bi("pencil", 12)),
         el("button", { type: "button", title: "Move the whole group (double-click its name too)", onclick: () => this.selectGroup(gh.id) }, bi("arrows-move", 12)),
-        el("button", { type: "button", class: "danger", title: "Delete the group (the entities stay)", onclick: () => this.askDeleteGroup(gh.id) }, bi("trash3", 12))));
+        el("button", { type: "button", class: "danger", title: "Delete the group (asks whether the entities inside go too)", onclick: () => this.askDeleteGroup(gh.id) }, bi("trash3", 12))));
     }
     // the dots of the title or property under the pointer: drag one onto another title or property
     if (!d && this.anchorHover && !this.editing && !this.nameEdit && !this.linkEdit) {

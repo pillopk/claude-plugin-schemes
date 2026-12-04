@@ -278,3 +278,22 @@ test("delete_area: the blocks wholly inside go, with their arrows and the groups
   s = applyOps(s, [{ op: "delete_area", area: { x: a.x, y: a.y, w: a.w, h: a.h } }]).schema;
   assert.deepEqual([s.blocks.map((x) => x.id), s.edges.length, s.groups.length], [["b"], 0, 0]);
 });
+
+test("a group deleted with its contents: blocks, nested groups and arrows go", () => {
+  let { schema: s } = applyOps(empty(), [
+    { op: "block", kind: "start", x: 0, y: 0, id: "a" },
+    { op: "block", kind: "process", x: 0, y: 4, id: "b" },
+    { op: "block", kind: "end", x: 0, y: 8, id: "c" },
+    { op: "connect", from: "a", to: "b" },
+    { op: "connect", from: "b", to: "c" },
+    { op: "group", members: ["a"], name: "Inner" },
+    { op: "group", members: ["group-1", "b"], name: "Outer" },
+    { op: "group", members: ["group-2", "c"], name: "All" },
+  ]);
+  const r = applyOps(s, [{ op: "delete", id: "group-2", contents: true }]);
+  s = r.schema;
+  assert.deepEqual(s.blocks.map((b) => b.id), ["c"]);
+  assert.equal(s.edges.length, 0);
+  assert.deepEqual(s.groups.map((g) => [g.id, g.members]), [["group-3", ["c"]]]);
+  assert.match(OPS_HELP, /contents:true/);
+});

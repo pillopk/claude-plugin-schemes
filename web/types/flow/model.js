@@ -488,6 +488,23 @@ export function deleteArea(s, area) {
   return gone.size;
 }
 
+/**
+ * Deletes a group with everything in it: its blocks (with their arrows) and the groups inside it.
+ * The number of blocks gone.
+ */
+export function deleteGroupAll(s, id) {
+  if (!findGroup(s, id)) throw new Error(`gruppo inesistente: ${id}`);
+  const gone = descendants(s, id).add(id);
+  const n = s.blocks.filter((b) => gone.has(b.id)).length;
+  s.blocks = s.blocks.filter((b) => !gone.has(b.id));
+  s.edges = s.edges.filter((e) => !gone.has(e.from) && !gone.has(e.to));
+  s.groups = s.groups.filter((g) => !gone.has(g.id));
+  for (const g of s.groups) g.members = g.members.filter((m) => !gone.has(m));
+  cleanGroups(s);
+  syncColors(s);
+  return n;
+}
+
 /** Moves a block, or a group with everything in it (cells); the number of blocks moved. */
 export function moveItem(s, id, dx, dy) {
   const b = findBlock(s, id);
@@ -710,7 +727,7 @@ export const OPS_HELP = `Schema flow (diagramma di flusso). Coordinate intere: x
 - {op:"connect", from, to, out?, id?} freccia da un'uscita di from all'ingresso di to; per un decision out è l'id dell'uscita (out-N), la sua etichetta o il suo numero (1, 2…), per un loop "loop" o "out"; di default la prima libera; un'uscita già collegata viene spostata (id automatico edge-N)
 - {op:"set", id, x?, y?, w?, text?, color?, fill?, outputs?, file?, side?, pointers?} cambia un blocco (outputs: la nuova lista di etichette; ogni freccia resta con l'uscita della sua etichetta, un'etichetta nuova al posto di una tolta è una rinomina, le frecce delle uscite tolte se ne vanno; oppure [{id, label}]; file null scollega il sottoprocesso; pointers [] toglie le frecce della nota)
 - {op:"group", members:[id…] | area:{x,y,w,h}, name?, color?, padding?, id?} rettangolo con un nome intorno a blocchi (o altri gruppi) che li segue quando si spostano (id automatico group-N; area = i blocchi e i gruppi interamente dentro; padding in celle 0-${MAX_PADDING}, default ${GROUP_PADDING}; colore di default ${GROUP_COLOR}; un elemento sta in un solo gruppo); {op:"set", id:"group-N", name?, color?, padding?, members?} lo cambia
-- {op:"move", id, dx, dy} sposta un blocco, o un gruppo con tutto quello che contiene · {op:"delete", id} elimina un blocco (con le sue frecce), una freccia (edge-N) o un gruppo (i blocchi restano)
+- {op:"move", id, dx, dy} sposta un blocco, o un gruppo con tutto quello che contiene · {op:"delete", id} elimina un blocco (con le sue frecce), una freccia (edge-N) o un gruppo (i blocchi restano; con contents:true se ne vanno anche loro e i gruppi dentro)
 - {op:"delete_area", area:{x,y,w,h}} elimina tutti i blocchi interamente dentro l'area (con le loro frecce; i gruppi rimasti vuoti se ne vanno)
 - {op:"label", color, label} descrizione di un colore in legenda · {op:"recolor", color, to} cambia colore a tutti i blocchi di quel colore
 - {op:"description", text, append?} testo della scheda Description · {op:"clear"} svuota lo schema (tiene la descrizione)`;
@@ -770,7 +787,9 @@ function applyOp(s, op) {
       return b ? `spostato ${b.id} in (${b.x}, ${b.y})` : `spostato ${id} (${n} blocchi)`;
     }
     case "delete": {
-      const r = deleteItem(s, String(op.id ?? ""));
+      const id = String(op.id ?? "");
+      if (op.contents === true && findGroup(s, id)) return `eliminato ${id} con ${deleteGroupAll(s, id)} blocchi`;
+      const r = deleteItem(s, id);
       return `eliminato ${r.item.id}`;
     }
     case "delete_area": {
