@@ -29,12 +29,21 @@ Five types, chosen with **+ New**. Each one has its own page:
 
 ## Installation
 
+Requires Node 20 or newer. No dependencies and no build.
+
+From GitHub (account `pillopk`), once, from a terminal:
+
 ```powershell
-claude plugin marketplace add "<path>\schemes"
+claude plugin marketplace add pillopk/claude-plugin-schemes
+```
+
+```powershell
 claude plugin install schemes@schemes-local
 ```
 
-Requires Node 20 or newer. No dependencies and no build.
+**Updates**: in `/plugin` → Marketplaces → `schemes-local` turn on auto-update (or add `"autoUpdate": true` next to its `source` in `extraKnownMarketplaces` of the user settings). Claude Code then installs every new published version (a new `version` in `plugin.json`) by itself; it loads at the next launch. By hand: `claude plugin marketplace update schemes-local` and `claude plugin update schemes@schemes-local`.
+
+The plugin applies to all Claude Code sessions (terminal and desktop app, user scope). To try a local copy in a single session, without installing it: `claude --plugin-dir "<folder>"`.
 
 ## Usage
 

@@ -14,10 +14,17 @@ Rules:
 
 ## Git repository and installed plugin
 
-The plugin comes from this git repository (branch `main`, remote `origin`: https://github.com/pillopk/claude-plugin-schemes) and the plugin installed in Claude Code must be kept in step. After every change:
-1. commit in this repo (push only when the user asks);
-2. update the installed plugin: `claude plugin marketplace update schemes-local` + `claude plugin update schemes@schemes-local` (or the git marketplace, if the sources move there);
-3. tell the user to restart Claude Code.
+Repository: branch `main`, remote `origin`: https://github.com/pillopk/claude-plugin-schemes (GitHub account `pillopk`, always).
+
+The installed plugin comes from **GitHub, not from this folder**: the marketplace `schemes-local` points to `pillopk/claude-plugin-schemes`, with `"autoUpdate": true` in the user settings (`extraKnownMarketplaces`). After startup Claude Code refreshes it in the background and installs a new version when the `version` changes; the new version loads at the next launch or with `/reload-plugins`. Local changes do not reach the installed plugin until they are published.
+
+To publish a change:
+1. commit in this repo;
+2. bump the version (the three places above): without a new version the installed plugin does not update;
+3. push to `origin` (only when the user asks);
+4. to get it right away instead of waiting for the auto-update: `claude plugin marketplace update schemes-local` + `claude plugin update schemes@schemes-local`, then tell the user to restart Claude Code (or `/reload-plugins`).
+
+To try unpublished changes in a single session: `claude --plugin-dir "<this folder>"`.
 
 ## Commands
 
