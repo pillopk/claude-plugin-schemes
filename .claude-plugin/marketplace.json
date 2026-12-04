@@ -1,0 +1,14 @@
+{
+  "name": "schemes-local",
+  "owner": {
+    "name": "BitForFun"
+  },
+  "description": "Local marketplace for the Schemes plugin",
+  "plugins": [
+    {
+      "name": "schemes",
+      "source": "./",
+      "description": "Graphic schemes to explain things to Claude, with a live web editor"
+    }
+  ]
+}

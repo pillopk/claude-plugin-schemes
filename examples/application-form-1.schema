@@ -1,0 +1,284 @@
+{
+  "name": "application-form-1",
+  "type": "interface",
+  "version": 1,
+  "created": "2026-12-03T17:17:10.686Z",
+  "modified": "2026-12-03T17:20:29.960Z",
+  "schema": {
+    "description": "Una pagina con solo l'header (il titolo) e un container con una form locale di dieci campi su due colonne: anagrafica di un nuovo cliente.",
+    "ratio": "16:9",
+    "fixed": true,
+    "columns": [
+      {
+        "id": "col-1",
+        "unit": "%",
+        "size": 100
+      }
+    ],
+    "rows": [
+      {
+        "id": "row-1",
+        "unit": "px",
+        "size": 72
+      },
+      {
+        "id": "row-2",
+        "unit": "%",
+        "size": 93.33
+      }
+    ],
+    "regions": [
+      {
+        "id": "region-1",
+        "name": "Header",
+        "color": "#9b59b6",
+        "cells": {
+          "cols": [
+            "col-1",
+            "col-1"
+          ],
+          "rows": [
+            "row-1",
+            "row-1"
+          ]
+        },
+        "margin": 0,
+        "padding": 0,
+        "position": "flow",
+        "columns": [
+          {
+            "id": "col-2",
+            "unit": "%",
+            "size": 100
+          }
+        ],
+        "rows": [
+          {
+            "id": "row-3",
+            "unit": "%",
+            "size": 100
+          }
+        ],
+        "regions": [],
+        "contents": [
+          {
+            "id": "text-1",
+            "kind": "text",
+            "cells": {
+              "cols": [
+                "col-2",
+                "col-2"
+              ],
+              "rows": [
+                "row-3",
+                "row-3"
+              ]
+            },
+            "name": "Title",
+            "margin": 24,
+            "text": "New customer",
+            "size": 1.5,
+            "unit": "rem",
+            "align": "left",
+            "valign": "middle"
+          }
+        ]
+      },
+      {
+        "id": "region-2",
+        "name": "Container",
+        "color": "#1abc9c",
+        "cells": {
+          "cols": [
+            "col-1",
+            "col-1"
+          ],
+          "rows": [
+            "row-2",
+            "row-2"
+          ]
+        },
+        "margin": 0,
+        "padding": 32,
+        "position": "flow",
+        "columns": [
+          {
+            "id": "col-3",
+            "unit": "%",
+            "size": 70
+          },
+          {
+            "id": "col-4",
+            "unit": "%",
+            "size": 30
+          }
+        ],
+        "rows": [
+          {
+            "id": "row-4",
+            "unit": "%",
+            "size": 100
+          }
+        ],
+        "regions": [
+          {
+            "id": "region-3",
+            "name": "region-3",
+            "color": "#4c9aff",
+            "cells": {
+              "cols": [
+                "col-4",
+                "col-4"
+              ],
+              "rows": [
+                "row-4",
+                "row-4"
+              ]
+            },
+            "margin": 0,
+            "padding": 0,
+            "position": "flow",
+            "columns": [
+              {
+                "id": "col-5",
+                "unit": "%",
+                "size": 100
+              }
+            ],
+            "rows": [
+              {
+                "id": "row-5",
+                "unit": "%",
+                "size": 20
+              },
+              {
+                "id": "row-6",
+                "unit": "%",
+                "size": 80
+              }
+            ],
+            "regions": [],
+            "contents": [
+              {
+                "id": "media-1",
+                "kind": "media",
+                "cells": {
+                  "cols": [
+                    "col-5",
+                    "col-5"
+                  ],
+                  "rows": [
+                    "row-5",
+                    "row-5"
+                  ]
+                },
+                "name": "media-1",
+                "margin": 0,
+                "media": "image"
+              },
+              {
+                "id": "text-2",
+                "kind": "text",
+                "cells": {
+                  "cols": [
+                    "col-5",
+                    "col-5"
+                  ],
+                  "rows": [
+                    "row-6",
+                    "row-6"
+                  ]
+                },
+                "name": "text-2",
+                "margin": 10,
+                "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Curabitur pretium tincidunt lacus, nulla gravida orci a odio. Nullam varius, turpis et commodo pharetra, est eros bibendum elit, nec luctus magna felis sollicitudin mauris. Integer in mauris eu nibh euismod gravida. Duis ac tellus et risus vulputate vehicula. Donec lobortis risus a elit.\n\nEtiam tempor, orci eu lobortis elementum, nibh tellus molestie nunc, non blandit massa enim nec dui. Praesent elementum facilisis leo, vel fringilla est ullamcorper eget. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Curabitur pretium tincidunt lacus, nulla gravida orci a odio. Nullam varius, turpis et commodo pharetra, est eros bibendum elit, nec luctus magna felis sollicitudin mauris. Integer in mauris eu nibh euismod gravida.",
+                "size": 1,
+                "unit": "rem",
+                "align": "left",
+                "valign": "top"
+              }
+            ]
+          }
+        ],
+        "contents": [
+          {
+            "id": "form-1",
+            "kind": "form",
+            "cells": {
+              "cols": [
+                "col-3",
+                "col-3"
+              ],
+              "rows": [
+                "row-4",
+                "row-4"
+              ]
+            },
+            "name": "Customer form",
+            "margin": 0,
+            "color": "#4c9aff",
+            "columns": 2,
+            "gapX": 24,
+            "gapY": 16,
+            "label": "top",
+            "source": "local",
+            "fields": [
+              {
+                "label": "First name",
+                "text": "Mario",
+                "type": "text"
+              },
+              {
+                "label": "Last name",
+                "text": "Rossi",
+                "type": "text"
+              },
+              {
+                "label": "Email",
+                "text": "mario.rossi@example.com",
+                "type": "text"
+              },
+              {
+                "label": "Phone",
+                "text": "+39 333 1234567",
+                "type": "text"
+              },
+              {
+                "label": "Birth date",
+                "text": "01/01/1990",
+                "type": "datetime"
+              },
+              {
+                "label": "Customer type",
+                "text": "Private",
+                "type": "dropdown"
+              },
+              {
+                "label": "Address",
+                "text": "Via Roma 1",
+                "type": "text"
+              },
+              {
+                "label": "City",
+                "text": "Milano",
+                "type": "text"
+              },
+              {
+                "label": "Country",
+                "text": "Italy",
+                "type": "dropdown"
+              },
+              {
+                "label": "Credit limit",
+                "text": "5000",
+                "type": "number"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "contents": [],
+    "styles": []
+  }
+}

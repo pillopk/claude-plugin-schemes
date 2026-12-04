@@ -1,0 +1,232 @@
+{
+  "name": "website",
+  "type": "software",
+  "version": 1,
+  "created": "2026-12-04T11:29:58.154Z",
+  "modified": "2026-12-04T11:40:05.700Z",
+  "schema": {
+    "description": "Architettura di un classico sito web, a strati.\n\n- **Browser**: l'utente, che chiama il sito in HTTPS.\n- **Web server**: serve le pagine e i file statici e gira le chiamate all'API.\n- **API**: espone in REST / JSON le operazioni del sito.\n- **Business layer**: le regole dell'applicazione; è l'unico strato che parla con i dati.\n- **Database**: i dati strutturati (SQL).\n- **Storage**: i file (immagini, documenti, allegati).\n\nOgni strato chiama solo quello subito dopo.",
+    "legend": [
+      {
+        "label": "User",
+        "color": "#4472c4",
+        "size": 14,
+        "icon": "person",
+        "shape": "pill",
+        "kind": "user"
+      },
+      {
+        "label": "Web server",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "server",
+        "shape": "rect",
+        "kind": "server"
+      },
+      {
+        "label": "API",
+        "color": "#4472c4",
+        "size": 14,
+        "icon": "plug",
+        "shape": "hexagon",
+        "kind": "api"
+      },
+      {
+        "label": "Business layer",
+        "color": "#4472c4",
+        "size": 14,
+        "icon": "gear",
+        "shape": "rect",
+        "kind": "business"
+      },
+      {
+        "label": "Database",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "database",
+        "shape": "cylinder",
+        "kind": "database"
+      },
+      {
+        "label": "Storage",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "bucket",
+        "shape": "rounded",
+        "kind": "storage"
+      }
+    ],
+    "nodes": [
+      {
+        "id": "user",
+        "kind": "user",
+        "shape": "pill",
+        "x": 0,
+        "y": 5,
+        "w": 6,
+        "h": 2,
+        "text": "Browser",
+        "color": "#4472c4",
+        "size": 14,
+        "icon": "person"
+      },
+      {
+        "id": "web",
+        "kind": "server",
+        "shape": "rect",
+        "x": 11,
+        "y": 5,
+        "w": 7,
+        "h": 2,
+        "text": "Web server",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "server",
+        "docs": [
+          {
+            "label": "application",
+            "file": "application.schema"
+          }
+        ]
+      },
+      {
+        "id": "api",
+        "kind": "api",
+        "shape": "hexagon",
+        "x": 23,
+        "y": 5,
+        "w": 7,
+        "h": 2,
+        "text": "API",
+        "color": "#4472c4",
+        "size": 14,
+        "icon": "plug"
+      },
+      {
+        "id": "bl",
+        "kind": "business",
+        "shape": "rect",
+        "x": 35,
+        "y": 5,
+        "w": 8,
+        "h": 2,
+        "text": "Business layer",
+        "color": "#4472c4",
+        "size": 14,
+        "icon": "gear"
+      },
+      {
+        "id": "db",
+        "kind": "database",
+        "shape": "cylinder",
+        "x": 48,
+        "y": 2,
+        "w": 7,
+        "h": 2,
+        "text": "Database",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "database",
+        "docs": [
+          {
+            "label": "anagrafica",
+            "file": "anagrafica.schema"
+          }
+        ]
+      },
+      {
+        "id": "st",
+        "kind": "storage",
+        "shape": "rounded",
+        "x": 48,
+        "y": 8,
+        "w": 7,
+        "h": 2,
+        "text": "Storage",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "bucket"
+      }
+    ],
+    "links": [
+      {
+        "id": "link-1",
+        "from": "user",
+        "to": "web",
+        "label": "HTTPS",
+        "start": false,
+        "end": true,
+        "color": "#c8cfd4",
+        "badge": true
+      },
+      {
+        "id": "link-2",
+        "from": "web",
+        "to": "api",
+        "label": "REST / JSON",
+        "start": false,
+        "end": true,
+        "color": "#c8cfd4",
+        "badge": true
+      },
+      {
+        "id": "link-3",
+        "from": "api",
+        "to": "bl",
+        "label": "calls",
+        "start": false,
+        "end": true,
+        "color": "#c8cfd4"
+      },
+      {
+        "id": "link-4",
+        "from": "bl",
+        "to": "db",
+        "label": "SQL",
+        "start": false,
+        "end": true,
+        "color": "#c8cfd4"
+      },
+      {
+        "id": "link-5",
+        "from": "bl",
+        "to": "st",
+        "label": "files",
+        "start": false,
+        "end": true,
+        "color": "#c8cfd4"
+      }
+    ],
+    "groups": [
+      {
+        "id": "group-1",
+        "name": "Presentation",
+        "color": "#70ad47",
+        "padding": 1,
+        "members": [
+          "web"
+        ]
+      },
+      {
+        "id": "group-2",
+        "name": "Application",
+        "color": "#5b9bd5",
+        "padding": 1,
+        "members": [
+          "api",
+          "bl"
+        ]
+      },
+      {
+        "id": "group-3",
+        "name": "Data",
+        "color": "#ed7d31",
+        "padding": 1,
+        "members": [
+          "db",
+          "st"
+        ]
+      }
+    ]
+  }
+}

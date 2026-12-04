@@ -1,0 +1,17 @@
+{
+  "name": "schemes-plugin",
+  "version": "0.4.3",
+  "private": true,
+  "description": "Claude Code plugin: graphic schemes (.schema) to explain things to Claude, with a live web editor",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server/main.mjs",
+    "serve": "node scripts/serve.mjs",
+    "test": "node scripts/test.mjs",
+    "check": "node scripts/check.mjs",
+    "package": "python scripts/package.py"
+  }
+}

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Schemes</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="bar">
+    <div id="who" title="The Claude chat this editor belongs to: each chat has its own"></div>
+    <nav id="tabs" aria-label="Open schemes"></nav>
+    <div id="new-wrap">
+      <button id="new-btn" type="button" title="Create a new scheme (saved in the project folder when you save it)">+ New</button>
+      <div id="new-menu" class="menu" hidden></div>
+    </div>
+    <div id="open-wrap">
+      <button id="open-btn" type="button" title="Open a scheme of the project folder">+ Open</button>
+      <div id="open-menu" class="menu" hidden></div>
+    </div>
+  </header>
+  <main id="main">
+    <section id="stage" tabindex="0">
+      <div id="file-bar" class="floating" role="toolbar" aria-label="File"></div>
+      <div id="import-menu" class="menu" hidden></div>
+      <div id="link-menu" class="menu" hidden></div>
+      <div id="tool-bar" class="floating" role="toolbar" aria-label="Tools"></div>
+      <div id="zoom-bar" class="floating" role="toolbar" aria-label="Zoom"></div>
+      <div id="zoom-menu" class="menu" role="menu" hidden></div>
+      <div id="hint"></div>
+      <div id="popover" class="popover" hidden></div>
+      <div id="empty" hidden></div>
+    </section>
+    <aside id="side" aria-label="Scheme data">
+      <div id="side-tabs" role="tablist">
+        <button type="button" role="tab" data-pane="legend" class="on">Legend</button>
+        <button type="button" role="tab" data-pane="styles" class="styles-tab" hidden>Styles</button>
+        <button type="button" role="tab" data-pane="description">Description</button>
+        <button type="button" role="tab" data-pane="ai" class="ai-tab" title="AI notes: written by Claude for the AI models, read-only here">AI</button>
+      </div>
+      <div id="pane-legend" class="pane"></div>
+      <div id="pane-styles" class="pane" hidden></div>
+      <div id="pane-description" class="pane" hidden>
+        <textarea id="description" spellcheck="true" placeholder="Describe the scheme: what it shows, what Claude should do with it…"></textarea>
+        <section id="desc-docs"></section>
+      </div>
+      <div id="pane-ai" class="pane" hidden>
+        <div class="ai-head">Notes for the AI models · written by Claude (MCP), read-only here</div>
+        <div id="ai-notes"></div>
+      </div>
+    </aside>
+  </main>
+  <div id="modal" hidden></div>
+  <div id="toast"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

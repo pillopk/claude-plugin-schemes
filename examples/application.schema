@@ -1,0 +1,464 @@
+{
+  "name": "application",
+  "type": "interface",
+  "version": 1,
+  "created": "2026-12-03T16:26:16.147Z",
+  "modified": "2026-12-03T18:07:20.925Z",
+  "schema": {
+    "description": "Applicazione: a sinistra la sidebar con il logo in alto, il menu di 6 voci (icona + titolo, un repeater) e la voce Settings ancorata in fondo; a destra l'header (titolo della pagina, ricerca, notifiche, avatar dell'utente) e sotto il body con il contenuto della pagina.",
+    "ratio": "16:9",
+    "fixed": true,
+    "columns": [
+      {
+        "id": "col-1",
+        "unit": "px",
+        "size": 280
+      },
+      {
+        "id": "col-2",
+        "unit": "%",
+        "size": 85.42
+      }
+    ],
+    "rows": [
+      {
+        "id": "row-1",
+        "unit": "px",
+        "size": 72
+      },
+      {
+        "id": "row-2",
+        "unit": "%",
+        "size": 93.33
+      }
+    ],
+    "regions": [
+      {
+        "id": "region-1",
+        "name": "Sidebar",
+        "color": "#4c9aff",
+        "cells": {
+          "cols": [
+            "col-1",
+            "col-1"
+          ],
+          "rows": [
+            "row-1",
+            "row-2"
+          ]
+        },
+        "margin": 0,
+        "padding": 12,
+        "position": "flow",
+        "columns": [
+          {
+            "id": "col-3",
+            "unit": "%",
+            "size": 100
+          }
+        ],
+        "rows": [
+          {
+            "id": "row-3",
+            "unit": "px",
+            "size": 160
+          },
+          {
+            "id": "row-4",
+            "unit": "px",
+            "size": 210
+          },
+          {
+            "id": "row-5",
+            "unit": "%",
+            "size": 59.66
+          },
+          {
+            "id": "row-6",
+            "unit": "px",
+            "size": 56
+          }
+        ],
+        "regions": [
+          {
+            "id": "region-2",
+            "name": "Menu",
+            "color": "#2ecc71",
+            "cells": {
+              "cols": [
+                "col-3",
+                "col-3"
+              ],
+              "rows": [
+                "row-4",
+                "row-4"
+              ]
+            },
+            "margin": 0,
+            "padding": 0,
+            "position": "flow",
+            "repeat": {
+              "by": "count",
+              "count": 3,
+              "height": 120,
+              "source": "region-5"
+            },
+            "columns": [
+              {
+                "id": "col-4",
+                "unit": "px",
+                "size": 56
+              },
+              {
+                "id": "col-8",
+                "unit": "%",
+                "size": 78.13
+              }
+            ],
+            "rows": [
+              {
+                "id": "row-7",
+                "unit": "%",
+                "size": 100
+              }
+            ],
+            "regions": [],
+            "contents": [
+              {
+                "id": "media-2",
+                "kind": "media",
+                "cells": {
+                  "cols": [
+                    "col-4",
+                    "col-4"
+                  ],
+                  "rows": [
+                    "row-7",
+                    "row-7"
+                  ]
+                },
+                "name": "Menu icon",
+                "margin": 16,
+                "media": "image"
+              },
+              {
+                "id": "text-1",
+                "kind": "text",
+                "cells": {
+                  "cols": [
+                    "col-8",
+                    "col-8"
+                  ],
+                  "rows": [
+                    "row-7",
+                    "row-7"
+                  ]
+                },
+                "name": "Menu title",
+                "margin": 0,
+                "text": "Menu item",
+                "size": 1,
+                "unit": "rem",
+                "align": "left",
+                "valign": "middle",
+                "style": "style-1"
+              }
+            ]
+          },
+          {
+            "id": "region-3",
+            "name": "Settings",
+            "color": "#f39c12",
+            "cells": {
+              "cols": [
+                "col-3",
+                "col-3"
+              ],
+              "rows": [
+                "row-6",
+                "row-6"
+              ]
+            },
+            "margin": 0,
+            "padding": 0,
+            "position": "flow",
+            "columns": [
+              {
+                "id": "col-5",
+                "unit": "px",
+                "size": 56
+              },
+              {
+                "id": "col-9",
+                "unit": "%",
+                "size": 78.13
+              }
+            ],
+            "rows": [
+              {
+                "id": "row-8",
+                "unit": "%",
+                "size": 100
+              }
+            ],
+            "regions": [],
+            "contents": [
+              {
+                "id": "media-3",
+                "kind": "media",
+                "cells": {
+                  "cols": [
+                    "col-5",
+                    "col-5"
+                  ],
+                  "rows": [
+                    "row-8",
+                    "row-8"
+                  ]
+                },
+                "name": "Settings icon",
+                "margin": 16,
+                "media": "image"
+              },
+              {
+                "id": "text-2",
+                "kind": "text",
+                "cells": {
+                  "cols": [
+                    "col-9",
+                    "col-9"
+                  ],
+                  "rows": [
+                    "row-8",
+                    "row-8"
+                  ]
+                },
+                "name": "Settings label",
+                "margin": 0,
+                "text": "Settings",
+                "size": 1,
+                "unit": "rem",
+                "align": "left",
+                "valign": "middle",
+                "style": "style-1"
+              }
+            ]
+          }
+        ],
+        "contents": [
+          {
+            "id": "media-1",
+            "kind": "media",
+            "cells": {
+              "cols": [
+                "col-3",
+                "col-3"
+              ],
+              "rows": [
+                "row-3",
+                "row-3"
+              ]
+            },
+            "name": "Logo",
+            "margin": 16,
+            "media": "image"
+          }
+        ]
+      },
+      {
+        "id": "region-4",
+        "name": "Header",
+        "color": "#9b59b6",
+        "cells": {
+          "cols": [
+            "col-2",
+            "col-2"
+          ],
+          "rows": [
+            "row-1",
+            "row-1"
+          ]
+        },
+        "margin": 0,
+        "padding": 0,
+        "position": "flow",
+        "columns": [
+          {
+            "id": "col-6",
+            "unit": "%",
+            "size": 70.73
+          },
+          {
+            "id": "col-10",
+            "unit": "px",
+            "size": 320
+          },
+          {
+            "id": "col-11",
+            "unit": "px",
+            "size": 72
+          },
+          {
+            "id": "col-12",
+            "unit": "px",
+            "size": 72
+          },
+          {
+            "id": "col-13",
+            "unit": "px",
+            "size": 16
+          }
+        ],
+        "rows": [
+          {
+            "id": "row-9",
+            "unit": "%",
+            "size": 100
+          }
+        ],
+        "regions": [],
+        "contents": [
+          {
+            "id": "text-3",
+            "kind": "text",
+            "cells": {
+              "cols": [
+                "col-6",
+                "col-6"
+              ],
+              "rows": [
+                "row-9",
+                "row-9"
+              ]
+            },
+            "name": "Page title",
+            "margin": 24,
+            "text": "Dashboard",
+            "size": 1.5,
+            "unit": "rem",
+            "align": "left",
+            "valign": "middle"
+          },
+          {
+            "id": "text-4",
+            "kind": "text",
+            "cells": {
+              "cols": [
+                "col-10",
+                "col-10"
+              ],
+              "rows": [
+                "row-9",
+                "row-9"
+              ]
+            },
+            "name": "Search box",
+            "margin": 16,
+            "text": "Search…",
+            "size": 0.875,
+            "unit": "rem",
+            "align": "left",
+            "valign": "middle"
+          },
+          {
+            "id": "media-4",
+            "kind": "media",
+            "cells": {
+              "cols": [
+                "col-11",
+                "col-11"
+              ],
+              "rows": [
+                "row-9",
+                "row-9"
+              ]
+            },
+            "name": "Notifications icon",
+            "margin": 20,
+            "media": "image"
+          },
+          {
+            "id": "media-5",
+            "kind": "media",
+            "cells": {
+              "cols": [
+                "col-12",
+                "col-12"
+              ],
+              "rows": [
+                "row-9",
+                "row-9"
+              ]
+            },
+            "name": "User avatar",
+            "margin": 16,
+            "media": "image"
+          }
+        ]
+      },
+      {
+        "id": "region-5",
+        "name": "Body",
+        "color": "#1abc9c",
+        "cells": {
+          "cols": [
+            "col-2",
+            "col-2"
+          ],
+          "rows": [
+            "row-2",
+            "row-2"
+          ]
+        },
+        "margin": 0,
+        "padding": 32,
+        "position": "flow",
+        "body": {
+          "pages": [
+            {
+              "label": "CUSTOMER",
+              "file": "application-form-1.schema"
+            },
+            {
+              "label": "SUPPLIER",
+              "file": "application-form-2.schema"
+            },
+            {
+              "label": "PRODUCT",
+              "file": "application-form-3.schema",
+              "preview": true
+            }
+          ]
+        },
+        "columns": [
+          {
+            "id": "col-7",
+            "unit": "%",
+            "size": 100
+          }
+        ],
+        "rows": [
+          {
+            "id": "row-10",
+            "unit": "%",
+            "size": 100
+          }
+        ],
+        "regions": [],
+        "contents": []
+      }
+    ],
+    "contents": [],
+    "styles": [
+      {
+        "id": "style-1",
+        "name": "Menu item",
+        "kind": "text",
+        "size": 1,
+        "unit": "rem",
+        "align": "left",
+        "valign": "middle"
+      }
+    ]
+  }
+}

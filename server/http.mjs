@@ -1,0 +1,320 @@
+// The editor's side: static files, a small JSON API and server-sent events, on 127.0.0.1 only.
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { dirname, extname, join, normalize, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { TYPES } from "../web/schema.js";
+import { within } from "./session.mjs";
+import { VERSION } from "./version.mjs";
+
+const TYPES_MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".json": "application/json",
+  ".txt": "text/plain; charset=utf-8",
+};
+
+const LOCAL_NAMES = new Set(["127.0.0.1", "localhost"]);
+
+export function webDir() {
+  return join(dirname(dirname(fileURLToPath(import.meta.url))), "web");
+}
+
+async function body(req, limit = 32 * 1024 * 1024) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > limit) throw new Error("body too large");
+    chunks.push(chunk);
+  }
+  const text = Buffer.concat(chunks).toString("utf8");
+  return text ? JSON.parse(text) : {};
+}
+
+function json(res, status, data) {
+  res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
+  res.end(JSON.stringify(data));
+}
+
+const pngOf = (data) => (typeof data === "string" ? Buffer.from(data.replace(/^data:image\/png;base64,/, ""), "base64") : undefined);
+
+export class WebServer {
+  constructor(session) {
+    this.session = session;
+    this.clients = new Set();
+    this.dir = webDir();
+    this.port = 0;
+    session.on("state", () => this.send("state", {}));
+    session.on("doc", (info) => this.send("doc", info));
+    session.on("focus", (tab) => this.send("focus", { tab }));
+    session.on("render", (req) => this.send("render", req));
+  }
+
+  get url() {
+    return `http://127.0.0.1:${this.port}/`;
+  }
+
+  async start(preferred = 47931, tries = 10) {
+    const server = createServer((req, res) => {
+      this.handle(req, res).catch((e) => {
+        if (!res.headersSent) json(res, 500, { error: String(e?.message ?? e) });
+        else res.end();
+      });
+    });
+    const listen = (port) =>
+      new Promise((ok) => {
+        server.once("error", () => ok(false));
+        server.listen(port, "127.0.0.1", () => ok(true));
+      });
+    let bound = false;
+    for (let i = 0; i < tries && !bound; i++) bound = await listen(preferred + i);
+    if (!bound) bound = await listen(0);
+    if (!bound) throw new Error("nessuna porta libera per l'editor");
+    this.server = server;
+    this.port = server.address().port;
+    this.pinger = setInterval(() => this.send("ping", {}), 25000);
+    this.pinger.unref();
+    return this.port;
+  }
+
+  stop() {
+    clearInterval(this.pinger);
+    for (const c of this.clients) c.end();
+    return new Promise((ok) => (this.server ? this.server.close(() => ok()) : ok()));
+  }
+
+  send(event, data) {
+    const text = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+    for (const c of this.clients) c.write(text);
+  }
+
+  ownHost(value) {
+    if (!value) return false;
+    try {
+      const u = new URL(`http://${value}`);
+      return LOCAL_NAMES.has(u.hostname) && Number(u.port) === this.port;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Refuses another Host (DNS rebinding), another site's Origin, a POST that is not JSON. */
+  refused(req) {
+    if (!this.ownHost(req.headers.host)) return { status: 403, error: "host non ammesso" };
+    const origin = req.headers.origin;
+    if (origin !== undefined) {
+      let ok = false;
+      try {
+        const u = new URL(origin);
+        ok = u.protocol === "http:" && this.ownHost(u.host);
+      } catch {
+        ok = false;
+      }
+      if (!ok) return { status: 403, error: "origine non ammessa" };
+    }
+    if (req.method === "POST" && !/^application\/json\s*(;|$)/i.test(req.headers["content-type"] ?? "")) {
+      return { status: 415, error: "serve content-type application/json" };
+    }
+    return undefined;
+  }
+
+  state() {
+    const s = this.session;
+    return {
+      identity: { label: s.name(), port: this.port, version: VERSION },
+      root: s.root ? s.root.replace(/\\/g, "/") : null,
+      tabs: s.tabs.map((t) => ({ id: t.id, name: t.doc.name, type: t.doc.type, file: t.file, path: t.file ? s.display(t.file) : null, dirty: t.dirty, version: t.version })),
+      active: s.active ?? null,
+      types: Object.values(TYPES).map((t) => ({ type: t.TYPE, title: t.TITLE })),
+    };
+  }
+
+  async handle(req, res) {
+    const no = this.refused(req);
+    if (no) return json(res, no.status, { error: no.error });
+    const url = new URL(req.url ?? "/", "http://127.0.0.1");
+    const path = url.pathname;
+    const s = this.session;
+
+    if (req.method === "GET" && path === "/api/events") {
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
+      res.write("retry: 1000\n\n");
+      this.clients.add(res);
+      s.viewers = this.clients.size;
+      req.on("close", () => {
+        this.clients.delete(res);
+        s.viewers = this.clients.size;
+      });
+      return;
+    }
+    if (req.method === "GET" && path === "/api/state") return json(res, 200, this.state());
+    if (req.method === "GET" && path === "/api/files") {
+      // the Open menu lists the files not open yet; with ?except=<tab> (import legend) all but that tab's
+      const except = url.searchParams.get("except");
+      const skip = except ? new Set(s.tabs.filter((t) => t.id === except).map((t) => t.file)) : new Set(s.tabs.map((t) => t.file).filter(Boolean));
+      // with the type of each (as written in the file: only read, not checked; null when it can't be read)
+      const typeOfFile = (f) => {
+        try {
+          const t = JSON.parse(readFileSync(f, "utf8")).type;
+          return TYPES[t] ? t : null;
+        } catch {
+          return null;
+        }
+      };
+      return json(res, 200, { root: s.root ? s.root.replace(/\\/g, "/") : null, files: s.files().filter((f) => !skip.has(f)).map((f) => ({ file: f, name: s.display(f), type: typeOfFile(f) })) });
+    }
+    // a form linked to a relational scheme: the relational schemes of the project folder (open ones too)
+    if (req.method === "GET" && path === "/api/relational") {
+      const out = [];
+      for (const f of s.files()) {
+        try {
+          if (s.readScheme(f).doc.type === "relational") out.push({ file: s.display(f), name: s.readScheme(f).doc.name });
+        } catch {
+          // not a scheme that can be read: not listed
+        }
+      }
+      return json(res, 200, { files: out });
+    }
+    // the schemes of a type in the project folder (a body container's pages: ?type=interface)
+    if (req.method === "GET" && path === "/api/schemes") {
+      const type = String(url.searchParams.get("type") ?? "");
+      const out = [];
+      for (const f of s.files()) {
+        try {
+          const { doc } = s.readScheme(f);
+          if (!type || doc.type === type) out.push({ file: s.display(f), name: doc.name, type: doc.type });
+        } catch {
+          // not a scheme that can be read: not listed
+        }
+      }
+      return json(res, 200, { files: out });
+    }
+    // a scheme of the project folder as it is now (an open tab's live document, else the file): a page
+    // previewed in a body container. 404 when it can't be reached.
+    if (req.method === "GET" && path === "/api/scheme") {
+      const file = String(url.searchParams.get("file") ?? "");
+      try {
+        if (!s.linked(file)) throw Object.assign(new Error(`file non raggiungibile: ${file}`), { status: 404 });
+        return json(res, 200, { doc: s.readScheme(file).doc });
+      } catch (e) {
+        return json(res, e.status ?? 404, { error: e.message });
+      }
+    }
+    // …and the entities of one of them: each property with its data type, and whether it points at
+    // another entity (a link from it: a foreign key). 404 when the file can't be reached any more.
+    if (req.method === "GET" && path === "/api/entities") {
+      const file = String(url.searchParams.get("file") ?? "");
+      try {
+        if (!s.linked(file)) throw Object.assign(new Error(`file non raggiungibile: ${file}`), { status: 404 });
+        const { doc } = s.readScheme(file);
+        if (doc.type !== "relational") throw Object.assign(new Error(`${file} non è uno schema relational`), { status: 400 });
+        const sc = doc.schema;
+        const entityIds = new Set(sc.entities.map((e) => e.id));
+        const fk = new Set((sc.links ?? []).filter((l) => entityIds.has(l.to.id) || entityIds.has(l.from.id)).flatMap((l) => [l.from.id, l.to.id]).filter((id) => !entityIds.has(id)));
+        return json(res, 200, {
+          name: doc.name,
+          entities: sc.entities.map((e) => ({ id: e.id, title: e.title, properties: e.properties.map((q) => ({ id: q.id, name: q.name, type: q.type ?? null, fk: fk.has(q.id) })) })),
+        });
+      } catch (e) {
+        return json(res, e.status ?? 404, { error: e.message });
+      }
+    }
+    if (req.method === "GET" && path === "/api/doc") {
+      try {
+        const tab = s.pick(url.searchParams.get("tab"));
+        return json(res, 200, { tab: tab.id, version: tab.version, dirty: tab.dirty, doc: tab.doc });
+      } catch (e) {
+        return json(res, e.status ?? 404, { error: e.message });
+      }
+    }
+    if (req.method === "GET" && path === "/api/whoami") {
+      return json(res, 200, { app: "schemes", label: s.name(), port: this.port, root: s.root ?? null, active: s.active ?? null, viewers: s.viewers });
+    }
+    if (req.method === "POST" && path.startsWith("/api/")) {
+      const data = await body(req);
+      try {
+        switch (path) {
+          case "/api/open": {
+            // from the Open menu: only files inside the project folder
+            const root = s.requireRoot();
+            const abs = resolve(root, String(data.file ?? ""));
+            if (!within(root, abs)) throw new Error("il file deve stare nella cartella del progetto");
+            const tab = s.open(abs);
+            return json(res, 200, { ok: true, tab: tab.id });
+          }
+          case "/api/open-linked": {
+            // a scheme linked from another (a flowchart's subprocess): relative to the project folder, or absolute
+            // only a .schema file that is there, never a network path (see Session.linked)
+            const file = s.linked(String(data.file ?? ""));
+            if (!file) throw new Error(`schema non trovato: ${String(data.file ?? "")} (solo file .schema sul computer, non percorsi di rete)`);
+            const tab = s.open(file);
+            return json(res, 200, { ok: true, tab: tab.id });
+          }
+          case "/api/exists": {
+            // which of these linked files can be reached (paths as written in the scheme)
+            const files = Array.isArray(data.files) ? data.files.slice(0, 500).map(String) : [];
+            const out = {};
+            // only .schema files, never a network path (see Session.linked)
+            for (const f of files) out[f] = !!s.linked(f);
+            return json(res, 200, { ok: true, exists: out });
+          }
+          case "/api/new": {
+            const tab = s.newTab(String(data.type ?? "grid"));
+            return json(res, 200, { ok: true, tab: tab.id, name: tab.doc.name });
+          }
+          case "/api/close":
+            s.closeTab(String(data.tab));
+            return json(res, 200, { ok: true });
+          case "/api/activate":
+            s.activate(String(data.tab));
+            return json(res, 200, { ok: true });
+          case "/api/doc": {
+            const version = s.update(String(data.tab), data.doc, data.base, String(data.client ?? "viewer"));
+            return json(res, 200, { ok: true, version });
+          }
+          case "/api/save": {
+            const tab = s.save(String(data.tab), { name: data.name, overwrite: data.overwrite === true });
+            return json(res, 200, { ok: true, version: tab.version, name: tab.doc.name, path: s.display(tab.file) });
+          }
+          case "/api/target": {
+            // where a save with this name would go, and whether it would overwrite another file
+            const tab = s.pick(String(data.tab));
+            const t = s.target(tab, data.name);
+            return json(res, 200, { ok: true, name: t.name, path: s.display(t.file), exists: t.file !== tab.file && existsSync(t.file) });
+          }
+          case "/api/import-legend": {
+            const r = s.importLegend(String(data.tab), String(data.file ?? ""));
+            return json(res, 200, { ok: true, colors: r.colors, icons: r.icons, described: r.described, from: s.display(r.from) });
+          }
+          case "/api/selection":
+            s.setSelection(String(data.tab), data.selection);
+            return json(res, 200, { ok: true });
+          case "/api/rendered":
+            s.renderDone(String(data.id), pngOf(data.png), data.error ? String(data.error) : undefined, data);
+            return json(res, 200, { ok: true });
+        }
+      } catch (e) {
+        return json(res, e.status ?? 400, { error: e.message, exists: e.exists === true || undefined });
+      }
+      return json(res, 404, { error: "unknown endpoint" });
+    }
+    if (req.method === "GET") {
+      const rel = path === "/" ? "index.html" : decodeURIComponent(path.slice(1));
+      const file = resolve(this.dir, normalize(rel));
+      if (!within(this.dir, file) || !existsSync(file) || statSync(file).isDirectory()) {
+        res.writeHead(404);
+        res.end("not found");
+        return;
+      }
+      const cache = rel.startsWith("vendor/") ? "max-age=86400" : "no-cache";
+      res.writeHead(200, { "content-type": TYPES_MIME[extname(file)] ?? "application/octet-stream", "cache-control": cache });
+      res.end(readFileSync(file));
+      return;
+    }
+    res.writeHead(405);
+    res.end();
+  }
+}

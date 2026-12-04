@@ -1,0 +1,217 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { request } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { WebServer } from "../server/http.mjs";
+import { MemoryStore, Session } from "../server/session.mjs";
+import { icons, tools } from "../server/tools.mjs";
+
+const dir = mkdtempSync(join(tmpdir(), "schemes-test-"));
+after(() => rmSync(dir, { recursive: true, force: true }));
+
+function make() {
+  const s = new Session({ memory: new MemoryStore(join(dir, "data")), chat: `c${Math.random()}`, titleOf: () => undefined, restore: false, poll: 50 });
+  return s;
+}
+
+test("the project folder is required, then new / save / overwrite", () => {
+  const s = make();
+  assert.throws(() => s.newTab(), /cartella/);
+  assert.throws(() => s.setProject(join(dir, "missing")), /non esiste/);
+  s.setProject(join(dir, "schemes"), { create: true });
+  const a = s.newTab();
+  const b = s.newTab();
+  assert.equal(a.doc.name, "grid-1");
+  assert.equal(b.doc.name, "grid-2");
+  assert.equal(s.newTab("relational").doc.name, "relational-1", "named after its type");
+  s.closeTab(s.tabs.at(-1).id);
+  assert.ok(a.dirty);
+  s.save(a.id);
+  const file = join(dir, "schemes", "grid-1.schema");
+  assert.ok(existsSync(file));
+  assert.equal(JSON.parse(readFileSync(file, "utf8")).type, "grid");
+  assert.equal(a.dirty, false);
+  assert.throws(() => s.save(b.id, { name: "grid-1" }), (e) => e.status === 409 && e.exists);
+  s.save(b.id, { name: "grid-1", overwrite: true });
+  assert.ok(!s.tabs.includes(a), "the tab on the overwritten file is closed");
+  const c = s.newTab();
+  assert.equal(c.doc.name, "grid-2", "grid-1 exists on disk");
+  s.close();
+});
+
+test("saving over the file of the active tab makes the saved tab active", () => {
+  const s = make();
+  s.setProject(join(dir, "p-active"), { create: true });
+  const a = s.newTab("grid", "a");
+  s.save(a.id);
+  const b = s.newTab("grid", "b");
+  s.activate(a.id);
+  s.save(b.id, { name: "a", overwrite: true });
+  assert.ok(!s.tabs.includes(a));
+  assert.equal(s.active, b.id);
+  assert.equal(s.pick(), b);
+  s.close();
+});
+
+test("editor updates need the right base version", () => {
+  const s = make();
+  s.setProject(join(dir, "p2"), { create: true });
+  const t = s.newTab();
+  const doc = structuredClone(t.doc);
+  doc.schema.description = "x";
+  const v = s.update(t.id, doc, t.version);
+  assert.equal(v, 2);
+  assert.throws(() => s.update(t.id, doc, 1), (e) => e.status === 409);
+  s.close();
+});
+
+test("tools: edit, read, icons, open", async () => {
+  const s = make();
+  const web = { url: "http://127.0.0.1:1/" };
+  const defs = tools(s, web);
+  const run = (name, args = {}) => defs.find((d) => d.name === name).run(args);
+  assert.match(run("schemes_project"), /Nessuna cartella/);
+  run("schemes_project", { folder: join(dir, "p3"), create: true });
+  run("schemes_open", { new: true, name: "room" });
+  assert.match(run("schemes_edit", { ops: [{ op: "paint", color: "#336699", area: { x: 0, y: 0, w: 2, h: 2 } }, { op: "icon", icon: "key", x: 0, y: 0 }] }), /4 celle/);
+  assert.throws(() => run("schemes_edit", { ops: [{ op: "icon", icon: "not-an-icon", x: 0, y: 0 }] }), /inesistente/);
+  const text = run("schemes_read");
+  assert.match(text, /Schema "room"/);
+  assert.match(text, /#336699/);
+  // the cell under the cursor is reported even without a tool
+  s.setSelection(undefined, { cell: [3, -2] });
+  assert.match(run("schemes_read"), /cursore sulla cella \(3, -2\)/);
+  s.setSelection(undefined, {});
+  assert.doesNotMatch(run("schemes_read"), /Nell'editor/);
+  assert.ok(icons().length > 1000);
+  assert.match(run("schemes_icons", { query: "door" }), /door-open/);
+  assert.match(run("schemes_save"), /room\.schema/);
+  writeFileSync(join(dir, "p3", "other.schema"), JSON.stringify({ name: "other", type: "grid", version: 1, schema: {} }));
+  assert.match(run("schemes_open", { file: "other" }), /Aperto other/);
+  s.close();
+});
+
+test("http: state, doc, save target, refuses other hosts", async () => {
+  const s = make();
+  s.setProject(join(dir, "p4"), { create: true });
+  const t = s.newTab();
+  const web = new WebServer(s);
+  const port = await web.start(48731);
+  const base = `http://127.0.0.1:${port}`;
+  const st = await (await fetch(`${base}/api/state`)).json();
+  assert.equal(st.tabs[0].name, "grid-1");
+  const d = await (await fetch(`${base}/api/doc?tab=${t.id}`)).json();
+  assert.equal(d.doc.type, "grid");
+  const post = (p, body) => fetch(`${base}${p}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then(async (r) => ({ status: r.status, ...(await r.json()) }));
+  const tg = await post("/api/target", { tab: t.id, name: "plan" });
+  assert.equal(tg.path, "plan.schema");
+  assert.equal(tg.exists, false);
+  const sv = await post("/api/save", { tab: t.id, name: "plan" });
+  assert.equal(sv.status, 200);
+  const html = await fetch(`${base}/`);
+  assert.equal(html.status, 200);
+  const bad = await new Promise((ok) => request({ host: "127.0.0.1", port, path: "/api/state", headers: { host: "evil.example" } }, (r) => { r.resume(); ok(r.statusCode); }).end());
+  assert.equal(bad, 403);
+  await web.stop();
+  s.close();
+});
+
+test("export PNG and import legend", () => {
+  const s = make();
+  s.setProject(join(dir, "p5"), { create: true });
+  const a = s.newTab(undefined, "source");
+  s.change(a.id, (schema) => {
+    schema.colors.push({ color: "#123456", label: "acqua", cells: [[0, 0]] });
+    schema.icons.push({ icon: "key", label: "chiave", cells: [[0, 0]] });
+    return schema;
+  });
+  s.save(a.id);
+  const b = s.newTab(undefined, "target");
+  const r = s.importLegend(b.id, "source");
+  assert.deepEqual([r.colors, r.icons], [1, 1]);
+  assert.deepEqual(b.doc.schema.colors, [{ color: "#123456", label: "acqua", cells: [] }]);
+  assert.ok(b.dirty);
+  assert.throws(() => s.importLegend(b.id, "missing"), /inesistente/);
+  const png = Buffer.from("89504e470d0a1a0a0000", "hex");
+  const out = s.writeExport(b.id, "picture", png);
+  assert.ok(out.endsWith("/p5/picture.png"));
+  assert.throws(() => s.writeExport(b.id, "picture", png), (e) => e.status === 409 && e.exists);
+  s.writeExport(b.id, "picture.png", png, { overwrite: true });
+  assert.throws(() => s.writeExport(b.id, "x", Buffer.from("nope")), /PNG/);
+  s.close();
+});
+
+test("AI notes: written only by Claude (schemes_ai), kept in the file, read-only for the editor", () => {
+  const s = make();
+  const defs = tools(s, { url: "http://127.0.0.1:1/" });
+  const run = (name, args = {}) => defs.find((d) => d.name === name).run(args);
+  run("schemes_project", { folder: join(dir, "p-ai"), create: true });
+  for (const type of ["grid", "relational", "flow"]) {
+    run("schemes_open", { new: true, type, name: `ai-${type}` });
+    assert.match(run("schemes_ai"), /nessuna nota AI/);
+    assert.match(run("schemes_read"), /NOTE AI: \(vuote/);
+    assert.match(run("schemes_ai", { text: "Maps the tables of db.sql" }), /aggiornate/);
+    run("schemes_ai", { text: "Todo: indexes", append: true });
+    const t = s.pick();
+    assert.equal(t.doc.ai, "Maps the tables of db.sql\nTodo: indexes");
+    assert.ok(t.dirty);
+    // the editor sends the document without the notes, or with other notes: they stay
+    const doc = structuredClone(t.doc);
+    doc.ai = "changed by the editor";
+    doc.schema.description = "x";
+    s.update(t.id, doc, t.version);
+    assert.equal(s.pick().doc.ai, "Maps the tables of db.sql\nTodo: indexes");
+    const doc2 = structuredClone(s.pick().doc);
+    delete doc2.ai;
+    doc2.schema.description = "y";
+    s.update(t.id, doc2, s.pick().version);
+    assert.equal(s.pick().doc.ai, "Maps the tables of db.sql\nTodo: indexes");
+    assert.match(run("schemes_read"), /NOTE AI \(tue[^\n]*\nMaps the tables of db\.sql\nTodo: indexes/);
+    run("schemes_save");
+    const file = join(dir, "p-ai", `ai-${type}.schema`);
+    assert.equal(JSON.parse(readFileSync(file, "utf8")).ai, "Maps the tables of db.sql\nTodo: indexes");
+    run("schemes_close", { tab: `ai-${type}` });
+    run("schemes_open", { file: `ai-${type}` });
+    assert.match(run("schemes_ai"), /Todo: indexes/);
+    // empty text: the notes go (and the field leaves the file)
+    run("schemes_ai", { text: "" });
+    run("schemes_save");
+    assert.equal(JSON.parse(readFileSync(file, "utf8")).ai, undefined);
+  }
+  s.close();
+});
+
+test("linked schemes: only .schema files on the computer, never network paths", () => {
+  const s = make();
+  s.setProject(join(dir, "p-linked"), { create: true });
+  const a = s.newTab("grid", "sub");
+  s.save(a.id);
+  writeFileSync(join(dir, "p-linked", "notes.txt"), "secret");
+  assert.ok(s.linked("sub.schema"));
+  assert.ok(s.linked("sub"), "without the extension too");
+  assert.equal(s.linked("notes.txt"), undefined);
+  assert.equal(s.linked("//attacker.example/share/x.schema"), undefined);
+  assert.equal(s.linked(String.raw`\\attacker.example\share\x.schema`), undefined);
+  s.close();
+});
+
+test("a new measured height from the editor does not make the tab unsaved", () => {
+  const s = make();
+  s.setProject(join(dir, "p-measured"), { create: true });
+  const t = s.newTab("relational", "m");
+  s.change(t.id, () => ({ ...t.doc.schema, entities: [{ id: "entity-1", x: 0, y: 0, w: 8, h: 3, title: "A", color: "#4472c4", properties: [] }] }));
+  s.save(t.id);
+  const modified = t.doc.modified;
+  const doc = structuredClone(t.doc);
+  doc.schema.entities[0].h = 4; // the editor measured it
+  s.update(t.id, doc, t.version);
+  assert.equal(t.doc.schema.entities[0].h, 4);
+  assert.equal(t.dirty, false);
+  assert.equal(t.doc.modified, modified);
+  doc.schema.entities[0].title = "B"; // a real change
+  s.update(t.id, doc, t.version);
+  assert.equal(t.dirty, true);
+  s.close();
+});
