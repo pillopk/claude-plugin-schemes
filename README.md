@@ -10,11 +10,11 @@ Five types, chosen with **+ New**. Each one has its own page:
 
 | | Type | What it is for |
 |---|---|---|
-| [![Grid](docs/images/grid.png)](docs/grid.md) | [**Grid scheme**](docs/grid.md) (`grid`) | a grid of colored cells, icons, rectangles, lines and texts |
 | [![Relational](docs/images/relational.png)](docs/relational.md) | [**Relational**](docs/relational.md) (`relational`) | entities with a title, properties and a note, connected by links |
 | [![Flowchart](docs/images/flow.png)](docs/flowchart.md) | [**Flowchart**](docs/flowchart.md) (`flow`) | a flow diagram with start, process, decision and end blocks connected by arrows |
 | [![Interface](docs/images/interface.png)](docs/interface.md) | [**Interface**](docs/interface.md) (`interface`) | the layout of a screen (16:9, 9:16, 1:1 or 4:3) divided into columns and rows |
 | [![Software](docs/images/software.png)](docs/software.md) | [**Software**](docs/software.md) (`software`) | the architecture of an application: services and application parts, connected by links and grouped |
+| [![Grid](docs/images/grid.png)](docs/grid.md) | [**Grid scheme**](docs/grid.md) (`grid`) | a grid of colored cells, icons, rectangles, lines and texts |
 
 ## Installation
 
