@@ -339,8 +339,10 @@ export class SoftwareEditor {
     return !!ds && this.ds === ds;
   }
 
+  /** Every color used in the scheme ("In this scheme" of every color field): objects, groups, links. */
   usedColors() {
-    return [...new Set((this.schema?.nodes ?? []).map((n) => n.color))];
+    const s = this.schema;
+    return [...new Set([...(s?.nodes ?? []).map((n) => n.color), ...(s?.groups ?? []).map((g) => g.color), ...(s?.links ?? []).map((l) => l.color)].filter(Boolean))];
   }
 
   usedIcons() {
@@ -854,7 +856,7 @@ export class SoftwareEditor {
   /** The settings of a group: name, color, padding (cells). Resolves the values or null. */
   async groupDialog({ title, group, count, onChange }) {
     const name = el("input", { type: "text", spellcheck: "false", autocomplete: "off", value: group.name });
-    const color = colorField({ color: group.color, used: [...new Set([GROUP_COLOR, ...this.schema.groups.map((g) => g.color)])], onChange: (c) => onChange?.({ color: c }) });
+    const color = colorField({ color: group.color, used: [...new Set([GROUP_COLOR, ...this.usedColors()])], onChange: (c) => onChange?.({ color: c }) });
     const padding = numField({ value: group.padding, min: 0, max: MAX_PADDING, step: 1, width: 52 });
     padding.addEventListener("input", () => {
       const v = Number(padding.value);

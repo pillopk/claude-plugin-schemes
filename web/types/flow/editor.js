@@ -243,8 +243,10 @@ export class FlowEditor {
     this.render();
   }
 
+  /** Every color used in the scheme ("In this scheme" of every color field): blocks, then groups. */
   usedColors() {
-    return [...new Set((this.schema?.blocks ?? []).map((b) => b.color))];
+    const s = this.schema;
+    return [...new Set([...(s?.blocks ?? []).map((b) => b.color), ...(s?.groups ?? []).map((g) => g.color)].filter(Boolean))];
   }
 
   // ------------------------------------------------------------ view
@@ -529,7 +531,7 @@ export class FlowEditor {
   /** The settings of a group: name, color, padding (cells). Resolves the values or null. */
   async groupDialog({ title, group, count, onChange }) {
     const name = el("input", { type: "text", spellcheck: "false", autocomplete: "off", value: group.name });
-    const color = colorField({ color: group.color, used: [...new Set([GROUP_COLOR, ...this.schema.groups.map((g) => g.color)])], onChange: (c) => onChange?.({ color: c }) });
+    const color = colorField({ color: group.color, used: [...new Set([GROUP_COLOR, ...this.usedColors()])], onChange: (c) => onChange?.({ color: c }) });
     const padding = numField({ value: group.padding, min: 0, max: MAX_PADDING, step: 1, width: 52 });
     padding.addEventListener("input", () => {
       const v = Number(padding.value);

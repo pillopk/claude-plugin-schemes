@@ -305,11 +305,11 @@ export class RelationalEditor {
     return [...new Set((this.schema?.props ?? []).map((p) => p.icon).filter(Boolean))];
   }
 
-  /** Every color used in the scheme: entities, then kinds of property. */
+  /** Every color used in the scheme ("In this scheme" of every color field): entities, kinds of property, groups, links. */
   usedColors() {
     const s = this.schema;
     if (!s) return [];
-    return [...new Set([...s.entities.map((e) => e.color), ...s.props.map((p) => p.color)])];
+    return [...new Set([...s.entities.map((e) => e.color), ...s.props.map((p) => p.color), ...(s.groups ?? []).map((g) => g.color), ...(s.links ?? []).map((l) => l.color)].filter(Boolean))];
   }
 
   // ------------------------------------------------------------ view
@@ -583,7 +583,7 @@ export class RelationalEditor {
   /** The settings of a group: name, color, padding (cells). Resolves the values or null. */
   async groupDialog({ title, group, count, onChange }) {
     const name = el("input", { type: "text", spellcheck: "false", autocomplete: "off", value: group.name });
-    const color = colorField({ color: group.color, used: [...new Set([GROUP_COLOR, ...(this.schema.groups ?? []).map((g) => g.color)])], onChange: (c) => onChange?.({ color: c }) });
+    const color = colorField({ color: group.color, used: [...new Set([GROUP_COLOR, ...this.usedColors()])], onChange: (c) => onChange?.({ color: c }) });
     const padding = numField({ value: group.padding, min: 0, max: MAX_PADDING, step: 1, width: 52 });
     padding.addEventListener("input", () => {
       const v = Number(padding.value);
@@ -941,8 +941,7 @@ export class RelationalEditor {
     const label = el("input", { type: "text", spellcheck: "false", autocomplete: "off", value: link.label, placeholder: "Optional: shown on the link" });
     const start = el("input", { type: "checkbox", checked: link.start });
     const end = el("input", { type: "checkbox", checked: link.end });
-    const used = [...new Set([...(this.schema.links ?? []).map((l) => l.color), ...this.usedColors()])];
-    const color = colorField({ color: link.color, used });
+    const color = colorField({ color: link.color, used: [...new Set([LINK_COLOR, ...this.usedColors()])] });
     const ok = await this.hooks.modal({
       title,
       body: [
