@@ -1711,8 +1711,8 @@ export class SoftwareEditor {
     const hov = !d && this.tool !== "select" && this.hover && this.hover !== this.editing?.id ? findNode(s, this.hover) : null;
     if (hov) {
       out.push(el("div", { class: "actions", style: `left:${(hov.x + hov.w) * cell + ox}px;top:${hov.y * cell + oy}px` },
-        el("button", { type: "button", title: "Edit: text, move, width (double click too)", onclick: () => this.startEdit(hov.id) }, bi("pencil", 12)),
-        el("button", { type: "button", title: "Properties: kind, shape, icon, color, font size", onclick: () => this.nodeDialog(hov.id) }, bi("sliders", 12)),
+        el("button", { type: "button", title: "Edit on the grid: text, move, width (double click too)", onclick: () => this.startEdit(hov.id) }, bi("arrows-move", 12)),
+        el("button", { type: "button", title: "Properties: kind, shape, icon, color, font size", onclick: () => this.nodeDialog(hov.id) }, bi("pencil", 12)),
         this.docsButton(hov.id),
         el("button", { type: "button", class: "danger", title: "Delete", onclick: () => this.askDelete(hov.id) }, bi("trash3", 12))));
       if (free && !this.editing) out.push(...this.dots(hov, hov.id));
@@ -1722,8 +1722,8 @@ export class SoftwareEditor {
     const gr = gh && groupRect(s, gh.id);
     if (gr) {
       out.push(el("div", { class: "actions", style: `left:${(gr.x + gr.w) * cell + ox}px;top:${gr.y * cell + oy}px` },
-        el("button", { type: "button", title: "Edit: name, color, padding", onclick: () => this.editGroup(gh.id) }, bi("pencil", 12)),
         el("button", { type: "button", title: "Move or copy the whole group (double-click its name too)", onclick: () => this.selectGroup(gh.id) }, bi("arrows-move", 12)),
+        el("button", { type: "button", title: "Edit: name, color, padding", onclick: () => this.editGroup(gh.id) }, bi("pencil", 12)),
         this.docsButton(gh.id),
         el("button", { type: "button", class: "danger", title: "Delete the group (asks whether the objects inside go too)", onclick: () => this.askDeleteGroup(gh.id) }, bi("trash3", 12))));
       if (!this.editing) out.push(...this.dots(gr, gh.id));

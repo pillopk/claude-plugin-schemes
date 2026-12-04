@@ -1280,7 +1280,7 @@ export class GridEditor {
       // a rect or a text: above its top-right corner; a line: above and to the right of its right / top end
       const at = boxy ? `left:${right + lw / 2}px;top:${top - lw / 2}px` : `left:${right + lw / 2 + 2}px;top:${top - lw / 2}px;transform:translate(0,-100%)`;
       out.push(el("div", { class: "actions", style: at },
-        el("button", { type: "button", title: "Edit (handles; right click ends the edit)", onclick: () => this.startEdit(o.id) }, bi("pencil", 12)),
+        el("button", { type: "button", title: "Move and resize (handles; right click ends the edit)", onclick: () => this.startEdit(o.id) }, bi("arrows-move", 12)),
         el("button", { type: "button", class: "danger", title: "Delete", onclick: () => this.remove(o.id) }, bi("trash3", 12))));
     }
 

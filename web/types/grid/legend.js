@@ -154,7 +154,7 @@ export class GridLegend {
     chip,
     this.labelInput(() => first.label, (v) => { for (const o of items) o.label = v; }, first.id),
     // editing on the grid is for one rect / line: a group has no single one to edit
-    n === 1 ? el("button", { type: "button", class: "lg-btn", title: "Edit on the grid", onclick: () => this.editor.startEdit(first.id) }, bi("pencil", 13)) : null,
+    n === 1 ? el("button", { type: "button", class: "lg-btn", title: "Move and resize on the grid", onclick: () => this.editor.startEdit(first.id) }, bi("arrows-move", 13)) : null,
     el("button", {
       type: "button", class: "lg-btn danger", title: "Delete",
       onclick: async () => {
@@ -200,7 +200,7 @@ export class GridLegend {
     },
     chip,
     input,
-    el("button", { type: "button", class: "lg-btn", title: "Edit on the grid (move, width)", onclick: () => this.editor.startEdit(t.id) }, bi("pencil", 13)),
+    el("button", { type: "button", class: "lg-btn", title: "Move and resize on the grid (move, width)", onclick: () => this.editor.startEdit(t.id) }, bi("arrows-move", 13)),
     el("button", {
       type: "button", class: "lg-btn danger", title: "Delete",
       onclick: async () => {

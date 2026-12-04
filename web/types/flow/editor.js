@@ -1526,8 +1526,8 @@ export class FlowEditor {
     const hov = !d && this.tool !== "select" && this.tool !== "group" && this.hover && this.hover !== this.editing?.id ? findBlock(s, this.hover) : null;
     if (hov) {
       out.push(el("div", { class: "actions", style: `left:${(hov.x + hov.w) * cell + ox}px;top:${hov.y * cell + oy}px` },
-        el("button", { type: "button", title: "Edit: text, move, width", onclick: () => this.startEdit(hov.id) }, bi("pencil", 12)),
-        el("button", { type: "button", title: "Color", onclick: () => this.blockColor(hov.id) }, bi("palette", 12)),
+        el("button", { type: "button", title: "Edit on the grid: text, move, width", onclick: () => this.startEdit(hov.id) }, bi("arrows-move", 12)),
+        el("button", { type: "button", title: "Color and fill", onclick: () => this.blockColor(hov.id) }, bi("pencil", 12)),
         hov.kind === "decision" ? el("button", { type: "button", title: "Outputs: their labels, more or fewer", onclick: () => this.editOutputs(hov.id) }, bi("signpost-split", 12)) : null,
         hov.kind === "subprocess" ? el("button", { type: "button", title: hov.file ? `Linked to ${hov.file}: link to another scheme` : "Link to a scheme (the subprocess it stands for)", onpointerdown: (e) => e.stopPropagation(), onclick: (e) => this.linkFile(hov.id, e.currentTarget) }, bi("link-45deg", 12)) : null,
         hov.kind === "subprocess" && hov.file ? el("button", { type: "button", title: "Unlink the scheme", onclick: () => this.unlinkFile(hov.id) }, bi("x-lg", 11)) : null,
@@ -1552,8 +1552,8 @@ export class FlowEditor {
     const gr = gh && groupRect(s, gh.id);
     if (gr) {
       out.push(el("div", { class: "actions", style: `left:${(gr.x + gr.w) * cell + ox}px;top:${gr.y * cell + oy}px` },
-        el("button", { type: "button", title: "Edit: name, color, padding", onclick: () => this.editGroup(gh.id) }, bi("pencil", 12)),
         el("button", { type: "button", title: "Move the whole group (double-click its name too)", onclick: () => this.selectGroup(gh.id) }, bi("arrows-move", 12)),
+        el("button", { type: "button", title: "Edit: name, color, padding", onclick: () => this.editGroup(gh.id) }, bi("pencil", 12)),
         el("button", { type: "button", class: "danger", title: "Delete the group (asks whether the blocks inside go too)", onclick: () => this.askDeleteGroup(gh.id) }, bi("trash3", 12))));
     }
     // a place tool (bottom bar, legend, keys): the ghost of the block where a click puts it

@@ -1812,8 +1812,8 @@ export class RelationalEditor {
     const gr = gh && groupRect(s, gh.id);
     if (gr) {
       out.push(el("div", { class: "actions", style: `left:${(gr.x + gr.w) * cell + ox}px;top:${gr.y * cell + oy}px` },
-        el("button", { type: "button", title: "Edit: name, color, padding", onclick: () => this.editGroup(gh.id) }, bi("pencil", 12)),
         el("button", { type: "button", title: "Move the whole group (double-click its name too)", onclick: () => this.selectGroup(gh.id) }, bi("arrows-move", 12)),
+        el("button", { type: "button", title: "Edit: name, color, padding", onclick: () => this.editGroup(gh.id) }, bi("pencil", 12)),
         el("button", { type: "button", class: "danger", title: "Delete the group (asks whether the entities inside go too)", onclick: () => this.askDeleteGroup(gh.id) }, bi("trash3", 12))));
     }
     // the dots of the title or property under the pointer: drag one onto another title or property
@@ -1842,7 +1842,8 @@ export class RelationalEditor {
       const q = lh;
       const id = this.linkHover.id;
       out.push(el("div", { class: "actions rel-lactions", style: `left:${q[0]}px;top:${q[1]}px` },
-        el("button", { type: "button", title: "Edit the link: move its ends (double click too)", onclick: () => this.startLinkEdit(id) }, bi("pencil", 12)),
+        el("button", { type: "button", title: "Move its ends (double click too)", onclick: () => this.startLinkEdit(id) }, bi("arrows-move", 12)),
+        el("button", { type: "button", title: "Settings: description, arrows, color", onclick: () => this.linkSettings(id) }, bi("pencil", 12)),
         el("button", { type: "button", class: "danger", title: "Delete the link", onclick: () => this.askDeleteLink(id) }, bi("trash3", 12))));
     }
     // the link being edited: its two ends to drag, its settings and delete
@@ -1856,7 +1857,7 @@ export class RelationalEditor {
       const q = this.buttonsAt(l.id);
       if (!d && q) {
         out.push(el("div", { class: "actions rel-lactions", style: `left:${q[0]}px;top:${q[1]}px` },
-          el("button", { type: "button", title: "Settings: description, arrows, color", onclick: () => this.linkSettings(l.id) }, bi("sliders", 12)),
+          el("button", { type: "button", title: "Settings: description, arrows, color", onclick: () => this.linkSettings(l.id) }, bi("pencil", 12)),
           el("button", { type: "button", class: "danger", title: "Delete the link", onclick: () => this.askDeleteLink(l.id) }, bi("trash3", 12))));
       }
     }
