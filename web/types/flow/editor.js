@@ -359,6 +359,7 @@ export class FlowEditor {
   }
 
   setTool(tool) {
+    this.autoTool = false; // turned on by hand (or off)
     if (this.editing) this.finishEdit(true);
     this.tool = tool === "select" || tool === "group" || this.placeSpec(tool) ? tool : null;
     this.selection = null;
@@ -899,6 +900,9 @@ export class FlowEditor {
     if (!this.ds || !this.visible) return;
     const p = this.local(e);
     this.pointer = p;
+    // the select tool that a left drag from the background turned on goes off at the right button
+    // (the view still pans with it)
+    if (e.button === 2 && this.autoTool && this.tool === "select" && !this.drag) this.setTool(null);
     if (e.button === 2 && this.layer.contains(document.activeElement)) {
       e.preventDefault();
       this.finishEdit(true);
@@ -1174,6 +1178,7 @@ export class FlowEditor {
       const area = areaOf(d.a, d.b);
       if (area) {
         this.setTool("select");
+        this.autoTool = true;
         this.selection = area;
         this.hooks.onTool?.();
         this.render();

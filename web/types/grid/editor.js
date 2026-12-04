@@ -518,6 +518,7 @@ export class GridEditor {
   // ------------------------------------------------------------ tools
 
   setTool(tool, value) {
+    this.autoTool = false; // turned on by hand (or off)
     if (this.editing) this.finishEdit(true);
     this.tool = tool;
     if (tool !== "select") this.selection = null;
@@ -654,6 +655,9 @@ export class GridEditor {
     if (e.target !== this.canvas && !this.overlay.contains(e.target) && !this.textLayer.contains(e.target)) return;
     const p = this.local(e);
     this.pointer = p;
+    // the select tool that a left drag from the background turned on goes off at the right button
+    // (the view still pans with it)
+    if (e.button === 2 && this.autoTool && this.tool === "select" && !this.drag) this.setTool(null);
     if (e.target.closest?.(".actions")) return;
     // the right button while dragging with the left: the drag is cancelled (what it changed comes back),
     // the tool stays selected
@@ -946,6 +950,7 @@ export class GridEditor {
         // drawn from the background with no tool: the select tool comes on with that area
         if (area) {
           this.setTool("select");
+          this.autoTool = true;
           this.selection = area;
         }
       } else if (area) this.selection = area;
