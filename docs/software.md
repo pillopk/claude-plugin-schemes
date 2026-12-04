@@ -10,7 +10,7 @@ The architecture of an application: services and application parts with an icon 
 
 ## Editor
 
-- **Canvas**: the same grid as the Flowchart (wheel = zoom, drag on empty space or with the right button = pan, right click / Esc = cancel).
+- **Canvas**: the same grid as the Flowchart (wheel = zoom, drag with the right button = pan, drag with the left button on empty space = Select area, right click / Esc = cancel).
 - **Objects**: a box snapped to the grid with the **icon** (optional) on the left and the **text** on the right (centered if there is no icon). It resizes only in width (minimum 3 cells); the height follows the text. Each object has:
   - a **type**: services (Database, Storage, Cache, Queue, Message bus, Server, Virtual machine, Container, Kubernetes, Function, Load balancer, CDN, Identity, External service) and application parts (Generic, Web site, Web app, Mobile app, Desktop app, API, API gateway, Logical layer, Data layer, Worker, Interface, Library, File, User). The type gives the default icon, shape, color and text (orange for services, blue for the application);
   - a **shape**: rectangle, rounded rectangle, pill, ellipse, cylinder (database), pipe (queue), hexagon, cloud, document, folder, box (container), component;

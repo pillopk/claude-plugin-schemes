@@ -689,8 +689,10 @@ export class GridEditor {
       return;
     }
     if (this.editing) {
-      // while editing, a click elsewhere does not end the edit (right click does): it only moves the view
-      this.drag = { type: "pan", button: 0, start: p, view: { ...this.ds.view }, moved: false };
+      // while editing, a click elsewhere does not end the edit (right click does); a drag draws the area
+      // of the select tool, which ends it
+      this.autoSelect(p);
+      e.preventDefault();
       return;
     }
     const s = this.schema;
@@ -743,8 +745,16 @@ export class GridEditor {
       e.preventDefault();
       return;
     }
-    // no tool: drag the view
-    this.drag = { type: "pan", button: 0, start: p, view: { ...this.ds.view }, moved: false };
+    // no tool: a left drag draws the area of the select tool (the view moves with the right button)
+    this.autoSelect(p);
+    e.preventDefault();
+  }
+
+  /** A left drag from the background with no tool: the area of the select tool, which comes on with it. */
+  autoSelect(p) {
+    const a = this.pointAt(p);
+    this.drag = { type: "select", a, b: a, prev: null, auto: true };
+    this.render();
   }
 
   /** Removes the arrow of a corner of the text being edited (part of the edit: Ctrl+Z after it takes it back). */
@@ -926,7 +936,14 @@ export class GridEditor {
     } else if (d.type === "select") {
       const [ax, ay] = d.a;
       const [bx, by] = d.b;
-      if (ax !== bx && ay !== by) this.selection = { x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay) };
+      const area = ax !== bx && ay !== by ? { x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay) } : null;
+      if (d.auto) {
+        // drawn from the background with no tool: the select tool comes on with that area
+        if (area) {
+          this.setTool("select");
+          this.selection = area;
+        }
+      } else if (area) this.selection = area;
       this.hooks.onTool?.(); // the hint changes
     } else if (d.type === "selmove") {
       if (d.dx || d.dy) this.commit();

@@ -10,7 +10,7 @@ A flow diagram with start, process, decision, loop, subprocess and end blocks co
 
 ## Editor
 
-- **Canvas**: the same grid as the Relational (wheel = zoom, drag on empty space or with the right button = pan, right click / Esc = cancel).
+- **Canvas**: the same grid as the Relational (wheel = zoom, drag with the right button = pan, drag with the left button on empty space = Select area, right click / Esc = cancel).
 - **Blocks**: they are dragged from the legend onto the grid (under the mouse is the block's ghost, on the grid the point where it will land). Alternatively: a click on the block in the legend, or the keys 1 to 7 (Start, Process, Decision, Loop, Subprocess, End, Note, in legend order), then a click on the grid. A double click on empty space places a Process.
 - **Bottom bar** (as in the Software): up to five buttons with the latest block styles created (type, color and fill; no duplicates, the most recent on the left: the bar grows to the left), or Process if the scheme is empty; O picks the most recent. With a placement tool (bar, legend or keys 1-7) the block's ghost follows the mouse on the grid where it will land; after placement the tool turns off, holding Ctrl keeps it active. At the end the **Group** tool (G).
 - **Groups**: with Group you drag an area; on release a dialog asks for **name**, **color** and **padding** (cells around the blocks) and the group takes the blocks (and groups) fully inside it. The rectangle follows the blocks when they move; the name sits on a tab at the top left. Hover on the group: edit (dialog next to the canvas, live preview), move the whole group (also double click on the name: the rectangle becomes the Select area) and delete (the blocks stay). Groups nest; a block belongs to only one group.

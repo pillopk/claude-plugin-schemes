@@ -984,9 +984,15 @@ export class FlowEditor {
       this.place(spec, this.cellAt(p));
       return;
     }
-    if (e.button === 1 || e.button === 2 || (e.button === 0 && background)) {
+    if (e.button === 1 || e.button === 2) {
       e.preventDefault();
       this.drag = { type: "pan", button: e.button, start: p, view: { ...this.ds.view }, moved: false };
+    } else if (e.button === 0 && background) {
+      // a left drag from the background draws the area of the select tool (the view moves with the right button)
+      e.preventDefault();
+      const a = this.pointAt(p);
+      this.drag = { type: "select", a, b: a, auto: true };
+      this.render();
     }
   }
 
@@ -1162,6 +1168,15 @@ export class FlowEditor {
       }
     } else if (d.type === "pan") {
       if (d.button === 2 && !d.moved) this.cancel();
+    } else if (d.type === "select" && d.auto) {
+      // drawn from the background with no tool: the select tool comes on with that area
+      const area = areaOf(d.a, d.b);
+      if (area) {
+        this.setTool("select");
+        this.selection = area;
+        this.hooks.onTool?.();
+        this.render();
+      }
     } else if (d.type === "select") {
       this.selection = areaOf(d.a, d.b);
       this.hooks.onTool?.(); // the hint
