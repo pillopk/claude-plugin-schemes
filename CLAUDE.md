@@ -43,7 +43,7 @@ A single Node process (`server/main.mjs`) is both an MCP server on stdio (`mcp.m
 
 ## Details
 
-Version 0.5.4. Graphic schemes (**`.schema`** files, JSON) with which the user explains to Claude what to do; editable in real time by the user in the web editor and by Claude via MCP.
+Version 0.5.5. Graphic schemes (**`.schema`** files, JSON) with which the user explains to Claude what to do; editable in real time by the user in the web editor and by Claude via MCP.
 - MCP + HTTP server in plain Node with no dependencies and no build (`server/*.mjs`). The server holds the live document of each tab; Save writes it to file. The project folder must be asked for at the start (`schemes_project`, usually a `schemes` folder).
 - File: `name`, `type`, `version`, `created`, `modified` common to all types + a type-specific `schema` object (`web/schema.js`; types in `web/types/<type>/`, model shared with the server). Five types: **Grid scheme** (`grid`), **Relational** (`relational`), **Flowchart** (`flow`), **Interface** (`interface`) and **Software** (`software`); `web/app.js` chooses the editor and legend of the active tab's type (`KINDS`), `web/pickers.js` has the common palette and icon picker.
 - Web editor (`web/`):

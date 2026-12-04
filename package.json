@@ -1,6 +1,6 @@
 {
   "name": "schemes-plugin",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "private": true,
   "description": "Claude Code plugin: graphic schemes (.schema) to explain things to Claude, with a live web editor",
   "type": "module",
