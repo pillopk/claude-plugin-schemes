@@ -31,9 +31,13 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 /**
  * The curve of a link from A (leaving its box on side `as`) to B (entering on side `bs`): a cubic
  * curve that starts and ends horizontally, outwards from each box. k = zoom (1 at a 32 px cell).
+ * Both ends on the same side (boxes one above the other, or a box linked to itself): the loop goes
+ * out more the farther apart the ends are, so it does not hug the boxes.
  */
 export function linkCurve(A, as, B, bs, k = 1) {
-  const d = Math.max(40 * k, Math.abs(B[0] - A[0]) / 2);
+  const dx = Math.abs(B[0] - A[0]);
+  const dy = Math.abs(B[1] - A[1]);
+  const d = as === bs ? Math.max(80 * k, dx / 2, Math.min(dy * 0.35, 200 * k)) : Math.max(40 * k, dx / 2);
   const c1 = [A[0] + (as === "l" ? -d : d), A[1]];
   const c2 = [B[0] + (bs === "l" ? -d : d), B[1]];
   const mid = [0.125 * A[0] + 0.375 * c1[0] + 0.375 * c2[0] + 0.125 * B[0], 0.125 * A[1] + 0.375 * c1[1] + 0.375 * c2[1] + 0.125 * B[1]];
