@@ -2749,10 +2749,9 @@ function contrast(hex) {
  * The scheme as an image: the screen with its regions and contents and the two bars with the sizes.
  * For Claude (no `cell`) a PNG at most 1400 px wide or tall, with the lines of the columns and rows; an
  * export at the real size of the screen, PNG or SVG (`format`), without those lines: the screen keeps
- * its dark color (the mockup itself), the bars and the rest of the image the transparent, white or
- * black `background`.
+ * its dark color (the mockup itself), the rest of the image is transparent (no background to choose).
  */
-export async function renderImage(schema, { cell, format = "png", background = "transparent" } = {}) {
+export async function renderImage(schema, { cell, format = "png" } = {}) {
   const [SW, SH] = pageSize(schema);
   await iconsReady([
     ...allRegions(schema).filter((x) => x.region.position === "absolute").map((x) => ["pin-angle-fill", contrast(x.region.color)]),
@@ -2763,7 +2762,7 @@ export async function renderImage(schema, { cell, format = "png", background = "
   const top = BAR + LABEL_H + 2; // the screen starts lower: the names of the regions at its top sit above it
   const W = Math.ceil(BAR + SW * scale + 1);
   const H = Math.ceil(top + SH * scale + 1);
-  const img = newImage(W, H, cell ? { format, background } : { background: BG });
+  const img = newImage(W, H, cell ? { format, background: "transparent" } : { background: BG });
   const ctx = img.ctx;
   const view = { ox: BAR, oy: top, scale };
   drawScreen(ctx, schema, view, W, H, { clear: !!cell });
@@ -2783,7 +2782,7 @@ export async function renderImage(schema, { cell, format = "png", background = "
     ctx.stroke();
     ctx.restore();
   }
-  // the bars, with the sizes (an export keeps its own background behind them)
+  // the bars, with the sizes (transparent behind them in an export)
   if (!cell) {
     ctx.fillStyle = "#0d1215";
     ctx.fillRect(0, 0, W, BAR);

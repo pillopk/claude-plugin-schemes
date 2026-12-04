@@ -244,7 +244,7 @@ ${t.doc.ai}` : `${t.doc.name}: nessuna nota AI.`;
       name: "schemes_export",
       description:
         "Esporta uno schema (default l'attivo) come immagine PNG o SVG (format, default png): <name>.png o <name>.svg accanto al suo file (o nella cartella del progetto se non è mai stato salvato), default il nome dello schema. " +
-        "L'immagine non ha la griglia; background = sfondo: transparent (default), white o black. " +
+        "L'immagine non ha la griglia; background = sfondo: transparent (default), white o black (non negli schemi interface: lo schermo ha il suo colore, attorno è trasparente). " +
         "cell = dimensione in pixel di una cella nell'immagine (minimo 16, default 24). Non sovrascrive un file esistente senza overwrite=true (chiedi prima all'utente). " +
         "L'immagine la disegna l'editor nel browser, che deve essere aperto.",
       inputSchema: {
@@ -266,7 +266,9 @@ ${t.doc.ai}` : `${t.doc.name}: nessuna nota AI.`;
         const name = a.name ?? t.doc.name;
         const format = a.format === undefined ? "png" : String(a.format);
         if (!["png", "svg"].includes(format)) throw new Error('format deve essere "png" o "svg"');
-        const background = a.background === undefined ? "transparent" : String(a.background);
+        // an Interface has no background to choose: the screen has its own color, transparent around it
+        const fixedBg = t.doc.type === "interface";
+        const background = fixedBg || a.background === undefined ? "transparent" : String(a.background);
         if (!["transparent", "white", "black"].includes(background)) throw new Error('background deve essere "transparent", "white" o "black"');
         // check the name and an existing file before asking the editor to draw
         const target = session.target(t, name, `.${format}`);
@@ -274,7 +276,7 @@ ${t.doc.ai}` : `${t.doc.name}: nessuna nota AI.`;
         const r = await session.render(t.id, { cell, names: a.names === true, format, background });
         if (format === "svg" && !r.svg) throw new Error("l'editor non ha restituito un SVG: ricarica la pagina dell'editor e riprova");
         const out = session.writeExport(t.id, name, format === "svg" ? r.svg : r.png, { overwrite: a.overwrite === true });
-        return `${format.toUpperCase()} scritto: ${session.display(out)} (${r.width}×${r.height}, ${cell} px per cella, sfondo ${background})`;
+        return `${format.toUpperCase()} scritto: ${session.display(out)} (${r.width}×${r.height}, ${cell} px per cella${fixedBg ? "" : `, sfondo ${background}`})`;
       },
     },
     {

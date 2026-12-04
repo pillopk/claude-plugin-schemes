@@ -495,7 +495,7 @@ async function exportImage() {
     body: [
       el("label", { class: "lbl" }, "Name"), input, where,
       el("label", { class: "lbl gap" }, "Format ", el("span", { class: "muted" }, "· SVG: vector shapes and text, sharp at any size")), format.root,
-      el("label", { class: "lbl gap" }, "Background"), background.root,
+      ...(ui.type === "interface" ? [] : [el("label", { class: "lbl gap" }, "Background"), background.root]), // an Interface: the screen has its own color, transparent around it
       cells ? el("div", { class: "row2" }, el("label", { class: "lbl" }, "Cell size"), size.wrap, el("span", { class: "unit" }, `px (at least ${MIN_EXPORT_CELL})`)) : null,
       cells ? presets : el("div", { class: "where" }, "At the real size of the screen"),
       ui.type === "grid" ? el("label", { class: "check" }, names, "Show the names of rectangles and lines") : null,
