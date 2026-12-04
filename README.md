@@ -4,6 +4,17 @@ Claude Code plugin for drawing **graphical schemes** that explain to Claude what
 
 ![The Schemes editor with an Interface scheme](docs/images/interface.png)
 
+## Why
+
+Schemes is not a tool for producing diagrams: it is a way to **give input to the AI**. A scheme is not the result of the work, it is the brief: you draw what you have in mind and Claude reads it.
+
+What passes through a scheme is far more useful and precise than a prompt:
+
+- **No ambiguity**: positions, sizes, connections and colors are exact. "The sidebar is 280 px, the menu is a list linked to the body pages" leaves nothing to guess; the same thing in words does.
+- **Structure, not prose**: entities and their foreign keys, the branches of a flow, the regions of a screen, the layers of an architecture are read by Claude as data (`schemes_read`), not interpreted from a paragraph.
+- **Nothing gets lost**: a long prompt forgets details along the way; a scheme keeps all of them in one place, with a legend and a description that say what each color, icon and block means.
+- **It stays**: the scheme is a file in the project. You change it and ask again, instead of rewriting the prompt; Claude can also edit it live to show you what it understood, and keep its own notes in it (the AI tab).
+
 ## Scheme types
 
 Five types, chosen with **+ New**. Each one has its own page:
