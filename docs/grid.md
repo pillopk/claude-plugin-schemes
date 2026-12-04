@@ -2,11 +2,11 @@
 
 [← Schemes](../README.md) · [Grid](grid.md) · [Relational](relational.md) · [Flowchart](flowchart.md) · [Interface](interface.md) · [Software](software.md)
 
-A grid of colored cells, icons, rectangles, lines and texts: a game map, a floor plan, a board, anything that is easier to draw than to describe. Type in the file: `grid`.
+A grid of colored cells, icons, rectangles, lines and texts: a floor plan, a map, a board, anything that is easier to draw than to describe. Type in the file: `grid`.
 
-![The example `examples/dungeon-map.schema`](images/grid.png)
+![The example `examples/office-floor.schema`](images/grid.png)
 
-*The example `examples/dungeon-map.schema`: floor, walls, a door between two rooms, the key, the treasure and the monsters, with a text that points at them.*
+*The example `examples/office-floor.schema`: the floor plan of an office, with its rooms, the corridor as escape route, the emergency exits, the stairs, fire doors, extinguishers and the first aid kit, and a text that points at an exit with the assembly point.*
 
 ## Editor
 

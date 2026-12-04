@@ -225,16 +225,18 @@ test("text pointers: one per corner, validated, moved with move_area, listed by 
   assert.equal(none.texts[0].pointers, undefined);
 });
 
-test("the test scheme examples/dungeon-map.schema stays valid: floor, walls, a door between two rooms, key, treasure and monsters", () => {
-  const f = normalizeFile(readFileSync(new URL("../examples/dungeon-map.schema", import.meta.url), "utf8"));
+test("the test scheme examples/office-floor.schema stays valid: rooms, escape route, emergency exits, stairs and safety equipment", () => {
+  const f = normalizeFile(readFileSync(new URL("../examples/office-floor.schema", import.meta.url), "utf8"));
   assert.equal(f.type, "grid");
   const s = f.schema;
-  assert.deepEqual(s.colors.map((c) => c.label), ["Floor", "Wall", "Safe zone", "Water"]);
+  assert.deepEqual(s.colors.map((c) => c.label), ["Floor", "Wall", "Escape route", "Stairwell", "Restricted area"]);
   const icon = Object.fromEntries(s.icons.map((i) => [i.label, i.cells]));
-  for (const l of ["Player start", "Key", "Door (opens with the key)", "Treasure", "Monster"]) assert.ok(icon[l], l);
-  // the door sits in the wall between the two rooms
-  assert.deepEqual(icon["Door (opens with the key)"], [[7, 4]]);
-  assert.deepEqual(s.rects.map((r) => r.label).sort(), ["Hall", "Treasure room"]);
+  for (const l of ["Emergency exit", "Fire extinguisher", "First aid kit", "Fire door (keep closed)", "Desk"]) assert.ok(icon[l], l);
+  // the emergency exits sit in the outer wall, at the two ends of the corridor (the escape route)
+  const route = new Set(s.colors.find((c) => c.label === "Escape route").cells.map(String));
+  assert.deepEqual(icon["Emergency exit"], [[0, 7], [27, 8]]);
+  for (const c of icon["Emergency exit"]) assert.ok(route.has(String(c)));
+  assert.deepEqual(s.rects.map((r) => r.label).sort(), ["Kitchen", "Manager's office", "Meeting room", "Open space", "Restrooms", "Server room", "Stairs", "Storage"]);
   assert.equal(s.texts.length, 1);
 });
 

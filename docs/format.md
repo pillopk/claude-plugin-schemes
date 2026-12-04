@@ -4,7 +4,7 @@ A `.schema` file is a JSON document (UTF-8). The outer part is the same for all 
 
 ```json
 {
-  "name": "dungeon",
+  "name": "office-floor",
   "type": "grid",
   "version": 1,
   "created": "2026-11-26T16:51:22.208Z",
@@ -29,11 +29,11 @@ A `.schema` file is a JSON document (UTF-8). The outer part is the same for all 
 ```json
 "schema": {
   "description": "Free text of the Description tab",
-  "colors": [{ "color": "#f1c40f", "label": "treasure", "cells": [[12, 10], [13, 10]] }],
-  "icons":  [{ "icon": "key-fill", "label": "key", "cells": [[13, 10]] }],
-  "rects":  [{ "id": "rect-1", "label": "room", "x": 11, "y": 9, "w": 6, "h": 4, "color": "#ff6b9a" }],
-  "lines":  [{ "id": "line-1", "label": "wall", "x1": 11, "y1": 15, "x2": 11, "y2": 20, "color": "#6fd3e0" }],
-  "texts":  [{ "id": "text-1", "x": 2, "y": 14, "w": 4, "h": 2, "text": "The door stays open", "color": "#e9edf0" }]
+  "colors": [{ "color": "#c6e0b4", "label": "Escape route", "cells": [[1, 7], [2, 7]] }],
+  "icons":  [{ "icon": "box-arrow-right", "label": "Emergency exit", "cells": [[0, 7]] }],
+  "rects":  [{ "id": "rect-1", "label": "Meeting room", "x": 14, "y": 1, "w": 6, "h": 5, "color": "#ffffff" }],
+  "lines":  [{ "id": "line-1", "label": "Fire door", "x1": 14, "y1": 7, "x2": 14, "y2": 9, "color": "#ffd966" }],
+  "texts":  [{ "id": "text-1", "x": 30, "y": 5, "w": 7, "h": 3, "text": "Assembly point: the car park", "color": "#e9edf0" }]
 }
 ```
 

@@ -18,7 +18,7 @@ const out = join(plugin, "docs", "images");
 
 // file in examples/, image name, viewport, how many times to zoom in after the fit
 const SHOTS = [
-  ["dungeon-map.schema", "grid", 1600, 900, 0],
+  ["office-floor.schema", "grid", 1600, 900, 0],
   ["order-flow.schema", "flow", 1600, 900, 0],
   ["master-data.schema", "relational", 2560, 1440, 0],
   ["master-data.schema", "relational-detail", 1600, 900, 3],
