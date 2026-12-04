@@ -14,7 +14,7 @@ Regole:
 
 ## Repository git e plugin installato
 
-Il plugin viene da questo repository git (branch `main`, per ora senza remote) e il plugin installato in Claude Code va tenuto allineato. Dopo ogni modifica:
+Il plugin viene da questo repository git (branch `main`, remote `origin`: https://github.com/pillopk/claude-plugin-schemes) e il plugin installato in Claude Code va tenuto allineato. Dopo ogni modifica:
 1. commit in questo repo (push solo quando l'utente lo chiede);
 2. aggiornamento del plugin installato: `claude plugin marketplace update schemes-local` + `claude plugin update schemes@schemes-local` (o il marketplace git, se le sorgenti si spostano lì);
 3. dire all'utente di riavviare Claude Code.
