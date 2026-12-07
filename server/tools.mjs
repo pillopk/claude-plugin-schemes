@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { applyDocsOp, DOCS_HELP, TYPES, typeOf } from "../web/schema.js";
 import { DASH_HELP } from "../web/linestyle.js";
+import { resolveSections, sectionFiles } from "../web/types/interface/model.js";
 import { webDir } from "./http.mjs";
 
 let iconNames;
@@ -38,6 +39,15 @@ ${GRID_OPS}
 ${Object.values(TYPES).filter((t) => t.OPS_HELP).map((t) => t.OPS_HELP).join("\n\n")}
 
 ${DOCS_HELP}`;
+
+/** A reader of the project's schemes for the section rows of an interface: { key (the absolute path), doc }. */
+function sectionReader(session) {
+  return (f) => {
+    if (!session.linked(f)) throw new Error(`file non raggiungibile: ${f}`);
+    const x = session.readScheme(f);
+    return { key: x.file, doc: x.doc };
+  };
+}
 
 /** Does a path written in a scheme (relative to the project folder, or absolute) lead to a .schema file? Network paths: no. */
 function fileThere(session, file) {
@@ -148,6 +158,9 @@ export function tools(session, web) {
         // a flowchart's subprocesses linked to schemes that can't be reached
         const missing = (t.doc.schema.blocks ?? []).filter((b) => b.file && !fileThere(session, b.file));
         if (missing.length) parts.push("", `ATTENZIONE: file collegati non raggiungibili: ${missing.map((b) => `${b.id} → ${JSON.stringify(b.file)}`).join(", ")}.`);
+        // an interface's section rows whose scheme can't be reached (their height is the last one read)
+        const lost = t.doc.type === "interface" ? sectionFiles(t.doc.schema).filter((f) => !fileThere(session, f)) : [];
+        if (lost.length) parts.push("", `ATTENZIONE: sezioni (resta l'ultima altezza letta): ${lost.map((f) => `${JSON.stringify(f)} — NON RAGGIUNGIBILE`).join(", ")}.`);
         parts.push("", t.doc.ai ? `NOTE AI (tue, con schemes_ai; l'utente le vede ma non le modifica):
 ${t.doc.ai}` : "NOTE AI: (vuote; schemes_ai per scriverle)");
         const sel = t.selection;
@@ -182,6 +195,16 @@ ${t.doc.ai}` : "NOTE AI: (vuote; schemes_ai per scriverle)");
           const own = a.ops.filter((o) => ["docs", "doc", "undoc"].includes(o?.op));
           const rest = a.ops.filter((o) => !own.includes(o));
           const r = rest.length ? typeOf(tab.doc.type).applyOps(schema, rest, { iconExists: (n) => known.has(n) }) : { schema, results: [] };
+          // an interface's section rows take the height of their scheme, read now: a section linked by
+          // this edit that can't be read (or makes a cycle) refuses the edit; the others only warn
+          if (tab.doc.type === "interface") {
+            const named = new Set(rest.filter((o) => o?.op === "section" && o.file).map((o) => String(o.file).trim()));
+            const { errors } = resolveSections(r.schema, sectionReader(session), tab.file ?? null);
+            for (const [f, msg] of errors) {
+              if (named.has(f)) throw new Error(msg);
+              r.results.push(`attenzione: ${f}: ${msg} (altezza lasciata com'è)`);
+            }
+          }
           if (schema.docs) r.schema.docs = schema.docs;
           else delete r.schema.docs;
           results = [...r.results, ...own.map((o) => applyDocsOp(r.schema, o))];

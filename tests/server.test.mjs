@@ -220,3 +220,23 @@ test("a new measured height from the editor does not make the tab unsaved", () =
   assert.equal(t.dirty, true);
   s.close();
 });
+
+test("section rows: the server reads the section, refuses cycles and missing files", () => {
+  const s = make();
+  const defs = tools(s, { url: "http://127.0.0.1:1/" });
+  const run = (name, args = {}) => defs.find((d) => d.name === name).run(args);
+  const p = join(dir, "psec");
+  run("schemes_project", { folder: p, create: true });
+  const iface = (name, schema) => writeFileSync(join(p, `${name}.schema`), JSON.stringify({ name, type: "interface", version: 1, schema }));
+  iface("header", { fixed: false, rows: [{ id: "row-1", unit: "px", size: 300 }, { id: "row-2", unit: "px", size: 150 }] });
+  iface("loop", { fixed: false, rows: [{ id: "row-1", unit: "px", size: 100, section: { file: "home.schema" } }] });
+  run("schemes_open", { new: true, type: "interface", name: "home" });
+  run("schemes_edit", { ops: [{ op: "fixed", fixed: false }, { op: "row" }, { op: "section", id: "row-1", file: "header.schema" }] });
+  assert.match(run("schemes_read"), /alta 690 px/);
+  run("schemes_save");
+  assert.throws(() => run("schemes_edit", { ops: [{ op: "section", id: "row-2", file: "loop.schema" }] }), /circolare/);
+  assert.throws(() => run("schemes_edit", { ops: [{ op: "section", id: "row-2", file: "gone.schema" }] }), /raggiungibile/);
+  rmSync(join(p, "header.schema"));
+  assert.match(run("schemes_read"), /NON RAGGIUNGIBILE/);
+  s.close();
+});

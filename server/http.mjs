@@ -198,7 +198,8 @@ export class WebServer {
       const file = String(url.searchParams.get("file") ?? "");
       try {
         if (!s.linked(file)) throw Object.assign(new Error(`file non raggiungibile: ${file}`), { status: 404 });
-        return json(res, 200, { doc: s.readScheme(file).doc });
+        const { file: abs, doc } = s.readScheme(file);
+        return json(res, 200, { doc, file: s.display(abs) });
       } catch (e) {
         return json(res, e.status ?? 404, { error: e.message });
       }

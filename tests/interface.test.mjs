@@ -759,3 +759,10 @@ test("section rows: a swap moves a whole section row; one that would stretch a r
   assert.throws(() => swapNext(t, "row-2"), /sezione/);
   assert.equal(JSON.stringify(t), before);
 });
+
+test("op section and describe", () => {
+  const { schema } = applyOps(flowPage([240, 240]), [{ op: "section", id: "row-1", file: "header.schema" }]);
+  assert.deepEqual(schema.rows[0].section, { file: "header.schema" });
+  assert.match(describe(schema), /row-1 .*SEZIONE "header\.schema"/);
+  assert.equal(applyOps(schema, [{ op: "section", id: "row-1", file: null }]).schema.rows[0].section, undefined);
+});

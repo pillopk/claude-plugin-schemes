@@ -1680,6 +1680,7 @@ export const OPS_HELP = `Schema interface (layout di una schermata). La schermat
 Le region sono rettangoli sopra un gruppo di celle; ogni region ha a sua volta colonne e righe (all'inizio una sola di 100%) che dividono il suo contenuto (dentro il bordo meno il padding), e region dentro di sé. Gli id sono unici in tutto lo schema. Le op cut, split e region lavorano sulla schermata o, con in: "region-N", dentro quella region.
 - {op:"ratio", ratio} cambia il formato · {op:"fixed", fixed:true|false} schermata fixed o pagina flow (passando a flow le righe diventano px) · {op:"row", size?} (solo flow) una riga in fondo alla pagina, alta size px (default 240)
 - in una pagina flow, sulle righe della schermata: size cambia solo quella riga (la pagina si allunga o accorcia), delete accorcia la pagina, split accetta px (o % dell'altezza della schermata; "*" = il resto della schermata), unit non vale
+- riga-sezione (sito web con sezioni riusabili): {op:"section", id:"row-N", file:"header.schema"} (solo una riga della schermata di una pagina flow, vuota) la riga contiene un altro schema interface della cartella, disposto alla larghezza della pagina: è riservata (niente region né contenuti, niente cut, size o trascinamento) ed è alta quanto lo schema incluso (flow: la sua pagina; fixed: la sua schermata), letto ora; un'inclusione circolare (anche indiretta) o un file non raggiungibile è un errore · file:null la scollega (resta una riga della stessa altezza)
 - {op:"cut", axis:"columns"|"rows", at, unit?, in?} taglia in due la colonna (o riga) che contiene la posizione at, in px dal bordo sinistro (o alto) del suo spazio, o in % con unit:"%"; i due pezzi hanno l'unità di quello tagliato (a % il primo è arrotondato al punto intero, a px ai 10 px; free:true per non arrotondare)
 - {op:"size", id, size, unit?, with?} misura di una colonna o riga in unit ("%" o "px", di default la sua): la colonna (riga) with prende la differenza, di default la successiva (la precedente per l'ultima)
 - {op:"unit", id, unit?} passa una colonna o riga da px a % o viceversa (default: l'altra unità), con la stessa misura di adesso
@@ -1771,6 +1772,12 @@ function applyOp(s, op) {
     case "fixed": {
       setFixed(s, op.fixed === true || op.fixed === "fixed");
       return s.fixed ? "schermata fixed (finita, window form)" : `pagina flow (a scorrimento, sito web), alta ${pageSize(s)[1]} px: righe in px`;
+    }
+    case "section": {
+      const id = String(op.id ?? "");
+      const file = op.file === null || op.file === false ? null : String(op.file ?? "");
+      const row = setSection(s, id, file);
+      return row.section ? `${id} è la sezione ${JSON.stringify(row.section.file)}: riservata, alta quanto lo schema incluso` : `${id} non è più una sezione`;
     }
     case "row": {
       const row = addRow(s, op.size ?? FLOW_ROW);
@@ -1884,7 +1891,8 @@ export function describe(s) {
       const L = layoutF(F, axis);
       const parts = L.map((x) => {
         const other = x.seg.unit === "px" ? `${round2((x.px / total) * 100)}%` : `${Math.round(x.px)}px`;
-        return `${x.seg.id} ${sizeText(x.seg)} (${other}), da ${Math.round(x.start)} a ${Math.round(x.end)} px`;
+        const sec = !F.id && x.seg.section ? ` — SEZIONE ${JSON.stringify(x.seg.section.file)}: riservata, alta quanto lo schema incluso` : "";
+        return `${x.seg.id} ${sizeText(x.seg)} (${other}), da ${Math.round(x.start)} a ${Math.round(x.end)} px${sec}`;
       });
       if (!F.id) {
         lines.push("", axis === "columns" ? "COLONNE (da sinistra):" : "RIGHE (dall'alto):");
