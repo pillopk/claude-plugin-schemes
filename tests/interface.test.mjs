@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { newFile, normalizeFile } from "../web/schema.js";
 import { addContent, addStyle, allContents, contentBoxes, findContent, removeContent, removeStyle, setContent, setStyle, styled } from "../web/types/interface/model.js";
 import { addRegion, allRegions, applyOps, cut, cutAt, describe, empty, everyId, findRegion, findSeg, frameOf, layout, moveDivider, normalize, pageSize, pathTo, RATIO_NAMES, remBase, screenSize, textPx, textSizeText, regionBoxes, removeRegion, removeSeg, setRatio, setRegion, setSize, setUnit, split, swapNext, touched } from "../web/types/interface/model.js";
+import { isSection, resolveSections, sectionFiles, sectionHeight, setFixed, setSection } from "../web/types/interface/model.js";
 
 const px = (s, axis) => layout(s, axis).map((x) => Math.round(x.px));
 
@@ -651,4 +652,70 @@ test("a repeater fed by a body container: one item a page, its first text the pa
   assert.equal(s.regions[0].repeat.count, 4);
   s = applyOps(s, [{ op: "set", id: "region-2", body: false }]).schema;
   assert.deepEqual(s.regions[0].repeat, { by: "count", count: 4, height: 120 });
+});
+
+// ------------------------------------------------------------------ section rows
+
+const flowPage = (rows) => normalize({ fixed: false, rows: rows.map((size, i) => ({ id: `row-${i + 1}`, unit: "px", size })) });
+const reader = (files) => (f) => {
+  if (!(f in files)) throw new Error(`file non raggiungibile: ${f}`);
+  return { key: f, doc: { type: "interface", schema: normalize(files[f]) } };
+};
+
+test("section rows: kept by normalize on a flow page, height from a flow or fixed section", () => {
+  const s = flowPage([240, 240, 240]);
+  setSection(s, "row-2", "header.schema");
+  assert.deepEqual(normalize(structuredClone(s)).rows[1].section, { file: "header.schema" });
+  const files = {
+    "header.schema": { fixed: false, rows: [{ id: "row-1", unit: "px", size: 300 }, { id: "row-2", unit: "px", size: 150 }] },
+    "hero.schema": { fixed: true, ratio: "9:16" },
+    "todo.schema": { fixed: null, ratio: "4:3" },
+  };
+  const r = resolveSections(s, reader(files), "home.schema");
+  assert.equal(r.changed, true);
+  assert.equal(s.rows[1].size, 450);
+  assert.equal(pageSize(s)[1], 930);
+  assert.equal(sectionHeight(normalize(files["header.schema"])), 450);
+  setSection(s, "row-3", "hero.schema");
+  setSection(s, "row-1", "todo.schema");
+  resolveSections(s, reader(files), "home.schema");
+  assert.equal(s.rows[2].size, 1920, "fixed: its own screen height");
+  assert.equal(s.rows[0].size, 960, "fixed not chosen: as fixed");
+  assert.equal(resolveSections(s, reader(files), "home.schema").changed, false);
+});
+
+test("section rows: nested sections count, cycles are refused, a missing file keeps the height", () => {
+  const files = {
+    "b.schema": { fixed: false, rows: [{ id: "row-1", unit: "px", size: 100, section: { file: "c.schema" } }, { id: "row-2", unit: "px", size: 50 }] },
+    "c.schema": { fixed: false, rows: [{ id: "row-1", unit: "px", size: 400 }] },
+    "loop.schema": { fixed: false, rows: [{ id: "row-1", unit: "px", size: 100, section: { file: "a.schema" } }] },
+    "a.schema": { fixed: false }, // the page itself, as the reader sees it on disk: the cycle is found by its key
+  };
+  const a = flowPage([240, 240]);
+  setSection(a, "row-1", "b.schema");
+  resolveSections(a, reader(files), "a.schema");
+  assert.equal(a.rows[0].size, 450, "b = c (400, read now) + 50");
+  setSection(a, "row-2", "loop.schema");
+  const r = resolveSections(a, reader(files), "a.schema");
+  assert.match(r.errors.get("loop.schema"), /circolare/);
+  assert.equal(a.rows[1].size, 240, "height kept");
+  setSection(a, "row-2", "gone.schema");
+  assert.match(resolveSections(a, reader(files), "a.schema").errors.get("gone.schema"), /non raggiungibile/);
+  assert.equal(a.rows[1].size, 240);
+});
+
+test("section rows: only on an empty screen row of a flow page; fixed drops them", () => {
+  const fixed = normalize({ fixed: true });
+  assert.throws(() => setSection(fixed, "row-1", "x.schema"), /flow/);
+  const s = flowPage([240, 240]);
+  const r = addRegion(s, { rows: [1, 1] });
+  assert.throws(() => setSection(s, "row-1", "x.schema"), /region o contenuti/);
+  assert.throws(() => setSection(s, r.rows[0].id, "x.schema"), /schermo/);
+  setSection(s, "row-2", "x.schema");
+  assert.deepEqual(sectionFiles(s), ["x.schema"]);
+  setSection(s, "row-2", null);
+  assert.equal(isSection(s.rows[1]), false);
+  setSection(s, "row-2", "x.schema");
+  setFixed(s, true);
+  assert.ok(s.rows.every((x) => !x.section));
 });

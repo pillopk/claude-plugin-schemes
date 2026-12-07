@@ -9,7 +9,8 @@
 //   fixed: null,                              true: a finished screen (a window form, "fixed"); false: a page
 //                                             that scrolls (a web site, "flow"); null: not chosen yet (the editor asks)
 //   columns: [{ id: "col-1", unit: "%" | "px", size }],   left to right
-//   rows:    [{ id: "row-1", unit: "%" | "px", size }],   top to bottom
+//   rows:    [{ id: "row-1", unit: "%" | "px", size, section? }],   top to bottom (section: { file }, a flow
+//            page's screen row holding another interface scheme: see "section rows")
 //   regions: [region]
 //   contents: [content]
 //   styles: [{ id: "style-1", name, kind: "text", size, align, valign }]
@@ -227,6 +228,99 @@ export function pageSize(s) {
   const [W, H] = screenSize(s);
   if (!isFlow(s)) return [W, H];
   return [W, Math.max(MIN_PX, s.rows.reduce((n, x) => n + toPx(x, H), 0))];
+}
+
+// ------------------------------------------------------------------ section rows
+// A screen row of a flow page with `section: { file }` holds another interface scheme (a section of a
+// web site, reused by many pages): it is laid out at the page's width and the row is as tall as it
+// (`size`: the last height known, kept in the file, so the page's height needs no other file). The row
+// is reserved: no region nor content sits on it.
+
+/** Is this row a section row? */
+export const isSection = (seg) => !!seg?.section;
+
+/** The height of a scheme used as a section: its page (flow), or its own screen (fixed, or not chosen yet). */
+export function sectionHeight(s) {
+  return isFlow(s) ? pageSize(s)[1] : (RATIOS[s.ratio] ?? RATIOS["16:9"])[1];
+}
+
+/** The files of the section rows of a page, once each, top to bottom. */
+export function sectionFiles(s) {
+  if (!isFlow(s)) return [];
+  return [...new Set(s.rows.filter(isSection).map((r) => r.section.file))];
+}
+
+/** The flow regions and the contents on the screen of a page that cover its row `id`. */
+function onRow(s, id) {
+  const k = s.rows.findIndex((x) => x.id === id);
+  const at = (x) => s.rows.findIndex((y) => y.id === x);
+  return placed(s).filter((x) => x.position !== "absolute" && at(x.cells.rows[0]) <= k && k <= at(x.cells.rows[1]));
+}
+
+/** A screen row of a flow page becomes the section of `file` (null: a row again, as tall as it is). Returns the row. */
+export function setSection(s, id, file) {
+  if (!isFlow(s)) throw new Error("solo una pagina flow ha righe-sezione");
+  const row = s.rows.find((x) => x.id === id);
+  if (!row) throw new Error(`riga dello schermo inesistente: ${id}`);
+  if (file === null || file === undefined) {
+    delete row.section;
+    return row;
+  }
+  const f = text(String(file), 1000).trim();
+  if (!f) throw new Error("file mancante");
+  if (onRow(s, id).length) throw new Error(`su ${id} ci sono region o contenuti: toglili prima di farne una sezione`);
+  row.unit = "px";
+  row.section = { file: f };
+  return row;
+}
+
+/**
+ * The height of a section's file: its own sections first (read now, so a change down there counts).
+ * A cycle throws (e.cycle); a nested file that can't be read keeps its saved height.
+ */
+function heightOf(file, read, path, names, depth) {
+  if (depth > MAX_DEPTH) throw new Error(`sezioni annidate troppo in profondità (massimo ${MAX_DEPTH})`);
+  const { key, doc } = read(file);
+  if (path.includes(key)) throw Object.assign(new Error(`inclusione circolare: ${[...names, file].join(" → ")}`), { cycle: true });
+  if (doc?.type !== "interface") throw new Error(`${file} non è uno schema interface`);
+  const sub = structuredClone(doc.schema);
+  if (isFlow(sub)) {
+    for (const row of sub.rows) {
+      if (!row.section) continue;
+      try {
+        row.size = Math.max(MIN_PX, Math.round(heightOf(row.section.file, read, [...path, key], [...names, file], depth + 1)));
+      } catch (e) {
+        if (e.cycle) throw e;
+      }
+    }
+  }
+  return sectionHeight(sub);
+}
+
+/**
+ * The section rows of a page take the height of their scheme. `read(file)` gives { key, doc } (key: the
+ * reader's own name of the file; doc: the whole scheme file) or throws; `self` is the page's key (null:
+ * not saved yet), to find the cycles. A section that can't be read, or makes a cycle, keeps its height
+ * and its error is in `errors` (by file).
+ */
+export function resolveSections(s, read, self = null) {
+  const errors = new Map();
+  let changed = false;
+  if (!isFlow(s)) return { changed, errors };
+  for (const row of s.rows) {
+    if (!row.section) continue;
+    try {
+      const h = Math.max(MIN_PX, Math.round(heightOf(row.section.file, read, self ? [self] : [], [self ?? "questa pagina"], 1)));
+      if (row.size !== h) {
+        row.size = h;
+        changed = true;
+      }
+    } catch (e) {
+      errors.set(row.section.file, e.message);
+    }
+  }
+  if (changed) refit(s);
+  return { changed, errors };
 }
 
 /** The rows of a flow page in px (those in percent: of the screen's height), each one at least MIN_PX. */
@@ -486,19 +580,22 @@ function nextId(ids, prefix) {
 
 // ------------------------------------------------------------------ normalize
 
-function segOf(v, ids, prefix) {
+function segOf(v, ids, prefix, { section = false } = {}) {
   if (!isObj(v)) throw new Error("ogni colonna o riga è un oggetto { id, unit, size }");
-  const unit = v.unit === "px" ? "px" : "%";
+  const file = section && isObj(v.section) ? text(String(v.section.file ?? ""), 1000).trim() : "";
+  const unit = v.unit === "px" || file ? "px" : "%";
   const size = Number(v.size);
   if (!Number.isFinite(size) || size <= 0) throw new Error(`misura non valida: ${v.size}`);
   let id = text(v.id, 60).trim();
   if (!id || ids.has(id)) id = nextId(ids, prefix);
   ids.add(id);
-  return { id, unit, size: unit === "px" ? Math.round(size) : round2(size) };
+  const seg = { id, unit, size: unit === "px" ? Math.round(size) : round2(size) };
+  if (file) seg.section = { file };
+  return seg;
 }
 
 /** The columns or rows of a frame from the file (one of 100% when there are none). */
-function listOf(raw, axis, ids) {
+function listOf(raw, axis, ids, opts) {
   if (raw === undefined) {
     const id = nextId(ids, PREFIX[axis]);
     ids.add(id);
@@ -506,7 +603,7 @@ function listOf(raw, axis, ids) {
   }
   if (!Array.isArray(raw)) throw new Error(`${axis} deve essere una lista`);
   if (raw.length > 200) throw new Error(`troppe ${axis === "rows" ? "righe" : "colonne"} (massimo 200)`);
-  const list = raw.map((v) => segOf(v, ids, PREFIX[axis]));
+  const list = raw.map((v) => segOf(v, ids, PREFIX[axis], opts));
   if (!list.length) {
     const id = nextId(ids, PREFIX[axis]);
     ids.add(id);
@@ -525,7 +622,7 @@ export function normalize(raw) {
   out.fixed = s.fixed === true ? true : s.fixed === false ? false : null;
   const ids = new Set();
   out.columns = listOf(s.columns, "columns", ids);
-  out.rows = listOf(s.rows, "rows", ids);
+  out.rows = listOf(s.rows, "rows", ids, { section: out.fixed === false });
   out.styles = stylesOf(s.styles, ids);
   out.regions = regionsOf(out, s.regions, ids, 1, out.styles);
   out.contents = contentsOf(out, s.contents, ids, out.styles);
@@ -1113,6 +1210,8 @@ export function addRow(s, size = FLOW_ROW) {
  */
 export function setFixed(s, fixed) {
   s.fixed = fixed === true;
+  // a section row belongs to a flow page: a fixed screen has none
+  if (s.fixed) for (const r of s.rows) delete r.section;
   refit(s);
   return s.fixed;
 }
