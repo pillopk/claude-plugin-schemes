@@ -655,6 +655,29 @@ function renderTools() {
     }, zoomText(editor)),
     el("button", { type: "button", title: "Zoom in (+)", onclick: () => editor.zoomBy(1.25) }, bi("plus-lg", 14)),
     el("button", { type: "button", title: "Fit the content (F)", onclick: () => editor.fit() }, bi("arrows-fullscreen", 13))) : null);
+  fill($("#font-bar"), has && editor.setFontSize ? fontBar() : null);
+}
+
+/** The text size of the scheme (editors with `setFontSize`): a number field, the change live while it changes, one undo step when done. */
+function fontBar() {
+  const [min, max, def] = editor.fontLimits;
+  const field = numField({ value: editor.fontSize, min, max, step: 1 });
+  const title = `Text size of the scheme, px (${min}-${max}, default ${def}): the other texts follow in proportion`;
+  field.title = title;
+  field.addEventListener("input", () => {
+    const n = Number(field.value);
+    if (field.value.trim() !== "" && n >= min && n <= max) editor.setFontSize(n, false);
+  });
+  field.addEventListener("change", () => {
+    const n = Number(field.value);
+    editor.setFontSize(field.value.trim() === "" || !Number.isFinite(n) ? editor.fontSize : n, true);
+    field.value = String(editor.fontSize);
+  });
+  field.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === "Escape") field.blur();
+    if (!e.ctrlKey && !e.metaKey) e.stopPropagation();
+  });
+  return el("div", { class: "group" }, el("span", { class: "font-label", title }, bi("fonts", 16)), field.wrap);
 }
 
 /** The drop-up of the zoom value (editors with `zoomPresets()`): the zooms to pick, the current one marked, and Fit. */
@@ -704,6 +727,9 @@ function wrapEditor(ed) {
     drawFrame();
     const z = $("#zoom-bar .zoom-val");
     if (z && ed.ds && ed === editor) z.textContent = zoomText(ed);
+    // the text size, changed by an undo or by Claude (not while it is being typed)
+    const f = $("#font-bar .nf-input");
+    if (f && ed.ds && ed === editor && document.activeElement !== f && f.value !== String(ed.fontSize)) f.value = String(ed.fontSize);
   };
   const startEdit = ed.startEdit.bind(ed);
   ed.startEdit = (...a) => {

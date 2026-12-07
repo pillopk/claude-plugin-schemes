@@ -15,7 +15,7 @@ import {
   addBlock, addGroup, blockName, bounds, connect, connectors, deleteArea, deleteItem, depthOf, sidePoint, SIDES, edgeCurve, edgeFrom, edgeProblem, findBlock, findEdge, findGroup,
   GROUP_COLOR, GROUP_PADDING, groupRect, KIND_COLORS, KIND_FILL, KIND_NAMES, KIND_W, KINDS, MAX_PADDING, MIN_H, MIN_W, rowsFor, setBlock, setGroup, setOutputs,
   syncColors, topLevelIn,
-  deleteGroupAll, descendants,
+  deleteGroupAll, descendants, fontScale, fontSizeOf, setFontSize, MIN_FONT, MAX_FONT, FONT_SIZE,
 } from "./model.js";
 
 const BG = "#0f1316";
@@ -78,10 +78,10 @@ function miniBlock({ kind, color, fill }, w = 26, h = 17) {
 }
 
 /** A block of a look as a ghost: under the pointer, or on the grid where a click puts it. */
-function ghostEl(look, cell, cls = "flow-ghost") {
+function ghostEl(look, cell, cls = "flow-ghost", f = 1) {
   const g = el("div", {
     class: `${cls} k-${look.kind}${look.fill ? " filled" : ""}`,
-    style: `width:${KIND_W[look.kind] * cell}px;height:${MIN_H[look.kind] * cell}px;--c:${look.color};--ink:${contrast(look.color)};font-size:${13 * (cell / REF)}px`,
+    style: `width:${KIND_W[look.kind] * cell}px;height:${MIN_H[look.kind] * cell}px;--c:${look.color};--ink:${contrast(look.color)};font-size:${13 * (cell / REF) * f}px`,
   }, KIND_NAMES[look.kind]);
   const shape = shapeEl(look.kind);
   if (shape) g.prepend(shape);
@@ -238,6 +238,26 @@ export class FlowEditor {
     syncColors(this.schema);
     this.hooks.onCommit?.(this.ds);
     this.render();
+  }
+
+  /** The scheme's text size, for the number field at the top right of the shell (`fontSize` of the file). */
+  get fontSize() {
+    return fontSizeOf(this.schema?.fontSize);
+  }
+
+  /** The limits of the text size: [min, max, default]. */
+  get fontLimits() {
+    return [MIN_FONT, MAX_FONT, FONT_SIZE];
+  }
+
+  /** Changes the text size: while the field changes a preview (`done` false), then one undo step (`done` true). */
+  setFontSize(n, done) {
+    if (!this.ds) return;
+    if (fontSizeOf(n) !== this.fontSize) {
+      setFontSize(this.schema, n);
+      this.live();
+    }
+    if (done) this.commit();
   }
 
   live() {
@@ -1132,7 +1152,7 @@ export class FlowEditor {
         if (Math.hypot(e.clientX - d.start[0], e.clientY - d.start[1]) < 4) return;
         d.active = true;
         const c = v.cell;
-        d.ghost = ghostEl({ kind: d.kind, color: KIND_COLORS[d.kind], fill: KIND_FILL[d.kind] }, c);
+        d.ghost = ghostEl({ kind: d.kind, color: KIND_COLORS[d.kind], fill: KIND_FILL[d.kind] }, c, undefined, fontScale(this.schema));
         document.body.append(d.ghost);
         this.stage.classList.add("dragging-prop");
         this.hooks.onTool?.(); // the hint
@@ -1295,7 +1315,7 @@ export class FlowEditor {
   }
 
   signature(b) {
-    return JSON.stringify([b.kind, b.text, b.color, b.fill, b.file, b.file && this.missing.has(b.file), this.editing?.id === b.id, this.highlight === b.color]);
+    return JSON.stringify([b.kind, b.text, b.color, b.fill, b.file, b.file && this.missing.has(b.file), this.editing?.id === b.id, this.highlight === b.color, fontScale(this.schema)]);
   }
 
   syncBlocks() {
@@ -1308,6 +1328,8 @@ export class FlowEditor {
       }
     }
     if (!this.ds) return;
+    // the scheme's text size: the blocks' CSS scales their texts by --fs
+    this.layer.style.setProperty("--fs", String(fontScale(this.schema)));
     const { ox, oy, cell } = this.ds.view;
     const k = cell / REF;
     let grew = false;
@@ -1394,7 +1416,7 @@ export class FlowEditor {
       x.box.style.setProperty("--ink", contrast(g.color));
       x.box.classList.toggle("hover", this.groupHover === g.id);
       if (x.tab.textContent !== g.name) x.tab.textContent = g.name;
-      x.tab.style.fontSize = `${clamp(12 * k, 9, 18)}px`;
+      x.tab.style.fontSize = `${clamp(12 * k, 9, 18) * fontScale(s)}px`;
     }
   }
 
@@ -1461,6 +1483,7 @@ export class FlowEditor {
       if (!o || !i) continue;
       this.curves.set(e.id, one(o.p, o.dir, i, { hot: this.edgeHover === e.id, id: e.id, from: a, to: b }));
     }
+    const fs = fontScale(s);
     // the labels of the decisions' outputs, under the block, beside where each arrow leaves, tilted
     // 30° down from where they start (LABEL_TILT)
     for (const b of s.blocks) {
@@ -1470,11 +1493,11 @@ export class FlowEditor {
         if (!label) continue;
         const [x, y] = this.screen([o.x, o.y]);
         // small, as the names of the grid scheme's rectangles (the same size at any zoom)
-        parts.push(`<text x="${x + 5}" y="${y + 12}" transform="rotate(${LABEL_TILT} ${x + 5} ${y + 12})" text-anchor="start" font-size="10" font-weight="600" fill="${b.color}" stroke="${BG}" stroke-width="3" paint-order="stroke" font-family="system-ui, 'Segoe UI', sans-serif">${esc(label)}</text>`);
+        parts.push(`<text x="${x + 5}" y="${y + 2 + 10 * fs}" transform="rotate(${LABEL_TILT} ${x + 5} ${y + 2 + 10 * fs})" text-anchor="start" font-size="${10 * fs}" font-weight="600" fill="${b.color}" stroke="${BG}" stroke-width="3" paint-order="stroke" font-family="system-ui, 'Segoe UI', sans-serif">${esc(label)}</text>`);
       }
     }
     // a loop's connectors: "in" at the top, "out" at the bottom, "loop" on its side
-    const small = (x, y, label, color, anchor = "start") => parts.push(`<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="10" font-weight="600" fill="${color}" stroke="${BG}" stroke-width="3" paint-order="stroke" font-family="system-ui, 'Segoe UI', sans-serif">${esc(label)}</text>`);
+    const small = (x, y, label, color, anchor = "start") => parts.push(`<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${10 * fs}" font-weight="600" fill="${color}" stroke="${BG}" stroke-width="3" paint-order="stroke" font-family="system-ui, 'Segoe UI', sans-serif">${esc(label)}</text>`);
     for (const b of s.blocks) {
       if (b.kind !== "loop") continue;
       const c = connectors(b);
@@ -1482,7 +1505,7 @@ export class FlowEditor {
       small(ix + 6, iy - 4, "in", b.color);
       for (const o of c.outs) {
         const [x, y] = this.screen([o.x, o.y]);
-        if (o.id === "out") small(x + 6, y + 12, "out", b.color);
+        if (o.id === "out") small(x + 6, y + 2 + 10 * fs, "out", b.color);
         else small(x + (o.dir[0] < 0 ? -5 : 5), y - 6, "loop", b.color, o.dir[0] < 0 ? "end" : "start");
       }
     }
@@ -1564,7 +1587,7 @@ export class FlowEditor {
     const spec = !d && this.pointer && this.ghostAt ? this.placeSpec() : null;
     if (spec) {
       const look = { kind: spec.kind, color: spec.color ?? KIND_COLORS[spec.kind], fill: spec.fill ?? KIND_FILL[spec.kind] };
-      const g = ghostEl(look, cell, "flow-ghost on-grid");
+      const g = ghostEl(look, cell, "flow-ghost on-grid", fontScale(this.schema));
       Object.assign(g.style, { left: `${(this.ghostAt[0] - Math.floor(KIND_W[look.kind] / 2)) * cell + ox}px`, top: `${this.ghostAt[1] * cell + oy}px` });
       out.push(g);
     }
@@ -1637,6 +1660,13 @@ function wrap(ctx, str, width) {
         out.push(line.trimEnd());
         line = word.trimStart();
       } else line = next;
+      // a word longer than the line is cut, as in the editor
+      while (ctx.measureText(line).width > width && line.length > 1) {
+        let n = line.length - 1;
+        while (n > 1 && ctx.measureText(line.slice(0, n)).width > width) n--;
+        out.push(line.slice(0, n));
+        line = line.slice(n);
+      }
     }
     out.push(line);
   }
@@ -1651,7 +1681,7 @@ function darker(hex, t) {
   return `#${((1 << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).slice(1)}`;
 }
 
-function paintBlock(ctx, b) {
+function paintBlock(ctx, b, f = 1) {
   const W = b.w * REF;
   const H = b.h * REF;
   // a filled subprocess: border and side strips darker than its filled middle
@@ -1686,27 +1716,27 @@ function paintBlock(ctx, b) {
   const ink = b.kind === "note" ? "#ffffff" : b.fill ? contrast(b.color) : "#e9edf0";
   if (b.kind === "note") {
     // as the grid scheme's texts: from the top left, 12 px
-    ctx.font = `12px ${FONT}`;
+    ctx.font = `${12 * f}px ${FONT}`;
     ctx.fillStyle = ink;
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
-    wrap(ctx, b.text, W - 12).forEach((l, i) => ctx.fillText(l, 6, 4 + i * 16 + 12));
+    wrap(ctx, b.text, W - 12).forEach((l, i) => ctx.fillText(l, 6, 4 + (i * 16 + 12) * f));
     return;
   }
   const bold = b.kind === "start" || b.kind === "end";
-  ctx.font = `${bold ? "600 " : ""}13px ${FONT}`;
+  ctx.font = `${bold ? "600 " : ""}${13 * f}px ${FONT}`;
   ctx.fillStyle = ink;
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   const width = b.kind === "loop" ? W * 0.64 : b.kind === "subprocess" ? W - 36 : W - 20;
   const lines = wrap(ctx, b.text, width);
-  const file = b.kind === "subprocess" && b.file ? 16 : 0;
-  const top = H / 2 - (lines.length * 18 + file) / 2;
-  lines.forEach((l, i) => ctx.fillText(l, W / 2, top + i * 18 + 13));
+  const file = b.kind === "subprocess" && b.file ? 16 * f : 0;
+  const top = H / 2 - (lines.length * 18 * f + file) / 2;
+  lines.forEach((l, i) => ctx.fillText(l, W / 2, top + (i * 18 + 13) * f));
   if (file) {
-    ctx.font = `10px ui-monospace, Consolas, monospace`;
+    ctx.font = `${10 * f}px ui-monospace, Consolas, monospace`;
     ctx.globalAlpha = 0.7;
-    ctx.fillText(baseName(b.file), W / 2, top + lines.length * 18 + 13);
+    ctx.fillText(baseName(b.file), W / 2, top + (lines.length * 18 + 13) * f);
     ctx.globalAlpha = 1;
   }
   ctx.textAlign = "left";
@@ -1719,6 +1749,7 @@ function paintBlock(ctx, b) {
  */
 export async function renderImage(schema, { cell: fixed, format = "png", background = "transparent" } = {}) {
   const b0 = bounds(schema) ?? { x: 0, y: 0, w: 8, h: 6 };
+  const fscale = fontScale(schema);
   const margin = 1;
   const cols = b0.w + 2 * margin;
   const rows = b0.h + 2 * margin;
@@ -1749,7 +1780,7 @@ export async function renderImage(schema, { cell: fixed, format = "png", backgro
     ctx.setLineDash([6 * k, 4 * k]);
     ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
     ctx.setLineDash([]);
-    const fs = clamp(12 * k, 9, 18);
+    const fs = clamp(12 * k, 9, 18) * fscale;
     ctx.font = `600 ${fs}px ${FONT}`;
     const tw = ctx.measureText(g.name).width + 12 * Math.max(0.6, k);
     const th = fs + 8 * Math.max(0.6, k);
@@ -1800,7 +1831,7 @@ export async function renderImage(schema, { cell: fixed, format = "png", backgro
     ctx.save();
     ctx.translate(...at([b.x, b.y]));
     ctx.scale(k, k);
-    paintBlock(ctx, b);
+    paintBlock(ctx, b, fscale);
     ctx.restore();
   }
   // the dots of the notes' arrows, over the blocks
@@ -1816,7 +1847,8 @@ export async function renderImage(schema, { cell: fixed, format = "png", backgro
   }
   // the labels of the decisions' outputs
   // as the names of the grid scheme's rectangles in its images
-  ctx.font = `600 ${clamp(Math.round(cell * 0.32), 10, 14)}px ${FONT}`;
+  const lfs = clamp(Math.round(cell * 0.32), 10, 14) * fscale;
+  ctx.font = `600 ${lfs}px ${FONT}`;
   ctx.lineJoin = "round";
   const small = (label, x, y, color, align = "left") => {
     ctx.textAlign = align;
@@ -1835,7 +1867,7 @@ export async function renderImage(schema, { cell: fixed, format = "png", backgro
         if (!label) continue;
         const [x, y] = at([o.x, o.y]);
         ctx.save();
-        ctx.translate(x + 5, y + 12);
+        ctx.translate(x + 5, y + 2 + lfs);
         ctx.rotate((LABEL_TILT * Math.PI) / 180);
         small(label, 0, 0, b.color);
         ctx.restore();
@@ -1847,7 +1879,7 @@ export async function renderImage(schema, { cell: fixed, format = "png", backgro
       small("in", ix + 6, iy - 4, b.color);
       for (const o of c.outs) {
         const [x, y] = at([o.x, o.y]);
-        if (o.id === "out") small("out", x + 6, y + 12, b.color);
+        if (o.id === "out") small("out", x + 6, y + 2 + lfs, b.color);
         else small("loop", x + (o.dir[0] < 0 ? -5 : 5), y - 6, b.color, o.dir[0] < 0 ? "right" : "left");
       }
     }

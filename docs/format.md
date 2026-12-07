@@ -81,6 +81,7 @@ Entities on a grid, each with a title, a list of properties and an optional note
 - **groups** (optional): named rectangles around entities or other groups (nested), as in the Flowchart: `padding` = cells around the members (0-8, default 1), `color` default `#5b9bd5`. An element belongs to only one group and a group cannot contain whoever contains it. The rectangle is not written in the file: it is the box of the members plus the padding. Nonexistent members are removed and groups left empty are deleted. `id` is `group-N`.
 - **Ids**: entities, properties, links and groups share the same ids, unique across the whole scheme. In a hand-written file, an element without an `id` or with an `id` already used earlier gets a new one that no other element in the file uses or mentions, so the links stay on the elements they pointed to.
 - **props**: the legend. Each entry is a property *kind*, identified by color + icon; `label` is its description, default `property-N` (N sequential). Every color + icon combination used by a property has its entry: if missing, the server adds it.
+- **fontSize** (optional, written only when it is not 13): the text size of the whole scheme in px, whole, 8-32, default 13: the size of the property names; titles, data types, notes, link labels and group names follow in proportion. The heights `h` follow it (measured by the editor, estimated by the server).
 
 ## Type `flow` (Flowchart)
 
@@ -110,6 +111,7 @@ Flowchart: blocks on a grid connected by arrows.
 - **edges**: arrows from an output (`from`, and `out` for a decision) to the input of `to`. An output has at most one arrow; an input can receive many. Invalid arrows (to a start, from an end, to the same block, from a nonexistent or already used output) are removed. `id` is `edge-N`.
 - **Ids**: blocks and arrows share the same ids (outputs have their own, `out-N`). As in the relational scheme, an element without an `id` or with an `id` already used gets a new one that no other element in the file uses or mentions.
 - **colors**: the legend, one entry for every color used by the blocks, with the description (the hex value by default).
+- **fontSize** (optional, written only when it is not 13): the text size of the whole scheme in px, whole, 8-32, default 13: the size of the blocks' text; notes, subprocess file names, output labels and group names follow in proportion. The heights `h` follow it.
 
 ## Type `interface` (Interface)
 

@@ -16,6 +16,7 @@ Entities with a title, properties and a note, placed on a grid and connected by 
 
 - **Canvas**: grid like the Grid scheme's, a bit darker. Wheel = zoom, drag with the right or middle button to pan; a drag with the left button that starts on empty space draws the Select area directly. The right click (or Esc) cancels the drag in progress or closes edit mode.
 - **Bottom bar**: **+** (new entity, N) and **Group** (G).
+- **Text size** (top right): a number field with − and +, 8 to 32 px (default 13), for the whole scheme and saved in the file: the size of the property names; the other texts follow in proportion. The change shows while it is made and is one undo step; the images exported follow it too. Bigger texts make the entities taller: move what ends up underneath.
 - **New entity**: double click on an empty cell (or the **+** button at the bottom, or the N key). A dialog asks for the **title**, required, and the **color**: picker, hexadecimal code, colors already used in the scheme and a dropdown of preset colors.
 - **Entity**: a box snapped to the grid, with the color in the title band. Below are the properties, one band each separated by a light gray line, each with the square of its color and its icon followed by the name. At the bottom there are three buttons:
   - **Note**: shows or removes the note, a text field as wide as the entity that grows with the text;

@@ -37,6 +37,33 @@ export const MAX_PADDING = 8;
 
 const LIMIT = 100000;
 
+// ------------------------------------------------------------------ text size
+
+/** The size of the main text (px at the 32 px cell): the whole scheme's, `fontSize` in the file only when not the default. */
+export const FONT_SIZE = 13;
+export const MIN_FONT = 8;
+export const MAX_FONT = 32;
+
+/** A valid text size (whole px, MIN_FONT-MAX_FONT), or the default. */
+export function fontSizeOf(v) {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && v !== null && v !== "" ? Math.min(MAX_FONT, Math.max(MIN_FONT, n)) : FONT_SIZE;
+}
+
+/** How much the scheme's texts are scaled from the default size. */
+export const fontScale = (s) => fontSizeOf(s?.fontSize) / FONT_SIZE;
+
+/** Sets the scheme's text size (whole px, MIN_FONT-MAX_FONT) and estimates again the heights that follow the text. */
+export function setFontSize(s, size) {
+  const n = Number(size);
+  if (!Number.isFinite(n)) throw new Error(`dimensione del carattere non valida: ${JSON.stringify(size)}`);
+  const fs = fontSizeOf(n);
+  if (fs === FONT_SIZE) delete s.fontSize;
+  else s.fontSize = fs;
+  for (const x of s.entities) x.h = estimateRows(x, fontScale(s));
+  return fs;
+}
+
 export function empty() {
   return { description: "", props: [], entities: [], links: [], groups: [] };
 }
@@ -133,15 +160,16 @@ export function ensureEntry(s, color, icon, label) {
 
 /**
  * Rows (cells) an entity needs: an estimate by characters, for the server and for files written by
- * hand. The editor measures the real contents (at a 32 px cell) and writes `h` itself.
+ * hand, with the texts scaled by `f` (fontScale). The editor measures the real contents (at a 32 px
+ * cell) and writes `h` itself.
  */
-export function estimateRows(e) {
+export function estimateRows(e, f = 1) {
   const width = e.w * 32;
   const lines = (str, perLine) => String(str ?? "").split(/\n/).reduce((n, p) => n + Math.max(1, Math.ceil(p.length / Math.max(4, perLine))), 0);
   let px = 2; // border
-  px += lines(e.title, (width - 20) / 8.8) * 20 + 10; // title band
-  for (const p of e.properties ?? []) px += Math.max(30, lines(p.name, (width - 76 - (p.type ? p.type.length * 6.6 + 8 : 0)) / 7.2) * 18 + 12) + 1;
-  if (typeof e.note === "string") px += lines(e.note, (width - 20) / 6.4) * 16 + 14;
+  px += lines(e.title, (width - 20) / (8.8 * f)) * 20 * f + 10; // title band
+  for (const p of e.properties ?? []) px += Math.max(30 * f, lines(p.name, (width - 46 - 30 * f - (p.type ? (p.type.length * 6.6 + 8) * f : 0)) / (7.2 * f)) * 18 * f + 12 * f) + 1;
+  if (typeof e.note === "string") px += lines(e.note, (width - 20) / (6.4 * f)) * 16 * f + 14;
   px += 30; // the buttons
   return Math.max(2, Math.ceil(px / 32));
 }
@@ -281,7 +309,7 @@ function propertyOf(p, ids, entityColor, reserved) {
   return out;
 }
 
-function entityOf(e, ids, reserved) {
+function entityOf(e, ids, reserved, f = 1) {
   if (!isObj(e)) throw new Error("entity non valida");
   const id = idOf(e.id, ids, "entity", reserved);
   const x = int(e.x, "entity x");
@@ -295,7 +323,7 @@ function entityOf(e, ids, reserved) {
   const out = { id, x, y, w, h: 1, title, color, properties };
   if (typeof e.note === "string") out.note = text(e.note, 20000);
   const h = Number(e.h);
-  out.h = Number.isInteger(h) && h >= 2 && h <= 1000 ? h : estimateRows(out);
+  out.h = Number.isInteger(h) && h >= 2 && h <= 1000 ? h : estimateRows(out, f);
   return out;
 }
 
@@ -304,6 +332,8 @@ export function normalize(raw) {
   const s = isObj(raw) ? raw : {};
   const out = empty();
   out.description = text(s.description, 100000);
+  const fontSize = fontSizeOf(s.fontSize);
+  if (fontSize !== FONT_SIZE) out.fontSize = fontSize;
   const seen = new Set();
   for (const p of Array.isArray(s.props) ? s.props : []) {
     if (!isObj(p)) throw new Error("voce di legenda non valida");
@@ -330,7 +360,7 @@ export function normalize(raw) {
     ...rawGroups.flatMap((g) => [cleanId(g?.id), ...(Array.isArray(g?.members) ? g.members : []).map((m) => cleanId(String(m ?? "")))]),
   ].filter(Boolean));
   const ids = new Set();
-  for (const e of rawEntities) out.entities.push(entityOf(e, ids, reserved));
+  for (const e of rawEntities) out.entities.push(entityOf(e, ids, reserved, fontScale(out)));
   // every property has its legend entry
   for (const e of out.entities) for (const p of e.properties) ensureEntry(out, p.color, p.icon);
   // links: only between two existing ends (a link to something deleted goes with it)
@@ -654,7 +684,7 @@ export function addEntity(s, { id, x, y, w = ENTITY_W, title, color, note } = {}
   const ids = everyId(s);
   if (cleanId(id) && ids.has(cleanId(id))) throw new Error(`id già usato: ${cleanId(id)}`);
   if (typeof title !== "string" || !title.trim()) throw new Error("un'entity vuole un titolo");
-  const e = entityOf({ id: id ?? nextId(ids, "entity"), x, y, w, title: title.trim(), color, note, properties: [] }, ids);
+  const e = entityOf({ id: id ?? nextId(ids, "entity"), x, y, w, title: title.trim(), color, note, properties: [] }, ids, undefined, fontScale(s));
   s.entities.push(e);
   return e;
 }
@@ -824,7 +854,7 @@ export function setItem(s, id, props, { iconExists = () => true } = {}) {
     for (const p of e.properties) ids.delete(p.id);
     // the height is estimated again only when what it depends on changes (the editor measures the real one)
     const sized = ["w", "title", "note"].some((k) => next[k] !== e[k]);
-    const out = entityOf({ ...next, h: sized ? undefined : e.h }, ids);
+    const out = entityOf({ ...next, h: sized ? undefined : e.h }, ids, undefined, fontScale(s));
     for (const k of Object.keys(e)) delete e[k];
     Object.assign(e, out);
     return { kind: "entity", item: e };
@@ -853,7 +883,7 @@ export function setItem(s, id, props, { iconExists = () => true } = {}) {
     else delete p.type;
   }
   ensureEntry(s, p.color, p.icon);
-  f.entity.h = estimateRows(f.entity);
+  f.entity.h = estimateRows(f.entity, fontScale(s));
   return { kind: "property", item: p };
 }
 
@@ -871,6 +901,7 @@ export const OPS_HELP = `Schema relational (entity su griglia con proprietà). C
 - {op:"kind", color, icon?, new_color?, new_icon?, label?, type?} cambia una voce della legenda: colore, icona (null la toglie), descrizione e tipo di dato (null lo toglie); tutte le proprietà di quel tipo cambiano con lei; una proprietà nuova senza type prende quello della sua voce
 - {op:"link", from, to, from_side?, to_side?, label?, start?, end?, color?, id?} collega due elementi: from e to sono id di un'entity (il suo titolo) o di una proprietà; il lato è "l" (sinistro) o "r" (destro), default from "r" e to "l"; end (default true) e start (default false) = freccia a quel capo; label facoltativa (default vuota), se c'è si vede sul canvas; colore default grigio chiaro (id automatico link-N)
 - {op:"set", id: "link-N", from?, to?, from_side?, to_side?, label?, start?, end?, color?} cambia un link · {op:"delete", id: "link-N"} lo elimina (eliminando un'entity o una proprietà se ne vanno anche i suoi link)
+- {op:"font_size", size} dimensione del carattere di tutto lo schema in px (${MIN_FONT}-${MAX_FONT}, default ${FONT_SIZE}): il testo delle entity (nome delle proprietà; titolo, tipi e note in proporzione); le altezze seguono
 - {op:"description", text, append?} testo della scheda Description · {op:"clear"} svuota lo schema (tiene la descrizione)`;
 
 /**
@@ -907,13 +938,13 @@ function applyOp(s, op, iconExists) {
     case "property": {
       const p = addProperty(s, String(op.entity ?? ""), { ...op, icon: checkIcon(op.icon, iconExists) });
       const f = findProperty(s, p.id);
-      f.entity.h = estimateRows(f.entity);
+      f.entity.h = estimateRows(f.entity, fontScale(s));
       return `creata ${p.id} "${p.name}"${p.type ? ` ${p.type}` : ""} in ${f.entity.id} (posizione ${f.index + 1}), ${p.color}${p.icon ? ` ${p.icon}` : ""} = "${entryOf(s, p.color, p.icon).label}"`;
     }
     case "move_property": {
       const r = moveProperty(s, String(op.id ?? ""), String(op.entity ?? ""), op.index);
-      r.from.h = estimateRows(r.from);
-      r.to.h = estimateRows(r.to);
+      r.from.h = estimateRows(r.from, fontScale(s));
+      r.to.h = estimateRows(r.to, fontScale(s));
       return `spostata ${r.prop.id} in ${r.to.id} (posizione ${r.index + 1})`;
     }
     case "link": {
@@ -959,7 +990,7 @@ function applyOp(s, op, iconExists) {
       // only the entity that loses a property needs a new height estimate
       const owner = findProperty(s, String(op.id ?? ""))?.entity;
       const r = deleteItem(s, String(op.id ?? ""));
-      if (r.kind === "property" && owner) owner.h = estimateRows(owner);
+      if (r.kind === "property" && owner) owner.h = estimateRows(owner, fontScale(s));
       return `${r.kind === "group" || r.kind === "link" ? "eliminato" : "eliminata"} ${r.item.id}`;
     }
     case "label": {
@@ -983,8 +1014,12 @@ function applyOp(s, op, iconExists) {
       const k = propKey(color, iconOf(op.icon));
       const touched = s.entities.filter((e) => e.properties.some((p) => propKey(p.color, p.icon) === k));
       const r = removeEntry(s, color, iconOf(op.icon));
-      for (const e of touched) e.h = estimateRows(e);
+      for (const e of touched) e.h = estimateRows(e, fontScale(s));
       return `rimossa la voce "${r.entry.label}" (${r.removed} proprietà)`;
+    }
+    case "font_size": {
+      const fs = setFontSize(s, op.size);
+      return `carattere a ${fs} px${fs === FONT_SIZE ? " (default)" : ""}`;
     }
     case "description": {
       const t = text(String(op.text ?? ""), 100000);
@@ -1021,6 +1056,7 @@ export function describe(s) {
   const b = bounds(s);
   lines.push(b ? `${s.entities.length} entity, area usata ${b.w}×${b.h} celle dalla cella (${b.x}, ${b.y}).` : "Nessuna entity.");
   lines.push("Coordinate: x verso destra, y verso il basso. Un'entity ha l'angolo in alto a sinistra sulla cella (x, y), è larga w celle e alta h (l'altezza segue il contenuto).");
+  if (s.fontSize) lines.push(`Carattere a ${s.fontSize} px (default ${FONT_SIZE}).`);
   if (s.props.length) {
     lines.push("", "LEGENDA DELLE PROPRIETÀ (colore + icona = tipo di proprietà, con la descrizione dell'utente):");
     for (const p of s.props) {

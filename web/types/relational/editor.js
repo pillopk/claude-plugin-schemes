@@ -16,7 +16,7 @@ import {
   addEntity, addGroup, addLink, addProperty, bounds, deleteArea, deleteItem, depthOf, endName, ENTITY_COLOR, ENTITY_MIN_W, entryOf, findEntity, findGroup, findLink,
   findProperty, GROUP_COLOR, GROUP_PADDING, groupRect, LINK_COLOR, MAX_PADDING, moveProperty, nextLabel, propKey, pruneLinks, setGroup, setLink, DATA_TYPES, dataType,
   topLevelIn, typeInfo, setItem, kindType,
-  deleteGroupAll, descendants,
+  deleteGroupAll, descendants, fontScale, fontSizeOf, setFontSize, MIN_FONT, MAX_FONT, FONT_SIZE,
 } from "./model.js";
 
 const BG = "#0f1316"; // a little darker than the grid scheme's
@@ -297,6 +297,26 @@ export class RelationalEditor {
   commit() {
     this.hooks.onCommit?.(this.ds);
     this.render();
+  }
+
+  /** The scheme's text size, for the number field at the top right of the shell (`fontSize` of the file). */
+  get fontSize() {
+    return fontSizeOf(this.schema?.fontSize);
+  }
+
+  /** The limits of the text size: [min, max, default]. */
+  get fontLimits() {
+    return [MIN_FONT, MAX_FONT, FONT_SIZE];
+  }
+
+  /** Changes the text size: while the field changes a preview (`done` false), then one undo step (`done` true). */
+  setFontSize(n, done) {
+    if (!this.ds) return;
+    if (fontSizeOf(n) !== this.fontSize) {
+      setFontSize(this.schema, n);
+      this.live();
+    }
+    if (done) this.commit();
   }
 
   live() {
@@ -1063,7 +1083,7 @@ export class RelationalEditor {
     const r = e.getBoundingClientRect();
     const sr = this.stageRect;
     const k = this.ds.view.cell / REF;
-    const h = e.classList.contains("rel-prop") ? Math.min(r.height, 30 * k) : r.height;
+    const h = e.classList.contains("rel-prop") ? Math.min(r.height, 30 * k * fontScale(this.schema)) : r.height;
     return [(side === "l" ? r.left : r.right) - sr.left, r.top + h / 2 - sr.top];
   }
 
@@ -1091,13 +1111,14 @@ export class RelationalEditor {
     const d = this.drag;
     const parts = [];
     const hits = [];
+    const fs = fontScale(this.schema);
     const one = (l, A, B, { hit = true, dashed = false } = {}) => {
       const c = linkCurve(A, l.from.side, B, l.to.side, k);
       const hot = this.linkHover?.id === l.id || this.linkEdit?.id === l.id;
       parts.push(`<path d="${c.d}" fill="none" stroke="${l.color}" stroke-width="${hot ? w + 1.5 : w}"${dashed ? ` stroke-dasharray="${6 * k} ${4 * k}"` : ""}/>`);
       if (l.end) parts.push(`<polygon points="${arrowPoints(B, c.c2, arrow).map((q) => q.join(",")).join(" ")}" fill="${l.color}"/>`);
       if (l.start) parts.push(`<polygon points="${arrowPoints(A, c.c1, arrow).map((q) => q.join(",")).join(" ")}" fill="${l.color}"/>`);
-      if (l.label) parts.push(`<text x="${c.mid[0]}" y="${c.mid[1] - 6 * k}" text-anchor="middle" font-size="${12 * k}" fill="${l.color}" stroke="${BG}" stroke-width="${4 * k}" paint-order="stroke" font-family="system-ui, 'Segoe UI', sans-serif">${esc(l.label)}</text>`);
+      if (l.label) parts.push(`<text x="${c.mid[0]}" y="${c.mid[1] - 6 * k * fs}" text-anchor="middle" font-size="${12 * k * fs}" fill="${l.color}" stroke="${BG}" stroke-width="${4 * k}" paint-order="stroke" font-family="system-ui, 'Segoe UI', sans-serif">${esc(l.label)}</text>`);
       if (hit) hits.push(`<path d="${c.d}" fill="none" stroke="transparent" stroke-width="14" pointer-events="stroke" data-link="${esc(l.id)}" class="rel-hit"/>`);
       return c;
     };
@@ -1626,7 +1647,7 @@ export class RelationalEditor {
   /** What makes a box's contents (rebuilt when it changes; its position and size are set at every frame). */
   signature(e) {
     const ne = this.nameEdit && e.properties.some((p) => p.id === this.nameEdit.pid) ? this.nameEdit.pid : null;
-    return JSON.stringify([e.title, e.color, e.properties, typeof e.note === "string", this.editing?.id === e.id, ne, this.highlight]);
+    return JSON.stringify([e.title, e.color, e.properties, typeof e.note === "string", this.editing?.id === e.id, ne, this.highlight, fontScale(this.schema)]);
   }
 
   /** The groups' rectangles and name tabs, outer ones first (under the inner ones). */
@@ -1662,7 +1683,7 @@ export class RelationalEditor {
       x.box.style.setProperty("--ink", contrast(g.color));
       x.box.classList.toggle("hover", this.groupHover === g.id);
       if (x.tab.textContent !== g.name) x.tab.textContent = g.name;
-      x.tab.style.fontSize = `${clamp(12 * k, 9, 18)}px`;
+      x.tab.style.fontSize = `${clamp(12 * k, 9, 18) * fontScale(s)}px`;
     }
   }
 
@@ -1677,6 +1698,8 @@ export class RelationalEditor {
       }
     }
     if (!this.ds) return;
+    // the scheme's text size: the boxes' CSS scales its texts by --fs
+    this.layer.style.setProperty("--fs", String(fontScale(this.schema)));
     const { ox, oy, cell } = this.ds.view;
     const k = cell / REF;
     let grew = false;
@@ -1890,14 +1913,14 @@ function wrap(ctx, str, width) {
       if (line && ctx.measureText(next).width > width) {
         out.push(line.trimEnd());
         line = word.trimStart();
-        // a word longer than the line is cut
-        while (ctx.measureText(line).width > width && line.length > 1) {
-          let n = line.length - 1;
-          while (n > 1 && ctx.measureText(line.slice(0, n)).width > width) n--;
-          out.push(line.slice(0, n));
-          line = line.slice(n);
-        }
       } else line = next;
+      // a word longer than the line is cut (the first of a line too)
+      while (ctx.measureText(line).width > width && line.length > 1) {
+        let n = line.length - 1;
+        while (n > 1 && ctx.measureText(line.slice(0, n)).width > width) n--;
+        out.push(line.slice(0, n));
+        line = line.slice(n);
+      }
     }
     out.push(line);
   }
@@ -1911,36 +1934,36 @@ const FONT = 'system-ui, "Segoe UI", sans-serif';
  * An entity laid out on a canvas at the 32 px cell (the caller scales): returns `paint()` and the
  * heights of its link ends (`anchors`: id → y of the title band or of a property's first line).
  */
-function layoutEntity(ctx, e) {
+function layoutEntity(ctx, e, f = 1) {
   const W = e.w * REF;
   let y = 0;
   const parts = [];
   const anchors = new Map();
   // title band
-  ctx.font = `600 15px ${FONT}`;
+  ctx.font = `600 ${15 * f}px ${FONT}`;
   const tl = wrap(ctx, e.title, W - 16);
-  const headH = tl.length * 20 + 10;
+  const headH = tl.length * 20 * f + 10;
   anchors.set(e.id, headH / 2);
   parts.push(() => {
     ctx.fillStyle = e.color;
     ctx.fillRect(0, 0, W, headH);
     ctx.fillStyle = contrast(e.color);
-    ctx.font = `600 15px ${FONT}`;
-    tl.forEach((l, i) => ctx.fillText(l, 8, 5 + i * 20 + 15));
+    ctx.font = `600 ${15 * f}px ${FONT}`;
+    tl.forEach((l, i) => ctx.fillText(l, 8, 5 + (i * 20 + 15) * f));
   });
   y = headH;
   // properties
-  ctx.font = `13px ${FONT}`;
+  ctx.font = `${13 * f}px ${FONT}`;
   e.properties.forEach((p, i) => {
     // the data type on the right of the name, small and grey
-    ctx.font = `11px ui-monospace, Consolas, monospace`;
-    const tw = p.type ? ctx.measureText(p.type).width + 8 : 0;
-    ctx.font = `13px ${FONT}`;
-    const nl = wrap(ctx, p.name, W - 38 - 36 - tw);
+    ctx.font = `${11 * f}px ui-monospace, Consolas, monospace`;
+    const tw = p.type ? ctx.measureText(p.type).width + 8 * f : 0;
+    ctx.font = `${13 * f}px ${FONT}`;
+    const nl = wrap(ctx, p.name, W - 8 - 30 * f - 36 - tw);
     const sep = i > 0 ? 1 : 0;
-    const h = Math.max(30, nl.length * 18 + 12) + sep;
+    const h = Math.max(30 * f, (nl.length * 18 + 12) * f) + sep;
     const top = y;
-    anchors.set(p.id, top + sep + 15);
+    anchors.set(p.id, top + sep + 15 * f);
     parts.push(() => {
       if (i > 0) {
         ctx.fillStyle = "rgba(214,220,224,.35)";
@@ -1948,35 +1971,35 @@ function layoutEntity(ctx, e) {
       }
       // the square of the kind: as tall as a row of one line, on the left edge; the icon keeps its size
       ctx.fillStyle = p.color;
-      ctx.fillRect(0, top + sep, 30, 30);
+      ctx.fillRect(0, top + sep, 30 * f, 30 * f);
       const img = p.icon ? iconImage(p.icon, contrast(p.color)) : null;
-      if (img) ctx.drawImage(img, 9, top + sep + 9, 12, 12);
+      if (img) ctx.drawImage(img, 15 * f - 6, top + sep + 15 * f - 6, 12, 12);
       ctx.fillStyle = "#e9edf0";
-      ctx.font = `13px ${FONT}`;
-      nl.forEach((l, j) => ctx.fillText(l, 38, top + sep + 6 + j * 18 + 13));
+      ctx.font = `${13 * f}px ${FONT}`;
+      nl.forEach((l, j) => ctx.fillText(l, 30 * f + 8, top + sep + (6 + j * 18 + 13) * f));
       if (p.type) {
-        ctx.font = `11px ui-monospace, Consolas, monospace`;
+        ctx.font = `${11 * f}px ui-monospace, Consolas, monospace`;
         ctx.fillStyle = "#a3adb0";
         ctx.textAlign = "right";
-        ctx.fillText(p.type, W - 36, top + sep + 6 + 13);
+        ctx.fillText(p.type, W - 36, top + sep + 19 * f);
         ctx.textAlign = "left";
       }
     });
     y += h;
   });
   if (typeof e.note === "string") {
-    ctx.font = `italic 12px ${FONT}`;
+    ctx.font = `italic ${12 * f}px ${FONT}`;
     const ll = wrap(ctx, e.note, W - 16);
     const top = y;
-    const h = ll.length * 16 + 12;
+    const h = ll.length * 16 * f + 12;
     parts.push(() => {
       ctx.fillStyle = "rgba(0,0,0,.18)";
       ctx.fillRect(0, top, W, h);
       ctx.fillStyle = "rgba(255,255,255,.1)";
       ctx.fillRect(0, top, W, 1);
       ctx.fillStyle = "#a3adb0";
-      ctx.font = `italic 12px ${FONT}`;
-      ll.forEach((l, j) => ctx.fillText(l, 8, top + 6 + j * 16 + 12));
+      ctx.font = `italic ${12 * f}px ${FONT}`;
+      ll.forEach((l, j) => ctx.fillText(l, 8, top + 6 + (j * 16 + 12) * f));
     });
     y += h;
   }
@@ -2000,7 +2023,7 @@ function layoutEntity(ctx, e) {
 }
 
 /** The links on a canvas (under the entities), with `at(id, side)` giving the point of an end. */
-function paintLinks(ctx, links, at, k, { ink = (c) => c, halo = BG } = {}) {
+function paintLinks(ctx, links, at, k, { ink = (c) => c, halo = BG, f = 1 } = {}) {
   const path = (c) => {
     ctx.beginPath();
     ctx.moveTo(...c.A);
@@ -2028,17 +2051,17 @@ function paintLinks(ctx, links, at, k, { ink = (c) => c, halo = BG } = {}) {
     if (l.end) tri(arrowPoints(B, c.c2, size));
     if (l.start) tri(arrowPoints(A, c.c1, size));
     if (l.label) {
-      ctx.font = `${12 * k}px ${FONT}`;
+      ctx.font = `${12 * k * f}px ${FONT}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "alphabetic";
       if (halo) {
         ctx.lineWidth = 4 * k;
         ctx.strokeStyle = halo;
         ctx.lineJoin = "round";
-        ctx.strokeText(l.label, c.mid[0], c.mid[1] - 6 * k);
+        ctx.strokeText(l.label, c.mid[0], c.mid[1] - 6 * k * f);
       }
       ctx.fillStyle = ink(l.color);
-      ctx.fillText(l.label, c.mid[0], c.mid[1] - 6 * k);
+      ctx.fillText(l.label, c.mid[0], c.mid[1] - 6 * k * f);
       ctx.textAlign = "left";
     }
   }
@@ -2053,6 +2076,7 @@ export async function renderImage(schema, { cell: fixed, format = "png", backgro
   const pairs = schema.entities.flatMap((e) => e.properties.filter((p) => p.icon).map((p) => [p.icon, contrast(p.color)]));
   await iconsReady(pairs);
   const b = bounds(schema) ?? { x: 0, y: 0, w: 8, h: 6 };
+  const fscale = fontScale(schema);
   const margin = 1;
   const cols = b.w + 2 * margin;
   const rows = b.h + 2 * margin;
@@ -2084,7 +2108,7 @@ export async function renderImage(schema, { cell: fixed, format = "png", backgro
     ctx.setLineDash([6 * k, 4 * k]);
     ctx.strokeRect(x0, y0, w, h);
     ctx.setLineDash([]);
-    const fs = clamp(12 * k, 9, 18);
+    const fs = clamp(12 * k, 9, 18) * fscale;
     ctx.font = `600 ${fs}px ${FONT}`;
     const tw = ctx.measureText(g.name).width + 12 * Math.max(0.6, k);
     const th = fs + 8 * Math.max(0.6, k);
@@ -2096,7 +2120,7 @@ export async function renderImage(schema, { cell: fixed, format = "png", backgro
     ctx.textBaseline = "alphabetic";
   }
   // the entities laid out first: the links (under them) need where their ends are
-  const laid = schema.entities.map((e) => ({ e, ...layoutEntity(ctx, e) }));
+  const laid = schema.entities.map((e) => ({ e, ...layoutEntity(ctx, e, fscale) }));
   const ends = new Map();
   for (const { e, anchors, W: w } of laid) {
     const x0 = view.ox + e.x * cell;
@@ -2106,7 +2130,7 @@ export async function renderImage(schema, { cell: fixed, format = "png", backgro
   paintLinks(ctx, schema.links, (id, side) => {
     const q = ends.get(id);
     return q ? [q[side], q.y] : null;
-  }, k, { ink, halo });
+  }, k, { ink, halo, f: fscale });
   for (const { e, paint } of laid) {
     ctx.save();
     ctx.translate(view.ox + e.x * cell, view.oy + e.y * cell);

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { newFile, normalizeFile, serializeFile, TYPES } from "../web/schema.js";
 import {
-  addEntity, addLink, addProperty, applyOps, deleteItem, findEntity, findGroup, groupRect, endName, pruneLinks, setLink, describe, editEntry, empty, entryOf, estimateRows, importLegend, moveProperty, nextLabel, normalize, removeEntry, dataType, typeInfo, kindType,
+  addEntity, addLink, addProperty, applyOps, deleteItem, OPS_HELP, findEntity, findGroup, groupRect, endName, pruneLinks, setLink, describe, editEntry, empty, entryOf, estimateRows, importLegend, moveProperty, nextLabel, normalize, removeEntry, dataType, typeInfo, kindType,
 } from "../web/types/relational/model.js";
 import { MemoryStore, Session } from "../server/session.mjs";
 import { tools } from "../server/tools.mjs";
@@ -402,4 +402,22 @@ test("a group deleted with its contents: entities, nested groups and links go", 
   s = applyOps(s, [{ op: "delete", id: s.groups[0].id }]).schema;
   assert.equal(s.groups.length, 0);
   assert.deepEqual(s.entities.map((e) => e.id), ["c"]);
+});
+
+test("the text size: fontSize of the scheme, the op, the estimates that follow it", () => {
+  let s = normalize({});
+  addEntity(s, { id: "e", x: 0, y: 0, title: "Customer" });
+  for (const name of ["id", "name", "address", "a rather long description of the customer"]) addProperty(s, "e", { name, color: "#4472c4" });
+  const h13 = estimateRows(s.entities[0]);
+  ({ schema: s } = applyOps(s, [{ op: "font_size", size: 20 }]));
+  assert.equal(s.fontSize, 20);
+  assert.ok(s.entities[0].h > h13, "the entity grows with its texts");
+  // a file without h: estimated at its size
+  const read = normalize({ fontSize: 20, entities: [{ id: "e", x: 0, y: 0, title: "T", properties: [{ name: "p", color: "#4472c4" }] }] });
+  assert.equal(read.entities[0].h, estimateRows(read.entities[0], 20 / 13));
+  assert.match(describe(s), /Carattere a 20 px/);
+  ({ schema: s } = applyOps(s, [{ op: "font_size", size: 13 }]));
+  assert.equal(s.fontSize, undefined);
+  assert.equal(s.entities[0].h, h13);
+  assert.match(OPS_HELP, /font_size/);
 });

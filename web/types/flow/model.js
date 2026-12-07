@@ -109,17 +109,45 @@ export function nextId(ids, prefix) {
   return `${prefix}-${n}`;
 }
 
+// ------------------------------------------------------------------ text size
+
+/** The size of the main text (px at the 32 px cell): the whole scheme's, `fontSize` in the file only when not the default. */
+export const FONT_SIZE = 13;
+export const MIN_FONT = 8;
+export const MAX_FONT = 32;
+
+/** A valid text size (whole px, MIN_FONT-MAX_FONT), or the default. */
+export function fontSizeOf(v) {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && v !== null && v !== "" ? Math.min(MAX_FONT, Math.max(MIN_FONT, n)) : FONT_SIZE;
+}
+
+/** How much the scheme's texts are scaled from the default size. */
+export const fontScale = (s) => fontSizeOf(s?.fontSize) / FONT_SIZE;
+
+/** Sets the scheme's text size (whole px, MIN_FONT-MAX_FONT) and estimates again the heights that follow the text. */
+export function setFontSize(s, size) {
+  const n = Number(size);
+  if (!Number.isFinite(n)) throw new Error(`dimensione del carattere non valida: ${JSON.stringify(size)}`);
+  const fs = fontSizeOf(n);
+  if (fs === FONT_SIZE) delete s.fontSize;
+  else s.fontSize = fs;
+  for (const x of s.blocks) x.h = estimateRows(x, fontScale(s));
+  return fs;
+}
+
 // ------------------------------------------------------------------ sizes
 
 /**
  * Rows (cells) a block needs for its text: an estimate by characters, for the server and for files
- * written by hand. The editor measures the real text (at a 32 px cell) and writes `h` itself.
+ * written by hand, with the texts scaled by `f` (fontScale). The editor measures the real text (at a
+ * 32 px cell) and writes `h` itself.
  */
-export function estimateRows(b) {
+export function estimateRows(b, f = 1) {
   const inner = b.kind === "loop" ? b.w * 32 * 0.64 : b.kind === "subprocess" ? b.w * 32 - 36 : b.w * 32 - 20;
-  const perLine = Math.max(4, Math.floor(inner / (b.kind === "note" ? 6.6 : 7.4)));
+  const perLine = Math.max(4, Math.floor(inner / ((b.kind === "note" ? 6.6 : 7.4) * f)));
   const lines = String(b.text ?? "").split(/\n/).reduce((n, p) => n + Math.max(1, Math.ceil(p.length / perLine)), 0);
-  return rowsFor(b.kind, lines * (b.kind === "note" ? 16 : 18) + (b.kind === "subprocess" && b.file ? 14 : 0));
+  return rowsFor(b.kind, (lines * (b.kind === "note" ? 16 : 18) + (b.kind === "subprocess" && b.file ? 14 : 0)) * f);
 }
 
 /** Rows (cells) a block needs for its contents `th` px tall (at the 32 px cell): text, and a subprocess's file name. */
@@ -213,7 +241,7 @@ function outputsOf(list, oids, reserved) {
   });
 }
 
-function blockOf(b, ids, oids, reserved) {
+function blockOf(b, ids, oids, reserved, f = 1) {
   if (!isObj(b)) throw new Error("blocco non valido");
   const kind = b.kind ?? "process";
   if (!KINDS.includes(kind)) throw new Error(`kind deve essere uno tra ${KINDS.join(", ")}: ${JSON.stringify(b.kind)}`);
@@ -233,7 +261,7 @@ function blockOf(b, ids, oids, reserved) {
     if (pointers.length) out.pointers = pointers;
   }
   const h = Number(b.h);
-  out.h = Number.isInteger(h) && h >= MIN_H[kind] && h <= 1000 ? h : estimateRows(out);
+  out.h = Number.isInteger(h) && h >= MIN_H[kind] && h <= 1000 ? h : estimateRows(out, f);
   return out;
 }
 
@@ -270,6 +298,8 @@ export function normalize(raw) {
   const s = isObj(raw) ? raw : {};
   const out = empty();
   out.description = text(s.description, 100000);
+  const fontSize = fontSizeOf(s.fontSize);
+  if (fontSize !== FONT_SIZE) out.fontSize = fontSize;
   // the ids written in the file (and named by its arrows): an element without one, or with a duplicate,
   // never takes one of these
   const rawBlocks = Array.isArray(s.blocks) ? s.blocks : [];
@@ -282,7 +312,7 @@ export function normalize(raw) {
   ].filter(Boolean));
   const ids = new Set();
   const oids = new Set();
-  for (const b of rawBlocks) out.blocks.push(blockOf(b, ids, oids, reserved));
+  for (const b of rawBlocks) out.blocks.push(blockOf(b, ids, oids, reserved, fontScale(out)));
   // arrows: only valid ones, one per output (the first wins)
   const used = new Set();
   for (const e of rawEdges) {
@@ -536,7 +566,7 @@ const allOids = (s) => new Set(s.blocks.flatMap((b) => (b.outputs ?? []).map((o)
 export function addBlock(s, { id, kind = "process", x, y, w, text: t, color, fill, outputs, file, side, pointers } = {}) {
   const ids = everyId(s);
   if (cleanId(id) && ids.has(cleanId(id))) throw new Error(`id già usato: ${cleanId(id)}`);
-  const b = blockOf({ id: id ?? nextId(ids, "block"), kind, x, y, w, text: t, color, fill, outputs, file, side, pointers }, ids, allOids(s));
+  const b = blockOf({ id: id ?? nextId(ids, "block"), kind, x, y, w, text: t, color, fill, outputs, file, side, pointers }, ids, allOids(s), undefined, fontScale(s));
   s.blocks.push(b);
   syncColors(s);
   return b;
@@ -681,7 +711,7 @@ export function setBlock(s, id, props) {
     if (pointers.length) b.pointers = pointers;
     else delete b.pointers;
   }
-  if (props.text !== undefined || props.w !== undefined || props.outputs !== undefined || props.file !== undefined) b.h = estimateRows(b);
+  if (props.text !== undefined || props.w !== undefined || props.outputs !== undefined || props.file !== undefined) b.h = estimateRows(b, fontScale(s));
   syncColors(s);
   return b;
 }
@@ -730,6 +760,7 @@ export const OPS_HELP = `Schema flow (diagramma di flusso). Coordinate intere: x
 - {op:"move", id, dx, dy} sposta un blocco, o un gruppo con tutto quello che contiene · {op:"delete", id} elimina un blocco (con le sue frecce), una freccia (edge-N) o un gruppo (i blocchi restano; con contents:true se ne vanno anche loro e i gruppi dentro)
 - {op:"delete_area", area:{x,y,w,h}} elimina tutti i blocchi interamente dentro l'area (con le loro frecce; i gruppi rimasti vuoti se ne vanno)
 - {op:"label", color, label} descrizione di un colore in legenda · {op:"recolor", color, to} cambia colore a tutti i blocchi di quel colore
+- {op:"font_size", size} dimensione del carattere di tutto lo schema in px (${MIN_FONT}-${MAX_FONT}, default ${FONT_SIZE}): il testo dei blocchi (testo dei blocchi; note, file ed etichette in proporzione); le altezze seguono
 - {op:"description", text, append?} testo della scheda Description · {op:"clear"} svuota lo schema (tiene la descrizione)`;
 
 /**
@@ -807,6 +838,10 @@ function applyOp(s, op) {
       const n = recolor(s, op.color, op.to);
       return `${n} blocchi cambiati di colore`;
     }
+    case "font_size": {
+      const fs = setFontSize(s, op.size);
+      return `carattere a ${fs} px${fs === FONT_SIZE ? " (default)" : ""}`;
+    }
     case "description": {
       const t = text(String(op.text ?? ""), 100000);
       s.description = op.append && s.description ? `${s.description}\n${t}` : t;
@@ -847,6 +882,7 @@ export function describe(s) {
   const b = bounds(s);
   lines.push(b ? `${s.blocks.length} blocchi e ${s.edges.length} frecce, area usata ${b.w}×${b.h} celle dalla cella (${b.x}, ${b.y}).` : "Nessun blocco.");
   lines.push("Coordinate: x verso destra, y verso il basso. Un blocco ha l'angolo in alto a sinistra sulla cella (x, y), è largo w celle e alto h. Le frecce escono dalle uscite (in basso; per un decision distribuite sul lato basso, da sinistra a destra) ed entrano nell'ingresso in alto.");
+  if (s.fontSize) lines.push(`Carattere a ${s.fontSize} px (default ${FONT_SIZE}).`);
   if (s.colors.length) {
     lines.push("", "LEGENDA DEI COLORI:");
     for (const c of s.colors) lines.push(`  ${c.color} "${c.label}" — ${s.blocks.filter((x) => x.color === c.color).length} blocchi`);

@@ -297,3 +297,23 @@ test("a group deleted with its contents: blocks, nested groups and arrows go", (
   assert.deepEqual(s.groups.map((g) => [g.id, g.members]), [["group-3", ["c"]]]);
   assert.match(OPS_HELP, /contents:true/);
 });
+
+test("the text size: fontSize of the scheme, the op, the estimates that follow it", () => {
+  let s = normalize({});
+  assert.equal(s.fontSize, undefined); // the default stays out of the file
+  addBlock(s, { id: "a", kind: "process", x: 0, y: 0, w: 4, text: "A rather long text that wraps on a few lines of the block" });
+  const h13 = s.blocks[0].h;
+  ({ schema: s } = applyOps(s, [{ op: "font_size", size: 26 }]));
+  assert.equal(s.fontSize, 26);
+  assert.ok(s.blocks[0].h > h13, "the block grows with its text");
+  assert.equal(estimateRows(s.blocks[0], 2), s.blocks[0].h);
+  assert.match(describe(s), /Carattere a 26 px/);
+  assert.equal(normalize({ fontSize: 99 }).fontSize, 32);
+  assert.equal(normalize({ fontSize: 2 }).fontSize, 8);
+  assert.equal(normalize({ fontSize: "x" }).fontSize, undefined);
+  ({ schema: s } = applyOps(s, [{ op: "font_size", size: 13 }]));
+  assert.equal(s.fontSize, undefined);
+  assert.equal(s.blocks[0].h, h13);
+  assert.throws(() => applyOps(s, [{ op: "font_size", size: "big" }]), /non valida/);
+  assert.match(OPS_HELP, /font_size/);
+});
