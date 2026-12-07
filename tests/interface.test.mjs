@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { newFile, normalizeFile } from "../web/schema.js";
 import { addContent, addStyle, allContents, contentBoxes, findContent, removeContent, removeStyle, setContent, setStyle, styled } from "../web/types/interface/model.js";
 import { addRegion, allRegions, applyOps, cut, cutAt, describe, empty, everyId, findRegion, findSeg, frameOf, layout, moveDivider, normalize, pageSize, pathTo, RATIO_NAMES, remBase, screenSize, textPx, textSizeText, regionBoxes, removeRegion, removeSeg, setRatio, setRegion, setSize, setUnit, split, swapNext, touched } from "../web/types/interface/model.js";
-import { isSection, resolveSections, sectionFiles, sectionHeight, setFixed, setSection } from "../web/types/interface/model.js";
+import { isSection, resolveSections, sectionClash, sectionFiles, sectionHeight, setFixed, setSection } from "../web/types/interface/model.js";
 
 const px = (s, axis) => layout(s, axis).map((x) => Math.round(x.px));
 
@@ -718,4 +718,44 @@ test("section rows: only on an empty screen row of a flow page; fixed drops them
   setSection(s, "row-2", "x.schema");
   setFixed(s, true);
   assert.ok(s.rows.every((x) => !x.section));
+});
+
+test("section rows are reserved: no region, content, cut, drag or size; deletes refused when they would cover one", () => {
+  const s = flowPage([240, 240, 240]);
+  setSection(s, "row-2", "x.schema");
+  const before = JSON.stringify(s);
+  assert.throws(() => addRegion(s, { rows: [1, 3] }), /sezione/);
+  assert.throws(() => addContent(s, "text", { rows: [2, 2] }), /sezione/);
+  assert.throws(() => cut(s, "rows", 300), /sezione/);
+  assert.throws(() => moveDivider(s, "rows", 1, 600), /sezione/);
+  assert.throws(() => setSize(s, "row-2", 100, "px"), /sezione/);
+  assert.throws(() => split(s, "rows", [100, 100]), /sezione/);
+  assert.equal(JSON.stringify(s), before, "nothing changed");
+  const r = addRegion(s, { rows: [1, 1] });
+  assert.throws(() => setRegion(s, r.id, { rows: [1, 2] }), /sezione/);
+  const t = addContent(s, "text", { rows: [3, 3] });
+  assert.throws(() => setContent(s, t.id, { rows: [2, 3] }), /sezione/);
+  // a row whose only neighbors are sections, with something on it: refused
+  removeRegion(s, r.id);
+  setSection(s, "row-1", "y.schema");
+  assert.throws(() => removeSeg(s, "row-3"), /sezion/);
+  assert.equal(sectionClash(s), null);
+});
+
+test("section rows: a swap moves a whole section row; one that would stretch a region over it is refused", () => {
+  const s = flowPage([240, 240, 240]);
+  const r = addRegion(s, { rows: [3, 3] });
+  setSection(s, "row-1", "x.schema");
+  swapNext(s, "row-1");
+  assert.deepEqual(s.rows.map((x) => x.id), ["row-2", "row-1", "row-3"]);
+  assert.deepEqual(findRegion(s, r.id).cells.rows, ["row-3", "row-3"]);
+  removeSeg(s, "row-2");
+  assert.equal(sectionClash(s), null);
+  // a region over rows 1-2 keeps its place in a swap of row 2 with the section below: it would cover it
+  const t = flowPage([240, 240, 240]);
+  addRegion(t, { rows: [1, 2] });
+  setSection(t, "row-3", "x.schema");
+  const before = JSON.stringify(t);
+  assert.throws(() => swapNext(t, "row-2"), /sezione/);
+  assert.equal(JSON.stringify(t), before);
 });

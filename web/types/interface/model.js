@@ -323,6 +323,54 @@ export function resolveSections(s, read, self = null) {
   return { changed, errors };
 }
 
+/** What would cover a section row (a flow region or a content on the screen), as a message; null: nothing. */
+export function sectionClash(s) {
+  if (!isFlow(s)) return null;
+  for (const row of s.rows) {
+    if (!row.section) continue;
+    const on = onRow(s, row.id);
+    if (on.length) return `${on[0].id} starebbe sulla sezione ${row.id} (${row.section.file}): una riga-sezione è riservata`;
+  }
+  return null;
+}
+
+/** A section row can't be cut, dragged or sized: its height is the section's. */
+const sectionFixed = (seg) => new Error(`${seg.id} è una sezione (${seg.section.file}): la sua altezza è quella dello schema incluso`);
+
+/**
+ * Runs a change of the page; if it would put a region or a content on a section row, the page goes
+ * back to what it was (the same object: the editor holds it) and the change throws.
+ */
+function guarded(s, fn) {
+  if (!isFlow(s) || !s.rows.some(isSection)) return fn();
+  const before = structuredClone(s);
+  const back = () => {
+    for (const k of Object.keys(s)) delete s[k];
+    Object.assign(s, before);
+  };
+  let out;
+  try {
+    out = fn();
+  } catch (e) {
+    back();
+    throw e;
+  }
+  const bad = sectionClash(s);
+  if (bad) {
+    back();
+    throw new Error(bad);
+  }
+  return out;
+}
+
+// the changes that could move a region or a content onto a section row: refused when they would
+export const addRegion = (s, ...a) => guarded(s, () => addRegion0(s, ...a));
+export const setRegion = (s, ...a) => guarded(s, () => setRegion0(s, ...a));
+export const addContent = (s, ...a) => guarded(s, () => addContent0(s, ...a));
+export const setContent = (s, ...a) => guarded(s, () => setContent0(s, ...a));
+export const swapNext = (s, ...a) => guarded(s, () => swapNext0(s, ...a));
+export const removeSeg = (s, ...a) => guarded(s, () => removeSeg0(s, ...a));
+
 /** The rows of a flow page in px (those in percent: of the screen's height), each one at least MIN_PX. */
 function flowRows(s) {
   const H = screenSize(s)[1];
@@ -1027,6 +1075,10 @@ export function cutAt(s, axis, at, { free = false, frame } = {}) {
 
 /** Splits the column or row of a frame under `at` px (from its edge) in two (the same unit). Returns the new one. */
 export function cut(s, axis, at, opts = {}) {
+  if (flowList(s, axis, opts.frame)) {
+    const L = layout(s, "rows").find((x) => Number(at) >= x.start && Number(at) < x.end);
+    if (L?.seg.section) throw sectionFixed(L.seg);
+  }
   const c = cutAt(s, axis, Number(at), opts);
   if (!c) throw new Error(`nessun taglio possibile a ${at}px: i due pezzi devono essere di almeno ${MIN_PX}px`);
   const node = frameOf(s, opts.frame).node;
@@ -1052,6 +1104,7 @@ export function moveDivider(s, axis, index, at, { free = false, frame } = {}) {
     const L = layout(s, "rows");
     const a = L[index];
     if (!a) throw new Error(`nessuna riga ${index + 1}`);
+    if (a.seg.section) throw sectionFixed(a.seg);
     const raw = Math.max(MIN_PX, at - a.start);
     a.seg.size = Math.max(MIN_PX, free ? Math.round(raw) : Math.round(raw / 10) * 10);
     refit(s);
@@ -1090,6 +1143,7 @@ export function setSize(s, id, size, unit, withId) {
   const list = node[axis];
   // a flow page: a row has its own height (px), the page follows
   if (flowList(s, axis, f.frame)) {
+    if (seg.section) throw sectionFixed(seg);
     if (unit !== undefined && unit !== "px") throw new Error("le righe di una pagina flow sono in px");
     const v = Math.round(Number(size));
     if (!Number.isFinite(v) || v < MIN_PX) throw new Error(`misura non valida: almeno ${MIN_PX}px`);
@@ -1121,7 +1175,7 @@ export function setSize(s, id, size, unit, withId) {
  * Removes a column or row: its space goes to a neighbor in percent (the previous one first: they
  * adapt to the frame), or else to the previous one (the next one for the first).
  */
-export function removeSeg(s, id) {
+function removeSeg0(s, id) {
   const f = findSeg(s, id);
   if (!f) throw new Error(`colonna o riga inesistente: ${id}`);
   const { axis, index, seg, node } = f;
@@ -1130,7 +1184,15 @@ export function removeSeg(s, id) {
   const total = axisTotal(s, axis, f.frame);
   const prev = list[index - 1];
   const next = list[index + 1];
-  const to = prev?.unit === "%" ? prev : next?.unit === "%" ? next : prev ?? next;
+  let to = prev?.unit === "%" ? prev : next?.unit === "%" ? next : prev ?? next;
+  // a flow page with section rows: what sits on the row goes to a neighbor that is not a section
+  if (flowList(s, axis, f.frame) && list.some(isSection)) {
+    to = [prev, next].find((x) => x && !x.section) ?? null;
+    if (!to) {
+      if (onRow(s, id).length) throw new Error(`su ${id} ci sono region o contenuti e le righe accanto sono sezioni: toglili prima`);
+      to = prev ?? next;
+    }
+  }
   // a flow page gets shorter; elsewhere a neighbor takes the space
   if (!flowList(s, axis, f.frame)) to.size = fromPx(toPx(to, total) + toPx(seg, total), to.unit, total);
   list.splice(index, 1);
@@ -1166,7 +1228,7 @@ export function setUnit(s, id, unit) {
  * the two moves with it; a region on both stays on both; a region that goes from one of them to cells
  * outside the pair keeps the same place (its edge goes to the other one).
  */
-export function swapNext(s, id) {
+function swapNext0(s, id) {
   const f = findSeg(s, id);
   if (!f) throw new Error(`colonna o riga inesistente: ${id}`);
   const { axis, index, node } = f;
@@ -1240,6 +1302,7 @@ export function split(s, axis, sizes, frame) {
   const F = frameOf(s, frame);
   const node = F.node;
   const flow = flowList(s, axis, frame);
+  if (flow && s.rows.some(isSection)) throw new Error("la pagina ha righe-sezione: usa cut, row e delete");
   // a flow page: sizes in px (in % of the screen's height), "*" = what is left of the screen, or a new row's height
   const total = flow ? screenSize(s)[1] : axis === "rows" ? F.h : F.w;
   const list = sizes.map(parseSize);
@@ -1345,7 +1408,7 @@ function pairRef(node, axis, v) {
  * cols[0] to cols[1] and the row rows[0] to rows[1] (ids or numbers from 1). It gets one column and
  * one row of 100%, to split later.
  */
-export function addRegion(s, { id, name, color, cols, rows, margin, padding, in: frame, position, x, y, w, h, repeat } = {}) {
+function addRegion0(s, { id, name, color, cols, rows, margin, padding, in: frame, position, x, y, w, h, repeat } = {}) {
   const F = frameOf(s, frame);
   if (F.node.body) throw new Error(`${F.id} è un body container: contiene pagine, non region`);
   if (F.depth >= MAX_DEPTH) throw new Error(`region annidate troppo in profondità (massimo ${MAX_DEPTH})`);
@@ -1388,7 +1451,7 @@ export function addRegion(s, { id, name, color, cols, rows, margin, padding, in:
  * content). Flow → absolute: the rectangle starts where the region is; absolute → flow: the region
  * takes the cells its rectangle touches.
  */
-export function setRegion(s, id, props) {
+function setRegion0(s, id, props) {
   const r = findRegion(s, id);
   if (!r) throw new Error(`region inesistente: ${id}`);
   const parent = parentOf(s, id);
@@ -1493,7 +1556,7 @@ export function contentBoxes(s, c) {
 }
 
 /** A new content ("media" or "text"; "image" is a media) in a frame (`in`: a region's id; default the screen) over its cells. */
-export function addContent(s, kind0, props = {}) {
+function addContent0(s, kind0, props = {}) {
   const kind = kindOf(kind0);
   if (!CONTENT_KINDS.includes(kind)) throw new Error(`tipo di contenuto non valido: ${kind} (${CONTENT_KINDS.join(", ")})`);
   const node = frameOf(s, props.in).node;
@@ -1514,7 +1577,7 @@ export function addContent(s, kind0, props = {}) {
 }
 
 /** Changes a content: name, margin, cols, rows (its cells), and for a text: text, size, align, valign. */
-export function setContent(s, id, props) {
+function setContent0(s, id, props) {
   const f = findContent(s, id);
   if (!f) throw new Error(`contenuto inesistente: ${id}`);
   const c = f.content;
