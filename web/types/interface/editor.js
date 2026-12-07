@@ -1405,6 +1405,8 @@ export class InterfaceEditor {
    */
   async sectionDialog(id) {
     const ds = this.ds;
+    // an edit in progress ends first: cancelled later, it would put a region back on the new section
+    if (this.editing) this.finishEdit(true);
     const f = findSeg(this.schema, id);
     if (!f) return;
     const own = this.hooks.ownPath?.(ds) ?? null;
@@ -2052,6 +2054,9 @@ export class InterfaceEditor {
     const v = this.ds.view;
     const F = this.F;
     drawScreen(ctx, this.schema, v, W, H, { divider: this.drag?.type === "divider" && this.drag.moved ? this.drag : null, frame: F });
+    // the section rows under everything of the page: the name tabs of the regions below them and the
+    // absolute regions over them stay on top
+    drawSections(ctx, this.schema, v, this.sectionDocs, { errors: this.sectionErrors });
     const d = this.drag;
     const moving = d?.type === "region-edit" ? d.id : null;
     // lit: hovered, hovered in the legend, edited, and the texts of a style hovered in the Styles tab
@@ -2060,7 +2065,6 @@ export class InterfaceEditor {
     drawContents(ctx, this.schema, v, { lit, skip: moving, errors: this.linkErrors });
     drawRepeats(ctx, this.schema, v);
     this.drawBodies(ctx, v);
-    drawSections(ctx, this.schema, v, this.sectionDocs, { errors: this.sectionErrors });
     drawLinkPins(ctx, this.schema, v, { skip: moving });
     // drilled into a region: what is outside its border fades
     if (this.fid) {
@@ -3009,10 +3013,10 @@ export async function renderImage(schema, { cell, format = "png" } = {}) {
   const ctx = img.ctx;
   const view = { ox: BAR, oy: top, scale };
   drawScreen(ctx, schema, view, W, H, { clear: !!cell });
+  drawSections(ctx, schema, view, await fetchSections(schema));
   drawRegions(ctx, schema, view);
   drawContents(ctx, schema, view);
   drawRepeats(ctx, schema, view);
-  drawSections(ctx, schema, view, await fetchSections(schema));
   // a flow page: where the screen ends at first (what is seen without scrolling), dashed
   if (isFlow(schema) && screenSize(schema)[1] < SH) {
     const y = Math.round(top + screenSize(schema)[1] * scale) + 0.5;

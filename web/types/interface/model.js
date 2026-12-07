@@ -323,15 +323,19 @@ export function resolveSections(s, read, self = null) {
   return { changed, errors };
 }
 
-/** What would cover a section row (a flow region or a content on the screen), as a message; null: nothing. */
+/** The flow regions and contents of the screen on a section row: [{ item, row }]. */
+function clashes(s) {
+  if (!isFlow(s)) return [];
+  return s.rows.filter(isSection).flatMap((row) => onRow(s, row.id).map((item) => ({ item, row })));
+}
+
+const clashText = ({ item, row }) => `${item.id} starebbe sulla sezione ${row.id} (${row.section.file}): una riga-sezione è riservata`;
+const clashKey = ({ item, row }) => `${item.id}|${row.id}`;
+
+/** What covers a section row (a flow region or a content on the screen), as a message; null: nothing. */
 export function sectionClash(s) {
-  if (!isFlow(s)) return null;
-  for (const row of s.rows) {
-    if (!row.section) continue;
-    const on = onRow(s, row.id);
-    if (on.length) return `${on[0].id} starebbe sulla sezione ${row.id} (${row.section.file}): una riga-sezione è riservata`;
-  }
-  return null;
+  const c = clashes(s)[0];
+  return c ? clashText(c) : null;
 }
 
 /** A section row can't be cut, dragged or sized: its height is the section's. */
@@ -344,6 +348,8 @@ const sectionFixed = (seg) => new Error(`${seg.id} è una sezione (${seg.section
 function guarded(s, fn) {
   if (!isFlow(s) || !s.rows.some(isSection)) return fn();
   const before = structuredClone(s);
+  // only a clash this change makes is refused: one already in the file (written by hand) stays
+  const had = new Set(clashes(s).map(clashKey));
   const back = () => {
     for (const k of Object.keys(s)) delete s[k];
     Object.assign(s, before);
@@ -355,10 +361,10 @@ function guarded(s, fn) {
     back();
     throw e;
   }
-  const bad = sectionClash(s);
+  const bad = clashes(s).find((c) => !had.has(clashKey(c)));
   if (bad) {
     back();
-    throw new Error(bad);
+    throw new Error(clashText(bad));
   }
   return out;
 }

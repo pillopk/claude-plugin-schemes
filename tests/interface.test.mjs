@@ -766,3 +766,13 @@ test("op section and describe", () => {
   assert.match(describe(schema), /row-1 .*SEZIONE "header\.schema"/);
   assert.equal(applyOps(schema, [{ op: "section", id: "row-1", file: null }]).schema.rows[0].section, undefined);
 });
+
+test("section rows: a clash already in the file does not block other edits, only new clashes are refused", () => {
+  const s = normalize({ fixed: false, rows: [{ id: "row-1", unit: "px", size: 240, section: { file: "x.schema" } }, { id: "row-2", unit: "px", size: 240 }],
+    regions: [{ id: "region-1", name: "old", cells: { cols: ["col-1", "col-1"], rows: ["row-1", "row-1"] } }] });
+  assert.match(sectionClash(s), /region-1/);
+  const r = addRegion(s, { rows: [2, 2] });
+  assert.ok(findRegion(s, r.id), "an edit elsewhere goes through");
+  assert.ok(applyOps(s, [{ op: "region", rows: [2, 2] }]).schema);
+  assert.throws(() => addRegion(s, { rows: [1, 2] }), /sezione/, "a new item on the section is still refused");
+});
