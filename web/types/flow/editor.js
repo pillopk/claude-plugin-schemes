@@ -3,7 +3,7 @@
 // the zoom; only its box is snapped to the grid (x, y, w; h follows the text). The arrows, under the
 // blocks, are drawn in SVG from the connectors' geometry (model.js).
 import { bi, onIconLoaded } from "../../icons.js";
-import { inkOn, newImage, pageColor, path2d } from "../../image.js";
+import { growBounds, inkOn, measureContext, newImage, padBox, pageColor, path2d, pathBox } from "../../image.js";
 import { numField } from "../../numfield.js";
 import { pinEl } from "../../pin.js";
 import { colorField, lineStyleField } from "../../pickers.js";
@@ -1789,9 +1789,38 @@ function paintBlock(ctx, b, f = 1) {
  * grid, cell size fitted to the image, with the cell numbers on the edges. Export (`cell` px per cell):
  * PNG or SVG (`format`) of just the scheme, without the grid, on a transparent, white or black `background`.
  */
+/**
+ * Where the arrows are drawn at `cell` px per cell (cell 0 at 0 px): boxes [x0, y0, x1, y1] of their
+ * curves with the heads and of their texts (an arrow going back runs beside the blocks).
+ */
+function edgesBoxes(schema, cell, f) {
+  const k = cell / REF;
+  const ctx = measureContext();
+  ctx.font = `${12 * k * f}px ${FONT}`;
+  const at = ([x, y]) => [x * cell, y * cell];
+  const box = (x) => [x.x * cell, x.y * cell, (x.x + x.w) * cell, (x.y + x.h) * cell];
+  const out = [];
+  for (const e of schema.edges) {
+    const a = findBlock(schema, e.from);
+    const b = findBlock(schema, e.to);
+    const o = a && connectors(a).outs.find((x) => (x.id ?? null) === (e.out ?? null));
+    const i = b && connectors(b).in;
+    if (!o || !i) continue;
+    const c = edgeCurve(at([o.x, o.y]), o.dir, at([i.x, i.y]), cell, box(a), box(b));
+    out.push(padBox(pathBox(c.d), Math.max(6, 10 * k)));
+    if (e.label) {
+      const w = ctx.measureText(e.label).width / 2 + 2 * k;
+      const y = c.mid[1] - 6 * k * f;
+      out.push([c.mid[0] - w, y - 14 * k * f, c.mid[0] + w, y + 4 * k * f]);
+    }
+  }
+  return out;
+}
+
 export async function renderImage(schema, { cell: fixed, format = "png", background = "transparent" } = {}) {
-  const b0 = bounds(schema) ?? { x: 0, y: 0, w: 8, h: 6 };
   const fscale = fontScale(schema);
+  // the blocks, groups and notes, and the arrows where they go out of them (measured at the export's cell)
+  const b0 = growBounds(bounds(schema) ?? { x: 0, y: 0, w: 8, h: 6 }, edgesBoxes(schema, fixed ?? REF, fscale), fixed ?? REF);
   const margin = 1;
   const cols = b0.w + 2 * margin;
   const rows = b0.h + 2 * margin;

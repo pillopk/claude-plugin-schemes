@@ -7,7 +7,7 @@
 import { bi, iconImage, iconsReady, onIconLoaded } from "../../icons.js";
 import { colorField, iconBrowser, lineStyleField } from "../../pickers.js";
 import { dashAttr, dashPattern, setDash } from "../../linestyle.js";
-import { inkOn, newImage, pageColor } from "../../image.js";
+import { growBounds, inkOn, measureContext, newImage, padBox, pageColor, pathBox } from "../../image.js";
 import { numField } from "../../numfield.js";
 import { areaEls, areaOf, inside } from "../../select.js";
 import { el, fill, toast } from "../../util.js";
@@ -2079,6 +2079,35 @@ function paintLinks(ctx, links, at, k, { ink = (c) => c, halo = BG, f = 1 } = {}
 }
 
 /**
+ * Where the links are drawn at `cell` px per cell (cell 0 at 0 px): boxes [x0, y0, x1, y1] of their
+ * curves with the arrows' heads and of their texts. A loop on one side goes out of the entities' area.
+ */
+function linksBoxes(schema, cell, f) {
+  const ctx = measureContext();
+  const k = cell / REF;
+  const ends = new Map();
+  for (const e of schema.entities) {
+    const { anchors } = layoutEntity(ctx, e, f);
+    for (const [id, ay] of anchors) ends.set(id, { l: e.x * cell, r: (e.x + e.w) * cell, y: e.y * cell + ay * k });
+  }
+  const out = [];
+  ctx.font = `${12 * k * f}px ${FONT}`;
+  for (const l of schema.links ?? []) {
+    const a = ends.get(l.from.id);
+    const b = ends.get(l.to.id);
+    if (!a || !b) continue;
+    const c = linkCurve([a[l.from.side], a.y], l.from.side, [b[l.to.side], b.y], l.to.side, k);
+    out.push(padBox(pathBox(c.d), Math.max(6, 10 * k)));
+    if (l.label) {
+      const w = ctx.measureText(l.label).width / 2 + 2 * k;
+      const y = c.mid[1] - 6 * k * f;
+      out.push([c.mid[0] - w, y - 14 * k * f, c.mid[0] + w, y + 4 * k * f]);
+    }
+  }
+  return out;
+}
+
+/**
  * The scheme as an image, with one cell of margin. For Claude (no `cell`): a PNG on the editor's dark
  * grid, cell size fitted to the image, with the cell numbers on the edges. Export (`cell` px per cell):
  * PNG or SVG (`format`) of just the scheme, without the grid, on a transparent, white or black `background`.
@@ -2086,8 +2115,9 @@ function paintLinks(ctx, links, at, k, { ink = (c) => c, halo = BG, f = 1 } = {}
 export async function renderImage(schema, { cell: fixed, format = "png", background = "transparent" } = {}) {
   const pairs = schema.entities.flatMap((e) => e.properties.filter((p) => p.icon).map((p) => [p.icon, contrast(p.color)]));
   await iconsReady(pairs);
-  const b = bounds(schema) ?? { x: 0, y: 0, w: 8, h: 6 };
   const fscale = fontScale(schema);
+  // the entities and groups, and the links where they go out of them (measured at the export's cell)
+  const b = growBounds(bounds(schema) ?? { x: 0, y: 0, w: 8, h: 6 }, linksBoxes(schema, fixed ?? REF, fscale), fixed ?? REF);
   const margin = 1;
   const cols = b.w + 2 * margin;
   const rows = b.h + 2 * margin;

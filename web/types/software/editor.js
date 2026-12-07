@@ -4,7 +4,7 @@
 // DOM element laid out at a 32 px cell and scaled with the zoom; only its box is snapped to the grid
 // (x, y, w; h follows the text). Links are drawn in SVG under the objects, groups under the links.
 import { bi, iconImage, iconsReady, onIconLoaded } from "../../icons.js";
-import { inkOn, newImage, pageColor, path2d } from "../../image.js";
+import { growBounds, inkOn, measureContext, newImage, padBox, pageColor, path2d, pathBox } from "../../image.js";
 import { numField } from "../../numfield.js";
 import { colorField, iconBrowser, lineStyleField } from "../../pickers.js";
 import { dashAttr, dashPattern, setDash } from "../../linestyle.js";
@@ -1838,9 +1838,36 @@ function paintNode(ctx, n) {
  * grid, cell size fitted to the image, with the cell numbers on the edges. Export (`cell` px per cell):
  * PNG or SVG (`format`) of just the scheme, without the grid, on a transparent, white or black `background`.
  */
+/**
+ * Where the links are drawn at `cell` px per cell (cell 0 at 0 px): boxes [x0, y0, x1, y1] of their
+ * curves with the arrows' heads and of their descriptions (a long one can be wider than its objects).
+ */
+function linksBoxes(schema, cell) {
+  const k = cell / REF;
+  const fs = clamp(12 * k, 9, 22);
+  const ctx = measureContext();
+  ctx.font = `${fs}px ${FONT}`;
+  const box = (b) => [b.x * cell, b.y * cell, (b.x + b.w) * cell, (b.y + b.h) * cell];
+  const out = [];
+  for (const l of schema.links) {
+    const a = boxOf(schema, l.from);
+    const b = boxOf(schema, l.to);
+    if (!a || !b) continue;
+    const c = linkCurve(box(a), box(b), cell);
+    out.push(padBox(pathBox(c.d), Math.max(6, 10 * k)));
+    if (!l.label) continue;
+    const [x, y] = c.mid;
+    const w = l.badge ? badgeBox(l.label, fs).w / 2 + 2 : ctx.measureText(l.label).width / 2 + 2 * k;
+    const h = l.badge ? badgeBox(l.label, fs).h / 2 + 2 : fs * 0.7 + 2 * k;
+    out.push([x - w, y - h, x + w, y + h]);
+  }
+  return out;
+}
+
 export async function renderImage(schema, { cell: fixed, format = "png", background = "transparent" } = {}) {
   await iconsReady(schema.nodes.filter((n) => n.icon).map((n) => [n.icon, nodeIcon(n.color)]));
-  const b0 = bounds(schema) ?? { x: 0, y: 0, w: 8, h: 6 };
+  // the objects and groups, and the links where they go out of them (measured at the export's cell)
+  const b0 = growBounds(bounds(schema) ?? { x: 0, y: 0, w: 8, h: 6 }, linksBoxes(schema, fixed ?? REF), fixed ?? REF);
   const margin = 1;
   const cols = b0.w + 2 * margin;
   const rows = b0.h + 2 * margin;

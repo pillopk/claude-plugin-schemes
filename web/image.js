@@ -35,6 +35,86 @@ export function path2d(d) {
   return p;
 }
 
+/** A 2D context only to measure texts, for the layout done before the image's size is known. */
+export function measureContext() {
+  return document.createElement("canvas").getContext("2d");
+}
+
+/**
+ * The box [x0, y0, x1, y1] of an SVG path of absolute M, L, Q, C (and Z) commands, its curves at their
+ * true extremes (not their control points); null for an empty path.
+ */
+export function pathBox(d) {
+  const t = String(d).match(/[MLQCZ]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/g) ?? [];
+  let box = null;
+  const add = (p) => {
+    box = box ? [Math.min(box[0], p[0]), Math.min(box[1], p[1]), Math.max(box[2], p[0]), Math.max(box[3], p[1])] : [p[0], p[1], p[0], p[1]];
+  };
+  // the points of a Bézier curve (2 or 3 degrees) at the t where one coordinate stops and turns
+  const at = (P, s) => [0, 1].map((ax) => P.length === 3
+    ? (1 - s) ** 2 * P[0][ax] + 2 * (1 - s) * s * P[1][ax] + s * s * P[2][ax]
+    : (1 - s) ** 3 * P[0][ax] + 3 * (1 - s) ** 2 * s * P[1][ax] + 3 * (1 - s) * s * s * P[2][ax] + s ** 3 * P[3][ax]);
+  const turns = (P) => {
+    for (const ax of [0, 1]) {
+      const [p0, p1, p2, p3] = P.map((p) => p[ax]);
+      let roots = [];
+      if (P.length === 3) {
+        const den = p0 - 2 * p1 + p2;
+        if (den) roots = [(p0 - p1) / den];
+      } else {
+        const a = -p0 + 3 * p1 - 3 * p2 + p3;
+        const b = 2 * (p0 - 2 * p1 + p2);
+        const c = p1 - p0;
+        if (Math.abs(a) < 1e-12) roots = b ? [-c / b] : [];
+        else {
+          const disc = b * b - 4 * a * c;
+          if (disc >= 0) roots = [(-b + Math.sqrt(disc)) / (2 * a), (-b - Math.sqrt(disc)) / (2 * a)];
+        }
+      }
+      for (const s of roots) if (s > 0 && s < 1) add(at(P, s));
+    }
+  };
+  let cmd = "M";
+  let cur = [0, 0];
+  let i = 0;
+  const pt = () => [Number(t[i++]), Number(t[i++])];
+  while (i < t.length) {
+    if (/[A-Z]/.test(t[i])) cmd = t[i++];
+    if (cmd === "Z") {
+      cmd = "M";
+      continue;
+    }
+    if (i + 1 >= t.length) break;
+    if (cmd === "Q" || cmd === "C") {
+      const P = [cur];
+      for (let n = cmd === "Q" ? 2 : 3; n > 0; n--) P.push(pt());
+      turns(P);
+      cur = P[P.length - 1];
+    } else cur = pt();
+    add(cur);
+  }
+  return box;
+}
+
+/**
+ * Bounds in cells ({x, y, w, h}) grown to hold every box of `boxes` ([x0, y0, x1, y1], `unit` px per cell,
+ * cell 0 at 0 px): what is drawn outside the elements, like the links' curves and their texts.
+ */
+export function growBounds(b, boxes, unit) {
+  let [x0, y0, x1, y1] = [b.x, b.y, b.x + b.w, b.y + b.h];
+  for (const q of boxes) {
+    if (!q || !q.every(Number.isFinite)) continue;
+    x0 = Math.min(x0, Math.floor(q[0] / unit));
+    y0 = Math.min(y0, Math.floor(q[1] / unit));
+    x1 = Math.max(x1, Math.ceil(q[2] / unit));
+    y1 = Math.max(y1, Math.ceil(q[3] / unit));
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/** A box grown by `p` on every side. */
+export const padBox = (q, p) => (q ? [q[0] - p, q[1] - p, q[2] + p, q[3] + p] : null);
+
 /**
  * A blank image W×H to draw on: { ctx, done() }. done() gives { png, width, height } (a data URL) or
  * { svg, width, height } (the SVG text). background: "transparent" (default), "white", "black" or a color.
