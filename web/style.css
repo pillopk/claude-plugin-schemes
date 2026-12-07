@@ -469,6 +469,7 @@ input, select, textarea { font: inherit; color: var(--text-bright); }
 .if-seg { position: absolute; display: flex; align-items: center; justify-content: center; background: var(--seg); cursor: crosshair; }
 .if-seg.pct { --seg: #a9c7ec; --seg-hi: #bdd5f2; }
 .if-seg.px { --seg: #f2c6a0; --seg-hi: #f6d4b6; }
+.if-seg.section { --seg: #8fdcd4; --seg-hi: #a6e6df; cursor: default; } /* a section row: as tall as its scheme */
 .if-bar.top .if-seg { top: 3px; bottom: 3px; }
 .if-bar.left .if-seg { left: 3px; right: 3px; }
 .if-bar .if-seg:hover { background: var(--seg-hi); }

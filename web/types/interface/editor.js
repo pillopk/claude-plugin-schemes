@@ -22,7 +22,7 @@ import {
   addContent, addRegion, addStyle, ALIGNS, MEDIA_TYPES, findStyle, setStyle, styled, allContents, allRegions, AXES, CONTENT_NAMES, contentBoxes, findContent, removeContent, setContent, TEXT_SIZES, VALIGNS, cellBox, cut, cutAt, findRegion, findSeg, frameOf, fromPx, layout, MAX_SPACE, MIN_PX, moveDivider, pathTo, RATIOS, RATIO_NAMES,
   frames, fieldsFromEntity, pageTexts, syncRepeats, isBody, pageLabel, previewPage, refit, regionBoxes, regionSpan, REPEAT_COUNT, removeRegion, removeSeg, STEP, segName, setRatio, setRegion, setSize, setUnit, screenSize, sizeText, toPx, touched, addRow, FLOW_ROW, isFlow, pageSize, setFixed,
   TEXT_REMS, FORM, FORM_COLUMNS, FORM_LABELS, formLayout, FIELD_FONT, REGION_COLORS, textPx, textSizeText,
-  MAX_DEPTH, resolveSections, sectionFiles,
+  MAX_DEPTH, resolveSections, sectionFiles, setSection,
 } from "./model.js";
 
 const BG = "#0f1316";
@@ -1126,7 +1126,11 @@ export class InterfaceEditor {
   togglePosition(id) {
     const r = findRegion(this.schema, id);
     if (!r || r.repeat) return; // a repeater is always flow
-    setRegion(this.schema, id, { position: r.position === "absolute" ? "flow" : "absolute" });
+    try {
+      setRegion(this.schema, id, { position: r.position === "absolute" ? "flow" : "absolute" });
+    } catch (err) {
+      return toast(err.message, true); // back on cells that are a section row's
+    }
     this.commit();
   }
 
@@ -1389,6 +1393,70 @@ export class InterfaceEditor {
     this.commit();
   }
 
+  /** The screen row of a flow page that is a section under `y` (px of the page), or null. */
+  sectionRowAt(y) {
+    if (!this.ds || !isFlow(this.schema)) return null;
+    return layout(this.schema, "rows").find((x) => x.seg.section && y >= x.start && y < x.end)?.seg ?? null;
+  }
+
+  /**
+   * A row of a flow page becomes a section: another Interface scheme of the folder, chosen in a dialog.
+   * Its scheme is read first: one that can't be read, or would include this page again, is refused.
+   */
+  async sectionDialog(id) {
+    const ds = this.ds;
+    const f = findSeg(this.schema, id);
+    if (!f) return;
+    const own = this.hooks.ownPath?.(ds) ?? null;
+    const r = await api.get("/api/schemes?type=interface").catch(() => ({ files: [] }));
+    if (!this.still(ds)) return;
+    const files = (r.files ?? []).filter((x) => x.file !== own);
+    if (!files.length) return toast("No other Interface scheme in the folder", true);
+    const pick = el("select", { class: "if-link-sel" }, files.map((x) => el("option", { value: x.file }, `${x.file} · ${x.name}`)));
+    pick.addEventListener("keydown", (e) => e.stopPropagation());
+    const ok = await this.hooks.modal({
+      title: `Section in ${segName("rows", f.index)}`,
+      body: [
+        el("label", { class: "lbl" }, "Scheme"), pick,
+        el("div", { class: "where" }, "The row takes the whole width and the height of the scheme: nothing else can go on it."),
+      ],
+      ok: "Link", focus: pick,
+    });
+    if (!ok || !this.still(ds) || !findSeg(this.schema, id)) return;
+    const file = pick.value;
+    // tried on a copy first: the scheme must be readable and must not include this page
+    const test = structuredClone(this.schema);
+    try {
+      setSection(test, id, file);
+    } catch (err) {
+      return toast(err.message, true);
+    }
+    await fetchSections(test, this.sectionDocs, true);
+    if (!this.still(ds)) return;
+    const { errors } = resolveSections(test, readFrom(this.sectionDocs), own);
+    if (errors.has(file)) return toast(errors.get(file), true);
+    try {
+      setSection(this.schema, id, file);
+    } catch (err) {
+      return toast(err.message, true);
+    }
+    resolveSections(this.schema, readFrom(this.sectionDocs), own);
+    this.commit();
+  }
+
+  /** A section row is a row again, as tall as it is. */
+  unlinkSection(id) {
+    if (!this.ds || !findSeg(this.schema, id)) return;
+    setSection(this.schema, id, null);
+    this.commit();
+  }
+
+  /** The scheme of a section row in its own editor tab (brought forward if it is open). */
+  async openSection(file) {
+    const r = await api.post("/api/open-linked", { file });
+    if (r.status !== 200) toast(r.error ?? `Can't open ${file}`, true);
+  }
+
   /** A flow page: the height of a row (the page follows). */
   async rowDialog(id) {
     const f = findSeg(this.schema, id);
@@ -1611,7 +1679,8 @@ export class InterfaceEditor {
       let blocked = false;
       if (this.tool && t === this.canvas) {
         const [x, y] = this.toScreen(p);
-        blocked = isBody(this.schema, this.dropFrame({ x, y, w: 0, h: 0 }, this.tool));
+        const frame = this.dropFrame({ x, y, w: 0, h: 0 }, this.tool);
+        blocked = isBody(this.schema, frame) || (!frame && !!this.sectionRowAt(y));
       }
       this.setBlockCursor(blocked);
     }
@@ -1683,6 +1752,7 @@ export class InterfaceEditor {
     if (bar && e.button === 0) {
       e.preventDefault();
       if (!t.closest(".if-seg") || t.closest(".if-size")) return;
+      if (t.closest(".if-seg").dataset.section) return; // a section row: its height is its scheme's
       const axis = bar.dataset.axis;
       try {
         cut(this.schema, axis, this.along(axis, p), { free: e.shiftKey, frame: this.fid });
@@ -1899,9 +1969,18 @@ export class InterfaceEditor {
       }
       const { cols, rows } = this.spanOf(b, frame);
       const at = { cols: [cols[0] + 1, cols[1] + 1], rows: [rows[0] + 1, rows[1] + 1], in: frame };
-      if (d.kind === "region") addRegion(this.schema, at);
-      else if (d.kind === "repeater") addRegion(this.schema, { ...at, repeat: true });
-      else addContent(this.schema, d.kind, { ...at, style: d.style ?? undefined });
+      try {
+        if (d.kind === "region") addRegion(this.schema, at);
+        else if (d.kind === "repeater") addRegion(this.schema, { ...at, repeat: true });
+        else addContent(this.schema, d.kind, { ...at, style: d.style ?? undefined });
+      } catch (err) {
+        // over a section row: nothing goes there
+        toast(err.message, true);
+        if (!keep) this.setTool(null);
+        this.hooks.onTool?.();
+        this.render();
+        return;
+      }
       if (!keep) this.setTool(null);
       this.hooks.onTool?.();
       this.commit();
@@ -1913,8 +1992,12 @@ export class InterfaceEditor {
         // a content fits the cells it touches (of the space it is in), as a flow region
         const { cols, rows } = this.spanOf(d.box, this.frameOfItem(c.id));
         const before = JSON.stringify(c.cells);
-        setContent(this.schema, c.id, { cols: [cols[0] + 1, cols[1] + 1], rows: [rows[0] + 1, rows[1] + 1] });
-        if (JSON.stringify(c.cells) !== before) this.commit();
+        try {
+          setContent(this.schema, c.id, { cols: [cols[0] + 1, cols[1] + 1], rows: [rows[0] + 1, rows[1] + 1] });
+        } catch (err) {
+          toast(err.message, true);
+        }
+        if (JSON.stringify(findContent(this.schema, c.id)?.content?.cells) !== before) this.commit();
       } else if (r?.position === "absolute") {
         // where it was dropped, from the corner of the frame shown
         const F = this.F;
@@ -1924,8 +2007,12 @@ export class InterfaceEditor {
       } else if (r) {
         const { cols, rows } = this.spanOf(d.box, this.frameOfItem(r.id));
         const before = JSON.stringify(r.cells);
-        setRegion(this.schema, r.id, { cols: [cols[0] + 1, cols[1] + 1], rows: [rows[0] + 1, rows[1] + 1] });
-        if (JSON.stringify(r.cells) !== before) this.commit();
+        try {
+          setRegion(this.schema, r.id, { cols: [cols[0] + 1, cols[1] + 1], rows: [rows[0] + 1, rows[1] + 1] });
+        } catch (err) {
+          toast(err.message, true);
+        }
+        if (JSON.stringify(findRegion(this.schema, r.id)?.cells) !== before) this.commit();
       }
     }
     this.render();
@@ -2164,17 +2251,35 @@ export class InterfaceEditor {
       // the rows of a flow page: px only, each with its own height
       const flow = axis === "rows" && !this.fid && isFlow(s);
       if (flow) {
-        const segs = L.map((x) => el("div", { class: "if-seg px", style: `top:${pos(x.start)}px;height:${x.px * v.scale}px`, title: `${segName(axis, x.index)}: ${sizeText(x.seg)} · click to cut it in two` },
-          x.px * v.scale >= 34 ? el("div", { class: "if-size" },
-            el("span", { class: "if-num if-num-link", title: `Set the height of ${segName(axis, x.index)}`, onclick: (e) => { e.stopPropagation(); this.rowDialog(x.seg.id); } }, sizeText(x.seg)),
-            many ? el("div", { class: "if-delwrap" },
-              el("button", {
-                type: "button", class: "if-del danger", title: `Delete ${segName(axis, x.index)} (the page gets shorter)`,
-                onpointerdown: (e) => e.stopPropagation(),
-                onclick: (e) => { e.stopPropagation(); this.remove(x.seg.id); },
-              }, bi("trash3", 12))) : null) : null));
-        // every row's bottom edge, the last one too: dragged, it sets the height of the row above
-        const divs = L.map((x) => el("div", {
+        const btn = (icon, title, fn, cls = "") => el("button", {
+          type: "button", class: `if-del ${cls}`, title,
+          onpointerdown: (e) => e.stopPropagation(),
+          onclick: (e) => { e.stopPropagation(); fn(); },
+        }, bi(icon, 12));
+        const del = (x) => (many ? btn("trash3", `Delete ${segName(axis, x.index)} (the page gets shorter)`, () => this.remove(x.seg.id), "danger") : null);
+        const segs = L.map((x) => {
+          const style = `top:${pos(x.start)}px;height:${x.px * v.scale}px`;
+          const big = x.px * v.scale >= 34;
+          // a section row: as tall as its scheme, never cut nor sized by hand
+          if (x.seg.section) {
+            const file = x.seg.section.file;
+            return el("div", { class: "if-seg px section", "data-section": "1", style, title: `${segName(axis, x.index)}: section ${file} · ${sizeText(x.seg)}, as tall as the scheme` },
+              big ? el("div", { class: "if-size" },
+                el("span", { class: "if-num" }, `${sizeText(x.seg)} · ${file}`),
+                el("div", { class: "if-delwrap" },
+                  btn("box-arrow-up-right", `Open ${file} in the editor`, () => this.openSection(file)),
+                  btn("link-45deg", `Unlink ${file}: a row again, as tall as it is`, () => this.unlinkSection(x.seg.id)),
+                  del(x))) : null);
+          }
+          return el("div", { class: "if-seg px", style, title: `${segName(axis, x.index)}: ${sizeText(x.seg)} · click to cut it in two` },
+            big ? el("div", { class: "if-size" },
+              el("span", { class: "if-num if-num-link", title: `Set the height of ${segName(axis, x.index)}`, onclick: (e) => { e.stopPropagation(); this.rowDialog(x.seg.id); } }, sizeText(x.seg)),
+              el("div", { class: "if-delwrap" },
+                btn("layers", "Make it a section: another Interface scheme", () => this.sectionDialog(x.seg.id)),
+                del(x))) : null);
+        });
+        // every row's bottom edge, the last one too: dragged, it sets the height of the row above (not a section's)
+        const divs = L.filter((x) => !x.seg.section).map((x) => el("div", {
           class: `if-div${dragging === `${axis}${x.index}` ? " on" : ""}`, "data-axis": axis, "data-index": String(x.index), "data-flow": "1",
           style: `top:${pos(x.end)}px`, title: `Drag: the height of ${segName(axis, x.index)} (the page follows)`,
         }));
