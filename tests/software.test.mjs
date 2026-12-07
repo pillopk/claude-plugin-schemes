@@ -291,3 +291,13 @@ test("a group deleted with its contents: objects, nested groups and their links 
   assert.deepEqual(s.links.map((l) => `${l.from}->${l.to}`), ["node-1->node-2"]);
   assert.equal(s.groups.length, 0);
 });
+
+test("links: solid or one of three dashes", () => {
+  let s = normalize({ nodes: [{ id: "a", x: 0, y: 0 }, { id: "b", x: 10, y: 0 }], links: [{ from: "a", to: "b", dash: "dashed" }] });
+  assert.equal(s.links[0].dash, "dashed");
+  ({ schema: s } = applyOps(s, [{ op: "set", id: s.links[0].id, dash: null }, { op: "link", from: "b", to: "a", dash: "dotted" }]));
+  assert.equal(s.links[0].dash, undefined);
+  assert.equal(s.links[1].dash, "dotted");
+  assert.match(describe(s), /punteggiata/);
+  assert.throws(() => applyOps(s, [{ op: "link", from: "a", to: "b", dash: "zigzag" }]), /tratto non valido/);
+});

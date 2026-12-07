@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { applyDocsOp, DOCS_HELP, TYPES, typeOf } from "../web/schema.js";
+import { DASH_HELP } from "../web/linestyle.js";
 import { webDir } from "./http.mjs";
 
 let iconNames;
@@ -21,11 +22,11 @@ Celle di un'op: cells:[[x,y],...] oppure area:{x,y,w,h, outline?:true (solo il b
 - {op:"icon", icon:"nome-bootstrap", cells|area, label?} mette un'icona nelle celle (una per cella; nomi con schemes_icons)
 - {op:"erase", what?:"color"|"icon"|"all", cells|area}
 - {op:"rect", x, y, w, h, color?, label?, id?} rettangolo (id automatico rect-N; label = testo mostrato sopra l'angolo e in legenda, default l'id)
-- {op:"line", x1, y1, x2, y2, color?, label?, id?} linea orizzontale o verticale (id automatico line-N)
+- {op:"line", x1, y1, x2, y2, color?, label?, dash?, id?} linea orizzontale o verticale (id automatico line-N; ${DASH_HELP})
 - {op:"text", x, y, text, w? (default 4, minimo 3), color?, pointers?, id?} riquadro di testo con l'angolo in alto a sinistra sulla cella (x, y): larghezza fissa in celle, l'altezza segue il testo (id automatico text-N)
 - {op:"move_area", area:{x, y, w, h}, dx, dy} sposta un'area (coordinate delle linee della griglia) col suo contenuto: celle colorate e icone, e rettangoli, linee e testi interamente dentro; le celle spostate sostituiscono quelle di arrivo
 - {op:"delete_area", area:{x, y, w, h}} svuota un'area: celle colorate e icone, e rettangoli, linee e testi interamente dentro
-- {op:"set", id, x?, y?, w?, h?, x1?, y1?, x2?, y2?, color?, label?, text?} (per un testo: x, y, w, text, color, pointers:[{corner:"nw"|"ne"|"sw"|"se", x, y}] = frecce da uno spigolo al centro della cella (x, y), una per spigolo; [] le toglie) · {op:"move", id, dx, dy} · {op:"delete", id}
+- {op:"set", id, x?, y?, w?, h?, x1?, y1?, x2?, y2?, color?, label?, dash? (linee), text?} (per un testo: x, y, w, text, color, pointers:[{corner:"nw"|"ne"|"sw"|"se", x, y}] = frecce da uno spigolo al centro della cella (x, y), una per spigolo; [] le toglie) · {op:"move", id, dx, dy} · {op:"delete", id}
 - {op:"remove", color:"#rrggbb"} o {op:"remove", icon:"nome"} toglie la voce dalla legenda e tutte le sue celle
 - {op:"label", color|icon|id, label} cambia la descrizione di una voce della legenda (per un testo è il testo stesso)
 - {op:"description", text, append?} testo della scheda Description · {op:"clear"} svuota lo schema (tiene la descrizione)`;

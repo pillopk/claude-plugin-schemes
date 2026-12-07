@@ -5,7 +5,8 @@
 // what they contain is never snapped: only the box is. Properties can be dragged inside an entity,
 // between entities, and from the legend.
 import { bi, iconImage, iconsReady, onIconLoaded } from "../../icons.js";
-import { colorField, iconBrowser } from "../../pickers.js";
+import { colorField, iconBrowser, lineStyleField } from "../../pickers.js";
+import { dashAttr, dashPattern, setDash } from "../../linestyle.js";
 import { inkOn, newImage, pageColor } from "../../image.js";
 import { numField } from "../../numfield.js";
 import { areaEls, areaOf, inside } from "../../select.js";
@@ -966,6 +967,7 @@ export class RelationalEditor {
     const start = el("input", { type: "checkbox", checked: link.start });
     const end = el("input", { type: "checkbox", checked: link.end });
     const color = colorField({ color: link.color, used: [...new Set([LINK_COLOR, ...this.usedColors()])] });
+    const style = lineStyleField(link.dash);
     const ok = await this.hooks.modal({
       title,
       body: [
@@ -975,6 +977,7 @@ export class RelationalEditor {
           el("label", { class: "check toggle" }, start, el("span", { class: "sw-ui" }), "Arrow at the start"),
           el("label", { class: "check toggle" }, end, el("span", { class: "sw-ui" }), "Arrow at the end")),
         el("label", { class: "lbl gap" }, "Color"), color.root,
+        el("label", { class: "lbl gap" }, "Line"), style.root,
       ],
       ok: link.id ? "Save" : "Create",
       focus: label,
@@ -982,7 +985,7 @@ export class RelationalEditor {
       wide: true,
     });
     if (!ok) return null;
-    return { label: label.value.trim(), start: start.checked, end: end.checked, color: color.get() };
+    return { label: label.value.trim(), start: start.checked, end: end.checked, color: color.get(), dash: style.get() };
   }
 
   /** A link dropped from one end onto another: its dialog, then the link. */
@@ -990,7 +993,7 @@ export class RelationalEditor {
     const ds = this.ds;
     const v = await this.linkDialog({
       title: "New link", from, to,
-      link: { label: "", start: false, end: true, color: this.lastLinkColor ?? LINK_COLOR },
+      link: { label: "", start: false, end: true, color: this.lastLinkColor ?? LINK_COLOR, dash: this.lastLinkDash },
     });
     if (!v || !this.still(ds) || !findEntity(this.schema, from.id) && !findProperty(this.schema, from.id)) return;
     try {
@@ -1000,6 +1003,7 @@ export class RelationalEditor {
       return;
     }
     this.lastLinkColor = v.color;
+    this.lastLinkDash = v.dash;
     this.commit();
   }
 
@@ -1012,7 +1016,9 @@ export class RelationalEditor {
     const cur = v && this.still(ds) ? findLink(this.schema, id) : null;
     if (!cur) return;
     Object.assign(cur, v);
+    setDash(cur, v.dash); // solid: no field
     this.lastLinkColor = v.color;
+    this.lastLinkDash = v.dash;
     if (this.linkEdit?.id === id) this.live();
     else this.commit();
   }
@@ -1038,7 +1044,10 @@ export class RelationalEditor {
     this.linkEdit = null;
     const l = findLink(this.schema, le.id);
     if (l) {
-      if (!keep) Object.assign(l, le.orig);
+      if (!keep) {
+        if (!le.orig.dash) delete l.dash;
+        Object.assign(l, le.orig);
+      }
       else if (JSON.stringify(l) !== JSON.stringify(le.orig)) this.commit();
     }
     this.hooks.onTool?.();
@@ -1115,7 +1124,7 @@ export class RelationalEditor {
     const one = (l, A, B, { hit = true, dashed = false } = {}) => {
       const c = linkCurve(A, l.from.side, B, l.to.side, k);
       const hot = this.linkHover?.id === l.id || this.linkEdit?.id === l.id;
-      parts.push(`<path d="${c.d}" fill="none" stroke="${l.color}" stroke-width="${hot ? w + 1.5 : w}"${dashed ? ` stroke-dasharray="${6 * k} ${4 * k}"` : ""}/>`);
+      parts.push(`<path d="${c.d}" fill="none" stroke="${l.color}" stroke-width="${hot ? w + 1.5 : w}"${dashed ? ` stroke-dasharray="${6 * k} ${4 * k}"` : dashAttr(l.dash, w)}/>`);
       if (l.end) parts.push(`<polygon points="${arrowPoints(B, c.c2, arrow).map((q) => q.join(",")).join(" ")}" fill="${l.color}"/>`);
       if (l.start) parts.push(`<polygon points="${arrowPoints(A, c.c1, arrow).map((q) => q.join(",")).join(" ")}" fill="${l.color}"/>`);
       if (l.label) parts.push(`<text x="${c.mid[0]}" y="${c.mid[1] - 6 * k * fs}" text-anchor="middle" font-size="${12 * k * fs}" fill="${l.color}" stroke="${BG}" stroke-width="${4 * k}" paint-order="stroke" font-family="system-ui, 'Segoe UI', sans-serif">${esc(l.label)}</text>`);
@@ -1867,7 +1876,7 @@ export class RelationalEditor {
       const id = this.linkHover.id;
       out.push(el("div", { class: "actions rel-lactions", style: `left:${q[0]}px;top:${q[1]}px` },
         el("button", { type: "button", title: "Move its ends (double click too)", onclick: () => this.startLinkEdit(id) }, bi("arrows-move", 12)),
-        el("button", { type: "button", title: "Settings: description, arrows, color", onclick: () => this.linkSettings(id) }, bi("pencil", 12)),
+        el("button", { type: "button", title: "Settings: description, arrows, color, line", onclick: () => this.linkSettings(id) }, bi("pencil", 12)),
         el("button", { type: "button", class: "danger", title: "Delete the link", onclick: () => this.askDeleteLink(id) }, bi("trash3", 12))));
     }
     // the link being edited: its two ends to drag, its settings and delete
@@ -1881,7 +1890,7 @@ export class RelationalEditor {
       const q = this.buttonsAt(l.id);
       if (!d && q) {
         out.push(el("div", { class: "actions rel-lactions", style: `left:${q[0]}px;top:${q[1]}px` },
-          el("button", { type: "button", title: "Settings: description, arrows, color", onclick: () => this.linkSettings(l.id) }, bi("pencil", 12)),
+          el("button", { type: "button", title: "Settings: description, arrows, color, line", onclick: () => this.linkSettings(l.id) }, bi("pencil", 12)),
           el("button", { type: "button", class: "danger", title: "Delete the link", onclick: () => this.askDeleteLink(l.id) }, bi("trash3", 12))));
       }
     }
@@ -2045,8 +2054,10 @@ function paintLinks(ctx, links, at, k, { ink = (c) => c, halo = BG, f = 1 } = {}
     ctx.strokeStyle = ink(l.color);
     ctx.fillStyle = ink(l.color);
     ctx.lineWidth = Math.max(1.5, 2 * k);
+    ctx.setLineDash(dashPattern(l.dash, ctx.lineWidth));
     path(c);
     ctx.stroke();
+    ctx.setLineDash([]);
     const size = Math.max(6, 10 * k);
     if (l.end) tri(arrowPoints(B, c.c2, size));
     if (l.start) tri(arrowPoints(A, c.c1, size));

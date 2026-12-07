@@ -6,7 +6,8 @@ import { bi, onIconLoaded } from "../../icons.js";
 import { inkOn, newImage, pageColor, path2d } from "../../image.js";
 import { numField } from "../../numfield.js";
 import { pinEl } from "../../pin.js";
-import { colorField } from "../../pickers.js";
+import { colorField, lineStyleField } from "../../pickers.js";
+import { dashAttr, dashPattern } from "../../linestyle.js";
 import { areaEls, areaOf, inside } from "../../select.js";
 import { api, el, fill, toast } from "../../util.js";
 import { contrast, drawScene, MAX_CELL, MIN_CELL } from "../grid/editor.js";
@@ -14,7 +15,7 @@ import { empty as gridEmpty } from "../grid/model.js";
 import {
   addBlock, addGroup, blockName, bounds, connect, connectors, deleteArea, deleteItem, depthOf, sidePoint, SIDES, edgeCurve, edgeFrom, edgeProblem, findBlock, findEdge, findGroup,
   GROUP_COLOR, GROUP_PADDING, groupRect, KIND_COLORS, KIND_FILL, KIND_NAMES, KIND_W, KINDS, MAX_PADDING, MIN_H, MIN_W, rowsFor, setBlock, setGroup, setOutputs,
-  syncColors, topLevelIn,
+  syncColors, topLevelIn, EDGE_COLOR, setEdge,
   deleteGroupAll, descendants, fontScale, fontSizeOf, setFontSize, MIN_FONT, MAX_FONT, FONT_SIZE,
 } from "./model.js";
 
@@ -268,7 +269,7 @@ export class FlowEditor {
   /** Every color used in the scheme ("In this scheme" of every color field): blocks, then groups. */
   usedColors() {
     const s = this.schema;
-    return [...new Set([...(s?.blocks ?? []).map((b) => b.color), ...(s?.groups ?? []).map((g) => g.color)].filter(Boolean))];
+    return [...new Set([...(s?.blocks ?? []).map((b) => b.color), ...(s?.groups ?? []).map((g) => g.color), ...(s?.edges ?? []).map((e) => e.color)].filter(Boolean))];
   }
 
   // ------------------------------------------------------------ view
@@ -702,6 +703,35 @@ export class FlowEditor {
     this.commit();
   }
 
+  /** The settings of an arrow: its text (in its middle), color and line. */
+  async edgeSettings(id) {
+    const e = findEdge(this.schema, id);
+    if (!e) return;
+    const out = e.out ? findBlock(this.schema, e.from)?.outputs?.find((o) => o.id === e.out) : null;
+    const label = el("input", { type: "text", spellcheck: "false", autocomplete: "off", value: e.label ?? "", placeholder: "Optional: shown in the middle of the arrow" });
+    const color = colorField({ color: e.color ?? EDGE_COLOR, used: [...new Set([EDGE_COLOR, ...this.usedColors()])] });
+    const style = lineStyleField(e.dash);
+    const ds = this.ds;
+    const ok = await this.hooks.modal({
+      title: "Arrow",
+      body: [
+        el("div", { class: "where rel-linkends" }, "From ", el("strong", {}, blockName(this.schema, e.from)), out ? ` (${out.label || "output"})` : "", " to ", el("strong", {}, blockName(this.schema, e.to))),
+        el("label", { class: "lbl gap" }, "Text ", el("span", { class: "muted" }, "(optional)")), label,
+        el("label", { class: "lbl gap" }, "Color"), color.root,
+        el("label", { class: "lbl gap" }, "Line"), style.root,
+      ],
+      ok: "Save",
+      focus: label,
+      select: true,
+      wide: true,
+    });
+    const cur = ok && this.still(ds) ? findEdge(this.schema, id) : null;
+    if (!cur) return;
+    const before = JSON.stringify(cur);
+    setEdge(this.schema, cur, { label: label.value, color: color.get(), dash: style.get() });
+    if (JSON.stringify(cur) !== before) this.commit();
+  }
+
   /** The color of a block, and whether it fills the block or is only its border. */
   async blockColor(id) {
     const b = findBlock(this.schema, id);
@@ -924,6 +954,11 @@ export class FlowEditor {
     const box = e.target.closest?.(".flow-block");
     if (box) {
       this.startEdit(box.dataset.id);
+      return;
+    }
+    const edge = e.target.closest?.("[data-edge]");
+    if (edge) {
+      this.edgeSettings(edge.dataset.edge);
       return;
     }
     if ((e.target === this.canvas || this.groupLayer.contains(e.target)) && !this.tool) this.place("process", this.cellAt(this.local(e)));
@@ -1452,7 +1487,9 @@ export class FlowEditor {
 
   edgeButtonsAt(id) {
     const c = this.curves?.get(id);
-    return c ? [c.mid[0], c.mid[1] - 4] : null;
+    if (!c) return null;
+    const lift = findEdge(this.schema, id)?.label ? 14 * (this.ds.view.cell / REF) * fontScale(this.schema) + 4 : 0;
+    return [c.mid[0], c.mid[1] - 4 - lift];
   }
 
   /** The arrows, under the blocks; the labels of the decisions' outputs; the arrow being drawn. */
@@ -1467,9 +1504,13 @@ export class FlowEditor {
     const d = this.drag;
     this.curves = new Map();
     const box = (b) => [b.x * cell + this.ds.view.ox, b.y * cell + this.ds.view.oy, (b.x + b.w) * cell + this.ds.view.ox, (b.y + b.h) * cell + this.ds.view.oy];
-    const one = (A, dir, B, { color = "#c8cfd4", hot = false, dashed = false, id = null, from, to } = {}) => {
+    const fs = fontScale(s);
+    const texts = [];
+    const one = (A, dir, B, { color = EDGE_COLOR, dash, label, hot = false, dashed = false, id = null, from, to } = {}) => {
       const c = edgeCurve(A, dir, B, cell, from && box(from), to && box(to));
-      parts.push(`<path d="${c.d}" fill="none" stroke="${color}" stroke-width="${hot ? w + 1.5 : w}"${dashed ? ` stroke-dasharray="${6 * k} ${4 * k}"` : ""}/>`);
+      parts.push(`<path d="${c.d}" fill="none" stroke="${color}" stroke-width="${hot ? w + 1.5 : w}"${dashed ? ` stroke-dasharray="${6 * k} ${4 * k}"` : dashAttr(dash, w)}/>`);
+      // the text in the middle, over the line (a dark outline keeps it readable)
+      if (label) texts.push(`<text x="${c.mid[0]}" y="${c.mid[1] - 6 * k * fs}" text-anchor="middle" font-size="${12 * k * fs}" fill="${color}" stroke="${BG}" stroke-width="${4 * k}" paint-order="stroke" font-family="system-ui, 'Segoe UI', sans-serif">${esc(label)}</text>`);
       parts.push(`<polygon points="${arrowPoints(B, c.into, size).map((q) => q.join(",")).join(" ")}" fill="${color}"/>`);
       if (id) hits.push(`<path d="${c.d}" fill="none" stroke="transparent" stroke-width="14" pointer-events="stroke" data-edge="${esc(id)}" class="rel-hit"/>`);
       return c;
@@ -1481,9 +1522,9 @@ export class FlowEditor {
       const o = a && this.outPoint(a, e.out);
       const i = b && this.inPoint(b);
       if (!o || !i) continue;
-      this.curves.set(e.id, one(o.p, o.dir, i, { hot: this.edgeHover === e.id, id: e.id, from: a, to: b }));
+      this.curves.set(e.id, one(o.p, o.dir, i, { color: e.color ?? EDGE_COLOR, dash: e.dash, label: e.label, hot: this.edgeHover === e.id, id: e.id, from: a, to: b }));
     }
-    const fs = fontScale(s);
+    parts.push(...texts);
     // the labels of the decisions' outputs, under the block, beside where each arrow leaves, tilted
     // 30° down from where they start (LABEL_TILT)
     for (const b of s.blocks) {
@@ -1607,6 +1648,7 @@ export class FlowEditor {
     if (q) {
       const id = this.edgeHover;
       out.push(el("div", { class: "actions rel-lactions", style: `left:${q[0]}px;top:${q[1]}px` },
+        el("button", { type: "button", title: "Text, color and line of the arrow (also double click)", onclick: () => this.edgeSettings(id) }, bi("pencil", 12)),
         el("button", { type: "button", class: "danger", title: "Delete the arrow (to move it, drag its output again)", onclick: () => this.askDeleteEdge(id) }, bi("trash3", 12))));
     }
     const ed = this.editing && findBlock(s, this.editing.id);
@@ -1793,6 +1835,7 @@ export async function renderImage(schema, { cell: fixed, format = "png", backgro
   }
   // the arrows, under the blocks
   ctx.lineWidth = Math.max(1.5, 2 * k);
+  const edgeTexts = [];
   for (const e of schema.edges) {
     const a = findBlock(schema, e.from);
     const b = findBlock(schema, e.to);
@@ -1801,9 +1844,13 @@ export async function renderImage(schema, { cell: fixed, format = "png", backgro
     if (!o || !i) continue;
     const box = (x) => [...at([x.x, x.y]), ...at([x.x + x.w, x.y + x.h])];
     const c = edgeCurve(at([o.x, o.y]), o.dir, at([i.x, i.y]), cell, box(a), box(b));
-    ctx.strokeStyle = ink("#c8cfd4");
-    ctx.fillStyle = ink("#c8cfd4");
+    const color = e.color ?? EDGE_COLOR;
+    ctx.strokeStyle = ink(color);
+    ctx.fillStyle = ink(color);
+    ctx.setLineDash(dashPattern(e.dash, ctx.lineWidth));
     ctx.stroke(path2d(c.d));
+    ctx.setLineDash([]);
+    if (e.label) edgeTexts.push([e.label, c.mid, color]);
     const t = arrowPoints(c.B, c.into, Math.max(6, 10 * k));
     ctx.beginPath();
     ctx.moveTo(...t[0]);
@@ -1812,6 +1859,21 @@ export async function renderImage(schema, { cell: fixed, format = "png", backgro
     ctx.closePath();
     ctx.fill();
   }
+  // the arrows' texts, over the arrows (in the middle, as in the editor)
+  ctx.font = `${12 * k * fscale}px ${FONT}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.lineJoin = "round";
+  for (const [label, mid, color] of edgeTexts) {
+    if (halo) {
+      ctx.lineWidth = 4 * k;
+      ctx.strokeStyle = halo;
+      ctx.strokeText(label, mid[0], mid[1] - 6 * k * fscale);
+    }
+    ctx.fillStyle = ink(color);
+    ctx.fillText(label, mid[0], mid[1] - 6 * k * fscale);
+  }
+  ctx.textAlign = "left";
   // the arrows of the notes: from the middle of a side to the center of a cell, ending in a dot
   for (const b of schema.blocks) {
     if (b.kind !== "note") continue;

@@ -128,7 +128,7 @@ export class GridLegend {
     const first = items[0];
     const ids = items.map((o) => o.id);
     const chip = el("button", {
-      type: "button", class: `lg-chip ${kind}`, style: `--c:${first.color}`, title: "Color · + draws another one like this",
+      type: "button", class: `lg-chip ${kind}${first.dash ? ` dash-${first.dash}` : ""}`, style: `--c:${first.color}`, title: "Color · + draws another one like this",
       onpointerdown: (e) => e.stopPropagation(), // the panel it opens must not be closed by this press
       onclick: () => this.hooks.colorPanel(chip, {
         key: `${kind}:${ids[0]}`,
@@ -141,7 +141,7 @@ export class GridLegend {
           if (commit) this.editor.commit();
           else this.editor.hooks.onLive?.(this.editor.ds);
         },
-        onAdd: () => this.editor.setTool(kind, { color: first.color, label: first.label }),
+        onAdd: () => this.editor.setTool(kind, { color: first.color, label: first.label, dash: first.dash }),
       }),
     });
     const n = items.length;
@@ -155,6 +155,7 @@ export class GridLegend {
     this.labelInput(() => first.label, (v) => { for (const o of items) o.label = v; }, first.id),
     // editing on the grid is for one rect / line: a group has no single one to edit
     n === 1 ? el("button", { type: "button", class: "lg-btn", title: "Move and resize on the grid", onclick: () => this.editor.startEdit(first.id) }, bi("arrows-move", 13)) : null,
+    n === 1 && kind === "line" ? el("button", { type: "button", class: "lg-btn", title: "Description, color and line", onclick: () => this.editor.lineSettings(first.id) }, bi("pencil", 13)) : null,
     el("button", {
       type: "button", class: "lg-btn danger", title: "Delete",
       onclick: async () => {

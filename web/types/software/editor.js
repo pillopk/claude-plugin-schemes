@@ -6,7 +6,8 @@
 import { bi, iconImage, iconsReady, onIconLoaded } from "../../icons.js";
 import { inkOn, newImage, pageColor, path2d } from "../../image.js";
 import { numField } from "../../numfield.js";
-import { colorField, iconBrowser } from "../../pickers.js";
+import { colorField, iconBrowser, lineStyleField } from "../../pickers.js";
+import { dashAttr, dashPattern, setDash } from "../../linestyle.js";
 import { pinEl, pinSvg } from "../../pin.js";
 import { areaEls, areaOf, deleteHandle, inside } from "../../select.js";
 import { api, el, fill, toast } from "../../util.js";
@@ -788,6 +789,7 @@ export class SoftwareEditor {
     const badge = el("input", { type: "checkbox", checked: link.badge === true });
     const used = [...new Set([LINK_COLOR, ...this.schema.links.map((l) => l.color), ...this.usedColors()])];
     const color = colorField({ color: link.color, used });
+    const style = lineStyleField(link.dash);
     const ok = await this.hooks.modal({
       title,
       body: [
@@ -798,6 +800,7 @@ export class SoftwareEditor {
           el("label", { class: "check toggle" }, end, el("span", { class: "sw-ui" }), "Arrow at the end"),
           el("label", { class: "check toggle", title: "The description inside a badge of the link's color" }, badge, el("span", { class: "sw-ui" }), "Badge")),
         el("label", { class: "lbl gap" }, "Color"), color.root,
+        el("label", { class: "lbl gap" }, "Line"), style.root,
       ],
       ok: link.id ? "Save" : "Create",
       extra: [LINKS_BUTTON],
@@ -806,12 +809,12 @@ export class SoftwareEditor {
       wide: true,
     });
     if (!ok) return null;
-    return { label: label.value.trim(), start: start.checked, end: end.checked, badge: badge.checked, color: color.get(), links: ok === "links" };
+    return { label: label.value.trim(), start: start.checked, end: end.checked, badge: badge.checked, color: color.get(), dash: style.get(), links: ok === "links" };
   }
 
   async createLink(from, to) {
     const ds = this.ds;
-    const v = await this.linkDialog({ title: "New link", from, to, link: { label: "", start: false, end: true, color: this.lastLinkColor ?? LINK_COLOR } });
+    const v = await this.linkDialog({ title: "New link", from, to, link: { label: "", start: false, end: true, color: this.lastLinkColor ?? LINK_COLOR, dash: this.lastLinkDash } });
     if (!v || !this.still(ds)) return;
     const { links, ...props } = v;
     let l;
@@ -822,6 +825,7 @@ export class SoftwareEditor {
       return;
     }
     this.lastLinkColor = v.color;
+    this.lastLinkDash = v.dash;
     this.commit();
     if (links) this.openDocs(l.id);
   }
@@ -837,7 +841,9 @@ export class SoftwareEditor {
     const { links, ...props } = v;
     Object.assign(cur, props);
     if (!cur.badge) delete cur.badge;
+    setDash(cur, v.dash); // solid: no field
     this.lastLinkColor = v.color;
+    this.lastLinkDash = v.dash;
     if (JSON.stringify(cur) !== before) this.commit();
     if (links) this.openDocs(id);
   }
@@ -1625,7 +1631,7 @@ export class SoftwareEditor {
     const one = (l, a, b, { hit = true, dashed = false } = {}) => {
       const c = linkCurve(a, b, cell);
       const hot = this.linkHover === l.id;
-      parts.push(`<path d="${c.d}" fill="none" stroke="${l.color}" stroke-width="${hot ? w + 1.5 : w}"${dashed ? ` stroke-dasharray="${6 * k} ${4 * k}"` : ""}/>`);
+      parts.push(`<path d="${c.d}" fill="none" stroke="${l.color}" stroke-width="${hot ? w + 1.5 : w}"${dashed ? ` stroke-dasharray="${6 * k} ${4 * k}"` : dashAttr(l.dash, w)}/>`);
       if (l.end) parts.push(`<polygon points="${arrowPoints(c.B, c.c2, size).map((q) => q.join(",")).join(" ")}" fill="${l.color}"/>`);
       if (l.start) parts.push(`<polygon points="${arrowPoints(c.A, c.c1, size).map((q) => q.join(",")).join(" ")}" fill="${l.color}"/>`);
       // the description in the middle, over the line (a dark outline keeps it readable)
@@ -1751,7 +1757,7 @@ export class SoftwareEditor {
     if (q) {
       const id = this.linkHover;
       out.push(el("div", { class: "actions rel-lactions", style: `left:${q[0]}px;top:${q[1]}px` },
-        el("button", { type: "button", title: "Edit: description, arrows, color (double click too)", onclick: () => this.linkSettings(id) }, bi("pencil", 12)),
+        el("button", { type: "button", title: "Edit: description, arrows, color, line (double click too)", onclick: () => this.linkSettings(id) }, bi("pencil", 12)),
         this.docsButton(id),
         el("button", { type: "button", class: "danger", title: "Delete the link", onclick: () => this.askDeleteLink(id) }, bi("trash3", 12))));
     }
@@ -1888,7 +1894,9 @@ export async function renderImage(schema, { cell: fixed, format = "png", backgro
     ctx.strokeStyle = ink(l.color);
     ctx.fillStyle = ink(l.color);
     ctx.lineWidth = Math.max(1.5, 2 * k);
+    ctx.setLineDash(dashPattern(l.dash, ctx.lineWidth));
     ctx.stroke(path2d(c.d));
+    ctx.setLineDash([]);
     for (const [on, tip, from] of [[l.end, c.B, c.c2], [l.start, c.A, c.c1]]) {
       if (!on) continue;
       const t = arrowPoints(tip, from, size);

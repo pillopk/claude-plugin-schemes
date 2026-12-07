@@ -3,8 +3,10 @@
 import { bi, iconCursor, iconImage, iconsReady, onIconLoaded } from "../../icons.js";
 import { inkOn, newImage } from "../../image.js";
 import { deleteHandle } from "../../select.js";
+import { dashPattern } from "../../linestyle.js";
+import { colorField, lineStyleField } from "../../pickers.js";
 import { el, fill, mod, toast } from "../../util.js";
-import { addLine, addRect, addText, areaHolds, bounds, boxCells, copyArea, deleteArea, deleteItem, find, index, key, LINE_COLOR, moveArea, paint, cornerPoint, CORNERS, RECT_COLOR, segmentCells, TEXT_MIN_W, TEXT_W } from "./model.js";
+import { addLine, addRect, addText, areaHolds, bounds, boxCells, copyArea, deleteArea, deleteItem, find, index, setItem, key, LINE_COLOR, moveArea, paint, cornerPoint, CORNERS, RECT_COLOR, segmentCells, TEXT_MIN_W, TEXT_W } from "./model.js";
 
 export const MIN_CELL = 8;
 export const MAX_CELL = 128;
@@ -185,7 +187,9 @@ export function drawScene(ctx, schema, idx, view, W, H, opts = {}) {
   const strokeItem = (o, kind, emphasis) => {
     ctx.strokeStyle = ink(o.color);
     ctx.lineWidth = emphasis ? lw + 2 : lw;
-    ctx.lineCap = "square";
+    // a dashed line: its dashes in proportion to the line, without the square ends that would fill them
+    ctx.lineCap = o.dash ? "butt" : "square";
+    ctx.setLineDash(dashPattern(o.dash, lw));
     if (emphasis) {
       ctx.shadowColor = o.color;
       ctx.shadowBlur = 10;
@@ -197,6 +201,7 @@ export function drawScene(ctx, schema, idx, view, W, H, opts = {}) {
       ctx.lineTo(o.x2 * cell + ox, o.y2 * cell + oy);
     }
     ctx.stroke();
+    ctx.setLineDash([]);
     ctx.shadowBlur = 0;
   };
   // highlight: one id, or a Set of ids (a legend entry that groups several rects / lines)
@@ -523,7 +528,7 @@ export class GridEditor {
     this.tool = tool;
     if (tool !== "select") this.selection = null;
     // rect / line "like this one": the new ones get its color and description (one legend entry)
-    this.template = (tool === "rect" || tool === "line") && value && typeof value === "object" ? { color: value.color, label: value.label } : null;
+    this.template = (tool === "rect" || tool === "line") && value && typeof value === "object" ? { color: value.color, label: value.label, ...(tool === "line" && value.dash ? { dash: value.dash } : {}) } : null;
     if (tool === "color" && value) this.color = value;
     if (tool === "icon" && value) this.icon = value;
     this.stage.dataset.tool = tool ?? "";
@@ -603,6 +608,40 @@ export class GridEditor {
     this.hooks.onLive?.(this.ds);
     this.render();
     this.reportSelection();
+  }
+
+  /** The settings of a line: its description (the legend's), color and line style. */
+  async lineSettings(id) {
+    const f = find(this.schema, id);
+    if (f?.kind !== "line") return;
+    const l = f.item;
+    const label = el("input", { type: "text", spellcheck: "false", autocomplete: "off", value: l.label });
+    const s = this.schema;
+    const used = [...new Set([LINE_COLOR, ...s.lines.map((x) => x.color), ...s.rects.map((x) => x.color), ...s.colors.map((x) => x.color)])];
+    const color = colorField({ color: l.color, used });
+    const style = lineStyleField(l.dash);
+    const ds = this.ds;
+    const ok = await this.hooks.modal({
+      title: "Line",
+      body: [
+        el("label", { class: "lbl" }, "Description ", el("span", { class: "muted" }, "(in the legend)")), label,
+        el("label", { class: "lbl gap" }, "Color"), color.root,
+        el("label", { class: "lbl gap" }, "Line"), style.root,
+      ],
+      ok: "Save",
+      focus: label,
+      select: true,
+      wide: true,
+    });
+    if (!ok || this.ds !== ds || find(this.schema, id)?.item !== l) return;
+    const before = JSON.stringify(l);
+    try {
+      setItem(this.schema, id, { label: label.value.trim() || l.id, color: color.get(), dash: style.get() });
+    } catch (e) {
+      toast(e.message, true);
+      return;
+    }
+    if (JSON.stringify(l) !== before) this.commit();
   }
 
   remove(id) {
@@ -1096,7 +1135,7 @@ export class GridEditor {
     if (d?.type === "select" && d.a[0] !== d.b[0] && d.a[1] !== d.b[1]) {
       preview = { sel: { x: Math.min(d.a[0], d.b[0]), y: Math.min(d.a[1], d.b[1]), w: Math.abs(d.b[0] - d.a[0]), h: Math.abs(d.b[1] - d.a[1]) } };
     }
-    if (d?.type === "line" && (d.a[0] !== d.b[0] || d.a[1] !== d.b[1])) preview = { line: { x1: d.a[0], y1: d.a[1], x2: d.b[0], y2: d.b[1], color: this.template?.color ?? LINE_COLOR } };
+    if (d?.type === "line" && (d.a[0] !== d.b[0] || d.a[1] !== d.b[1])) preview = { line: { x1: d.a[0], y1: d.a[1], x2: d.b[0], y2: d.b[1], color: this.template?.color ?? LINE_COLOR, dash: this.template?.dash } };
     const pointerCell = this.pointer ? this.cellAt(this.pointer) : null;
     const painting = this.tool === "color" || this.tool === "icon";
     drawScene(ctx, s, this.idx, this.ds.view, W, H, {
@@ -1282,6 +1321,7 @@ export class GridEditor {
       const at = boxy ? `left:${right + lw / 2}px;top:${top - lw / 2}px` : `left:${right + lw / 2 + 2}px;top:${top - lw / 2}px;transform:translate(0,-100%)`;
       out.push(el("div", { class: "actions", style: at },
         el("button", { type: "button", title: "Move and resize (handles; right click ends the edit)", onclick: () => this.startEdit(o.id) }, bi("arrows-move", 12)),
+        hov.kind === "line" ? el("button", { type: "button", title: "Description, color and line", onclick: () => this.lineSettings(o.id) }, bi("pencil", 12)) : null,
         el("button", { type: "button", class: "danger", title: "Delete", onclick: () => this.remove(o.id) }, bi("trash3", 12))));
     }
 

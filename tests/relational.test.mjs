@@ -421,3 +421,13 @@ test("the text size: fontSize of the scheme, the op, the estimates that follow i
   assert.equal(s.entities[0].h, h13);
   assert.match(OPS_HELP, /font_size/);
 });
+
+test("links: solid or one of three dashes", () => {
+  let s = normalize({ entities: [{ id: "a", x: 0, y: 0, title: "A" }, { id: "b", x: 10, y: 0, title: "B" }], links: [{ from: { id: "a", side: "r" }, to: { id: "b", side: "l" }, dash: "dashdot" }] });
+  assert.equal(s.links[0].dash, "dashdot");
+  ({ schema: s } = applyOps(s, [{ op: "set", id: s.links[0].id, dash: "solid" }]));
+  assert.equal(s.links[0].dash, undefined);
+  ({ schema: s } = applyOps(s, [{ op: "link", from: "b", to: "a", dash: "dashed" }]));
+  assert.equal(s.links[1].dash, "dashed");
+  assert.match(describe(s), /tratteggiata/);
+});

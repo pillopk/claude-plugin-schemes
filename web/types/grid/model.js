@@ -6,13 +6,16 @@
 //   colors: [{ color: "#rrggbb", label, cells: [[x, y], ...] }],   cell backgrounds
 //   icons:  [{ icon: "house",   label, cells: [[x, y], ...] }],   Bootstrap Icons, one per cell
 //   rects:  [{ id: "rect-1", label, x, y, w, h, color }],         borders on the grid lines
-//   lines:  [{ id: "line-1", label, x1, y1, x2, y2, color }],     horizontal or vertical, on grid lines
+//   lines:  [{ id: "line-1", label, x1, y1, x2, y2, color, dash? }], horizontal or vertical, on grid lines;
+//           dash: "dashed" | "dotted" | "dashdot" (none = solid)
 //   texts:  [{ id: "text-1", x, y, w, h, text, color, pointers }], a box of text: w fixed (≥ 3), h follows the text;
 //           pointers: [{ corner: "nw"|"ne"|"sw"|"se", x, y }] lines from a corner of the box to the center of cell (x, y)
 // }
 // Cells are integer (x, y), x to the right, y down; cell (x, y) spans the grid lines x..x+1, y..y+1.
 // Rects and lines use grid-line coordinates: a rect covers the cells x..x+w-1, y..y+h-1.
 // A cell has at most one color and at most one icon.
+
+import { dashOf, dashText, setDash } from "../../linestyle.js";
 
 export const TYPE = "grid";
 export const TITLE = "Grid scheme";
@@ -196,7 +199,9 @@ function lineOf(l, ids) {
   }
   if (x1 === x2 && y1 === y2) throw new Error("una linea deve essere lunga almeno una cella");
   const id = idOf(l.id, ids, "line");
-  return { id, label: typeof l.label === "string" ? text(l.label, 500) : id, x1, y1, x2, y2, color: hex(l.color) ?? LINE_COLOR };
+  const out = { id, label: typeof l.label === "string" ? text(l.label, 500) : id, x1, y1, x2, y2, color: hex(l.color) ?? LINE_COLOR };
+  if (dashOf(l.dash)) out.dash = dashOf(l.dash);
+  return out;
 }
 
 // ------------------------------------------------------------------ cells
@@ -414,7 +419,7 @@ export function copyArea(s, { x, y, w, h }, dx, dy) {
   }
   for (const l of [...s.lines]) {
     if (!inside(Math.min(l.x1, l.x2), Math.min(l.y1, l.y2), Math.max(l.x1, l.x2), Math.max(l.y1, l.y2))) continue;
-    addLine(s, { x1: l.x1 + dx, y1: l.y1 + dy, x2: l.x2 + dx, y2: l.y2 + dy, color: l.color, label: l.label });
+    addLine(s, { x1: l.x1 + dx, y1: l.y1 + dy, x2: l.x2 + dx, y2: l.y2 + dy, color: l.color, label: l.label, dash: l.dash });
     items++;
   }
   for (const t of [...(s.texts ?? [])]) {
@@ -427,13 +432,13 @@ export function copyArea(s, { x, y, w, h }, dx, dy) {
 }
 
 /**
- * Rects (or lines) grouped as the legend shows them: the same color and description are one entry,
- * in the order of their first appearance.
+ * Rects (or lines) grouped as the legend shows them: the same color and description (and, for lines,
+ * dash) are one entry, in the order of their first appearance.
  */
 export function groupItems(list) {
   const groups = new Map();
   for (const o of list) {
-    const k = `${o.color}\u0000${o.label}`;
+    const k = `${o.color}\u0000${o.label}\u0000${o.dash ?? ""}`;
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(o);
   }
@@ -475,10 +480,11 @@ export function addRect(s, { id, x, y, w, h, color, label } = {}) {
   return r;
 }
 
-export function addLine(s, { id, x1, y1, x2, y2, color, label } = {}) {
+export function addLine(s, { id, x1, y1, x2, y2, color, label, dash } = {}) {
   const ids = new Set(allItems(s).map((o) => o.id));
   if (id && ids.has(id)) throw new Error(`id già usato: ${id}`);
-  const l = lineOf({ id: id ?? nextId(s, "line"), x1, y1, x2, y2, color: color ?? LINE_COLOR, label }, ids);
+  setDash({}, dash); // an unknown style is an error
+  const l = lineOf({ id: id ?? nextId(s, "line"), x1, y1, x2, y2, color: color ?? LINE_COLOR, label, dash }, ids);
   s.lines.push(l);
   return l;
 }
@@ -529,7 +535,9 @@ export function setItem(s, id, props) {
     if (!merged.color) throw new Error(`colore non valido: ${props.color}`);
   }
   if (props.label !== undefined) merged.label = text(String(props.label), 500);
+  if (f.kind === "line") setDash(merged, props.dash);
   const next = f.kind === "rect" ? rectOf(merged, ids) : lineOf(merged, ids);
+  if (f.kind === "line" && !next.dash) delete f.item.dash;
   Object.assign(f.item, next);
   return f.item;
 }
@@ -779,7 +787,7 @@ export function describe(s, { map = true, maxMap = 120 } = {}) {
   if (s.lines.length) {
     lines.push("", "LINEE (sulle linee della griglia; stesso colore e descrizione = stessa voce della legenda):");
     for (const g of groupItems(s.lines)) {
-      lines.push(`  "${g[0].label}" colore ${g[0].color}${g.length > 1 ? ` (${g.length} linee)` : ""}:`);
+      lines.push(`  "${g[0].label}" colore ${g[0].color}${dashText(g[0].dash)}${g.length > 1 ? ` (${g.length} linee)` : ""}:`);
       for (const l of g) {
         const dir = l.y1 === l.y2 ? "orizzontale" : "verticale";
         lines.push(`    ${l.id}: (${l.x1},${l.y1})→(${l.x2},${l.y2}) ${dir}, lunga ${Math.abs(l.x2 - l.x1) + Math.abs(l.y2 - l.y1)}`);

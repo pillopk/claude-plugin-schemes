@@ -317,3 +317,15 @@ test("the text size: fontSize of the scheme, the op, the estimates that follow i
   assert.throws(() => applyOps(s, [{ op: "font_size", size: "big" }]), /non valida/);
   assert.match(OPS_HELP, /font_size/);
 });
+
+test("arrows: text, color and dash, in the file only when not the defaults", () => {
+  let s = normalize({ blocks: [{ id: "a", kind: "start", x: 0, y: 0 }, { id: "b", kind: "end", x: 0, y: 4 }], edges: [{ from: "a", to: "b", label: " go ", color: "#C8CFD4", dash: "dotted" }] });
+  assert.deepEqual(s.edges[0], { id: "edge-1", from: "a", to: "b", label: "go", dash: "dotted" }); // the default color is not written
+  ({ schema: s } = applyOps(s, [{ op: "set", id: "edge-1", label: "", color: "#ff0000", dash: "solid" }]));
+  assert.deepEqual(s.edges[0], { id: "edge-1", from: "a", to: "b", color: "#ff0000" });
+  ({ schema: s } = applyOps(s, [{ op: "connect", from: "a", to: "b", label: "next", color: null, dash: "dashed" }]));
+  assert.deepEqual(s.edges[0], { id: "edge-1", from: "a", to: "b", label: "next", dash: "dashed" });
+  assert.match(describe(s), /testo "next" tratteggiata/);
+  assert.throws(() => applyOps(s, [{ op: "set", id: "edge-1", color: "red" }]), /colore non valido/);
+  assert.match(OPS_HELP, /edge-N/);
+});

@@ -11,7 +11,8 @@
 //          file (subprocess, optional): the scheme it stands for (a path: relative to the project folder, or absolute)
 //          side (loop): "r" | "l", the side of its "loop" output
 //          pointers (note, optional): [{ side: "n" | "e" | "s" | "w", x, y }] arrows from the middle of a side to a cell
-//   edges:  [{ id: "edge-1", from: "block-1", out?: "out-1", to: "block-2" }]
+//   edges:  [{ id: "edge-1", from: "block-1", out?: "out-1", to: "block-2", label?, color?, dash? }]
+//          label: a text in the middle of the arrow; color: none = EDGE_COLOR; dash: none = solid
 //   groups: [{ id: "group-1", name, color, padding, members: [block or group ids] }]
 //          a rectangle around some blocks (or other groups) that follows them: the box around its
 //          members plus `padding` cells; a block or a group is in one group at most
@@ -22,6 +23,8 @@
 // comment on the diagram, with arrows from the middles of its sides to cells). An output
 // has at most one arrow; an input can receive many. A block's box is snapped to the grid (x, y, w in
 // cells); its height h follows its text (the editor measures it, the server estimates it).
+
+import { DASH_HELP, dashOf, dashText, setDash } from "../../linestyle.js";
 
 export const TYPE = "flow";
 export const TITLE = "Flowchart";
@@ -45,6 +48,7 @@ export const LOOP_OUTS = ["loop", "out"];
 export const SIDES = ["n", "e", "s", "w"];
 
 export const GROUP_COLOR = "#5b9bd5";
+export const EDGE_COLOR = "#c8cfd4"; // light grey
 export const GROUP_PADDING = 1;
 export const MAX_PADDING = 8;
 
@@ -326,6 +330,7 @@ export function normalize(raw) {
     used.add(k);
     const edge = { id: idOf(e.id, ids, "edge", reserved), from, to };
     if (o) edge.out = o;
+    edgeLook(edge, e);
     out.edges.push(edge);
   }
   // groups: around blocks or other groups (members that exist, one group each, no cycles, none empty)
@@ -597,7 +602,7 @@ export function deleteItem(s, id) {
  * An arrow from an output of `from` to `to` (out: an output id of a decision; for a decision it can
  * also be the label or the 1-based number of the output). An output already joined is moved.
  */
-export function connect(s, { id, from, out, to } = {}) {
+export function connect(s, { id, from, out, to, label, color, dash } = {}) {
   const a = findBlock(s, from);
   let o = out ?? null;
   if (a?.kind === "decision") {
@@ -616,14 +621,49 @@ export function connect(s, { id, from, out, to } = {}) {
   const old = edgeFrom(s, from, o);
   if (old) {
     old.to = to;
+    setEdge(s, old.id, { label, color, dash });
     return old;
   }
   const eids = everyId(s);
   if (cleanId(id) && eids.has(cleanId(id))) throw new Error(`id già usato: ${cleanId(id)}`);
   const edge = { id: id ?? nextId(eids, "edge"), from, to };
   if (o) edge.out = o;
+  setEdge(s, edge, { label, color, dash });
   s.edges.push(edge);
   return edge;
+}
+
+/** The text, color and dash of an arrow read from a file (written only when not the defaults). */
+function edgeLook(edge, e) {
+  const label = typeof e.label === "string" ? text(e.label.trim(), 300) : "";
+  if (label) edge.label = label;
+  const color = hex(e.color);
+  if (color && color !== EDGE_COLOR) edge.color = color;
+  if (dashOf(e.dash)) edge.dash = dashOf(e.dash);
+}
+
+/** Changes the text (label: "" or null removes it), color (null = the default) and dash of an arrow (its id, or the arrow). */
+export function setEdge(s, idOrEdge, { label, color, dash } = {}) {
+  const e = typeof idOrEdge === "string" ? findEdge(s, idOrEdge) : idOrEdge;
+  if (!e) throw new Error(`freccia inesistente: ${idOrEdge}`);
+  if (label !== undefined) {
+    const t = text(String(label ?? "").trim(), 300);
+    if (t) e.label = t;
+    else delete e.label;
+  }
+  if (color !== undefined) {
+    const c = color === null ? EDGE_COLOR : hex(color);
+    if (!c) throw new Error(`colore non valido: ${color}`);
+    if (c === EDGE_COLOR) delete e.color;
+    else e.color = c;
+  }
+  setDash(e, dash);
+  return e;
+}
+
+/** What an arrow looks like, for schemes_read ("" for a plain one). */
+function edgeExtra(e) {
+  return `${e.label ? ` testo ${JSON.stringify(e.label)}` : ""}${e.color ? ` colore ${e.color}` : ""}${dashText(e.dash)}`;
 }
 
 /** The outputs of a decision from a list of labels (or {id?, label}); arrows of the outputs gone go too. */
@@ -754,8 +794,9 @@ export function importLegend(s, other) {
 
 export const OPS_HELP = `Schema flow (diagramma di flusso). Coordinate intere: x verso destra, y verso il basso. Un blocco è un riquadro agganciato alla griglia: angolo in alto a sinistra sulla cella (x, y), largo w celle, alto quanto il testo. Tipi (kind): "start" (solo un'uscita, in basso), "end" (solo un ingresso, in alto), "process" (un ingresso in alto e un'uscita in basso), "decision" (riquadro dagli spigoli smussati: un ingresso in alto e una o più uscite in basso, da sinistra a destra nel loro ordine, ognuna con un'etichetta, di default "Yes" e "No"), "loop" (esagono: ingresso in alto; uscite "loop" su un lato, il corpo del ciclo, e "out" in basso, la fine del ciclo), "subprocess" (un ingresso e un'uscita; file facoltativo = un altro schema che lo descrive), "note" (commento fuori dal flusso, senza connettori, con frecce facoltative dal centro dei lati a una cella). Ogni uscita ha al massimo una freccia; in un ingresso possono arrivarne molte.
 - {op:"block", kind, x, y, text?, w?, color?, fill?, outputs?, file?, side?, pointers?, id?} crea un blocco (id automatico block-N; outputs = etichette delle uscite di un decision, es. ["Yes","No"]; file = schema collegato a un subprocess (percorso relativo alla cartella del progetto o assoluto); side = "r" (default) o "l", il lato dell'uscita loop di un loop; pointers = frecce di una nota [{side:"n"|"e"|"s"|"w", x, y}] dal centro di un lato (alto, destra, basso, sinistra) al centro della cella (x, y), una per lato; colore di default #4472c4 (#e9edf0 per le note); fill true = il colore riempie il blocco, false (default) = solo il bordo)
-- {op:"connect", from, to, out?, id?} freccia da un'uscita di from all'ingresso di to; per un decision out è l'id dell'uscita (out-N), la sua etichetta o il suo numero (1, 2…), per un loop "loop" o "out"; di default la prima libera; un'uscita già collegata viene spostata (id automatico edge-N)
+- {op:"connect", from, to, out?, label?, color?, dash?, id?} freccia da un'uscita di from all'ingresso di to; per un decision out è l'id dell'uscita (out-N), la sua etichetta o il suo numero (1, 2…), per un loop "loop" o "out"; di default la prima libera; un'uscita già collegata viene spostata (id automatico edge-N)
 - {op:"set", id, x?, y?, w?, text?, color?, fill?, outputs?, file?, side?, pointers?} cambia un blocco (outputs: la nuova lista di etichette; ogni freccia resta con l'uscita della sua etichetta, un'etichetta nuova al posto di una tolta è una rinomina, le frecce delle uscite tolte se ne vanno; oppure [{id, label}]; file null scollega il sottoprocesso; pointers [] toglie le frecce della nota)
+- {op:"set", id:"edge-N", label?, color?, dash?} cambia una freccia: label = testo al centro della freccia ("" o null lo toglie), colore (default ${EDGE_COLOR}, null torna al default), ${DASH_HELP}; label, color e dash vanno anche in connect
 - {op:"group", members:[id…] | area:{x,y,w,h}, name?, color?, padding?, id?} rettangolo con un nome intorno a blocchi (o altri gruppi) che li segue quando si spostano (id automatico group-N; area = i blocchi e i gruppi interamente dentro; padding in celle 0-${MAX_PADDING}, default ${GROUP_PADDING}; colore di default ${GROUP_COLOR}; un elemento sta in un solo gruppo); {op:"set", id:"group-N", name?, color?, padding?, members?} lo cambia
 - {op:"move", id, dx, dy} sposta un blocco, o un gruppo con tutto quello che contiene · {op:"delete", id} elimina un blocco (con le sue frecce), una freccia (edge-N) o un gruppo (i blocchi restano; con contents:true se ne vanno anche loro e i gruppi dentro)
 - {op:"delete_area", area:{x,y,w,h}} elimina tutti i blocchi interamente dentro l'area (con le loro frecce; i gruppi rimasti vuoti se ne vanno)
@@ -789,7 +830,7 @@ function applyOp(s, op) {
       return `creato ${b.id} (${b.kind}) x=${b.x} y=${b.y} largo ${b.w}${b.outputs ? `, uscite ${b.outputs.map((o) => `${o.id} "${o.label}"`).join(", ")}` : ""}`;
     }
     case "connect": {
-      const e = connect(s, { id: op.id, from: String(op.from ?? ""), out: op.out, to: String(op.to ?? "") });
+      const e = connect(s, { id: op.id, from: String(op.from ?? ""), out: op.out, to: String(op.to ?? ""), label: op.label, color: op.color, dash: op.dash });
       return `${e.id}: ${blockName(s, e.from)}${e.out ? ` [${outputLabel(s, e)}]` : ""} → ${blockName(s, e.to)}`;
     }
     case "group": {
@@ -807,6 +848,10 @@ function applyOp(s, op) {
       if (findGroup(s, id)) {
         setGroup(s, id, op);
         return `modificato ${id}`;
+      }
+      if (findEdge(s, id)) {
+        setEdge(s, id, op);
+        return `modificata ${id}`;
       }
       const b = setBlock(s, id, op);
       return `modificato ${b.id}`;
@@ -899,16 +944,16 @@ export function describe(s) {
         for (const o of LOOP_OUTS) {
           const e = edgeFrom(s, x.id, o);
           const what = o === "loop" ? `uscita loop (lato ${SIDE[x.side]}: il corpo del ciclo)` : "uscita out (in basso: alla fine del ciclo)";
-          lines.push(`      ${what} → ${e ? `${e.to} (${blockName(s, e.to)})` : "non collegata"}`);
+          lines.push(`      ${what} → ${e ? `${e.to} (${blockName(s, e.to)})${edgeExtra(e)}` : "non collegata"}`);
         }
       } else if (x.kind === "decision") {
         for (const o of x.outputs) {
           const e = edgeFrom(s, x.id, o.id);
-          lines.push(`      uscita ${o.id} ${JSON.stringify(o.label)} → ${e ? `${e.to} (${blockName(s, e.to)})` : "non collegata"}`);
+          lines.push(`      uscita ${o.id} ${JSON.stringify(o.label)} → ${e ? `${e.to} (${blockName(s, e.to)})${edgeExtra(e)}` : "non collegata"}`);
         }
       } else if (x.kind !== "end") {
         const e = edgeFrom(s, x.id, null);
-        lines.push(`      → ${e ? `${e.to} (${blockName(s, e.to)})` : "uscita non collegata"}`);
+        lines.push(`      → ${e ? `${e.to} (${blockName(s, e.to)})${edgeExtra(e)}` : "uscita non collegata"}`);
       }
       const incoming = s.edges.filter((e) => e.to === x.id);
       if (x.kind !== "start" && !incoming.length) lines.push("      (nessuna freccia in ingresso)");

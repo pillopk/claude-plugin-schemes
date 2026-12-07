@@ -2,6 +2,7 @@
 // dialogs, and the icon browser (search, groups, grid) of the Bootstrap Icons.
 import { bi, iconNames } from "./icons.js";
 import { el, fill, toast } from "./util.js";
+import { dashAttr, LINE_STYLE_NAMES, LINE_STYLES } from "./linestyle.js";
 
 // ---------------------------------------------------------------- colors
 
@@ -207,4 +208,27 @@ export function iconBrowser({ selected, used = [], onPick, none = false, onEscap
     groups, grid);
   update();
   return { root, search };
+}
+
+/**
+ * The style of a line in a dialog: four buttons (solid and three dashes), each drawing its line.
+ * value: "solid" or a dash (undefined = solid). Returns { root, get } (get: "solid" or the dash).
+ */
+export function lineStyleField(value) {
+  const root = el("div", { class: "presets line-styles", role: "radiogroup" });
+  let cur = LINE_STYLES.includes(value) ? value : "solid";
+  const show = () => fill(root, LINE_STYLES.map((v) => {
+    const b = el("button", {
+      type: "button", class: v === cur ? "on" : "", title: LINE_STYLE_NAMES[v], "aria-label": LINE_STYLE_NAMES[v], role: "radio", "aria-checked": String(v === cur),
+      onclick: () => {
+        cur = v;
+        show();
+        root.dispatchEvent(new Event("change"));
+      },
+    });
+    b.innerHTML = `<svg width="56" height="10" viewBox="0 0 56 10" aria-hidden="true"><line x1="2" y1="5" x2="54" y2="5" stroke="currentColor" stroke-width="2"${dashAttr(v, 2)}/></svg>`;
+    return b;
+  }));
+  show();
+  return { root, get: () => cur };
 }

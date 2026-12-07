@@ -21,6 +21,8 @@
 // left corner is the cell (x, y), it is w cells wide and h cells tall; h follows its contents (the
 // editor measures it, the server estimates it). `note` is there only when the entity shows its note.
 
+import { DASH_HELP, dashOf, dashText, setDash } from "../../linestyle.js";
+
 export const TYPE = "relational";
 export const TITLE = "Relational";
 /** The lists whose items have a height `h` the editor measures (the server only estimates it): a new
@@ -426,6 +428,7 @@ function linkOf(l, ids, s, reserved) {
     start: l.start === true,
     end: l.end !== false,
     color,
+    ...(dashOf(l.dash) ? { dash: dashOf(l.dash) } : {}),
   };
 }
 
@@ -434,7 +437,8 @@ export function findLink(s, id) {
 }
 
 /** A new link between two ends ({id, side}); by default an arrow at its end and no label. */
-export function addLink(s, { id, from, to, label, start, end, color } = {}) {
+export function addLink(s, { id, from, to, label, start, end, color, dash } = {}) {
+  setDash({}, dash); // an unknown style is an error
   s.links ??= [];
   const ids = everyId(s);
   if (cleanId(id) && ids.has(cleanId(id))) throw new Error(`id già usato: ${cleanId(id)}`);
@@ -443,7 +447,7 @@ export function addLink(s, { id, from, to, label, start, end, color } = {}) {
   if (!endKind(s, a.id)) throw new Error(`from: entity o proprietà inesistente: ${a.id}`);
   if (!endKind(s, b.id)) throw new Error(`to: entity o proprietà inesistente: ${b.id}`);
   if (a.id === b.id) throw new Error("un link collega due elementi diversi");
-  const l = linkOf({ id: id ?? nextId(ids, "link"), from: a, to: b, label, start, end, color }, ids, s);
+  const l = linkOf({ id: id ?? nextId(ids, "link"), from: a, to: b, label, start, end, color, dash }, ids, s);
   s.links.push(l);
   return l;
 }
@@ -458,11 +462,14 @@ export function setLink(s, id, props) {
     if (props[`${end}_side`] !== undefined) next[end].side = props[`${end}_side`];
   }
   for (const k of ["label", "start", "end", "color"]) if (props[k] !== undefined) next[k] = props[k];
+  setDash(next, props.dash);
   const ids = everyId(s);
   ids.delete(id);
   if (!endKind(s, endOf(next.from, "from").id) || !endKind(s, endOf(next.to, "to").id)) throw new Error("un capo del link punta a qualcosa che non esiste");
   if (next.from.id === next.to.id) throw new Error("un link collega due elementi diversi");
-  Object.assign(l, linkOf(next, ids, s));
+  const out = linkOf(next, ids, s);
+  if (!out.dash) delete l.dash;
+  Object.assign(l, out);
   return l;
 }
 
@@ -899,8 +906,8 @@ export const OPS_HELP = `Schema relational (entity su griglia con proprietà). C
 - {op:"delete_area", area:{x,y,w,h}} elimina tutte le entity interamente dentro l'area (con i loro link; i gruppi rimasti vuoti se ne vanno)
 - {op:"label", color, icon?, label} descrizione di una voce della legenda · {op:"remove", color, icon?} toglie la voce e tutte le proprietà di quel tipo
 - {op:"kind", color, icon?, new_color?, new_icon?, label?, type?} cambia una voce della legenda: colore, icona (null la toglie), descrizione e tipo di dato (null lo toglie); tutte le proprietà di quel tipo cambiano con lei; una proprietà nuova senza type prende quello della sua voce
-- {op:"link", from, to, from_side?, to_side?, label?, start?, end?, color?, id?} collega due elementi: from e to sono id di un'entity (il suo titolo) o di una proprietà; il lato è "l" (sinistro) o "r" (destro), default from "r" e to "l"; end (default true) e start (default false) = freccia a quel capo; label facoltativa (default vuota), se c'è si vede sul canvas; colore default grigio chiaro (id automatico link-N)
-- {op:"set", id: "link-N", from?, to?, from_side?, to_side?, label?, start?, end?, color?} cambia un link · {op:"delete", id: "link-N"} lo elimina (eliminando un'entity o una proprietà se ne vanno anche i suoi link)
+- {op:"link", from, to, from_side?, to_side?, label?, start?, end?, color?, dash?, id?} collega due elementi: from e to sono id di un'entity (il suo titolo) o di una proprietà; il lato è "l" (sinistro) o "r" (destro), default from "r" e to "l"; end (default true) e start (default false) = freccia a quel capo; label facoltativa (default vuota), se c'è si vede sul canvas; colore default grigio chiaro; ${DASH_HELP} (id automatico link-N)
+- {op:"set", id: "link-N", from?, to?, from_side?, to_side?, label?, start?, end?, color?, dash?} cambia un link · {op:"delete", id: "link-N"} lo elimina (eliminando un'entity o una proprietà se ne vanno anche i suoi link)
 - {op:"font_size", size} dimensione del carattere di tutto lo schema in px (${MIN_FONT}-${MAX_FONT}, default ${FONT_SIZE}): il testo delle entity (nome delle proprietà; titolo, tipi e note in proporzione); le altezze seguono
 - {op:"description", text, append?} testo della scheda Description · {op:"clear"} svuota lo schema (tiene la descrizione)`;
 
@@ -1083,7 +1090,7 @@ export function describe(s) {
     const SIDE = { l: "sinistro", r: "destro" };
     for (const l of s.links) {
       const arrows = l.start && l.end ? "frecce a entrambi i capi" : l.start ? "freccia all'inizio" : l.end ? "freccia alla fine" : "senza frecce";
-      lines.push(`  ${l.id}${l.label ? ` ${JSON.stringify(l.label)}` : " (senza nome)"}: ${JSON.stringify(endName(s, l.from.id))} [${l.from.id}, lato ${SIDE[l.from.side]}] → ${JSON.stringify(endName(s, l.to.id))} [${l.to.id}, lato ${SIDE[l.to.side]}], ${arrows}, colore ${l.color}`);
+      lines.push(`  ${l.id}${l.label ? ` ${JSON.stringify(l.label)}` : " (senza nome)"}: ${JSON.stringify(endName(s, l.from.id))} [${l.from.id}, lato ${SIDE[l.from.side]}] → ${JSON.stringify(endName(s, l.to.id))} [${l.to.id}, lato ${SIDE[l.to.side]}], ${arrows}, colore ${l.color}${dashText(l.dash)}`);
     }
   }
   if (s.groups?.length) {

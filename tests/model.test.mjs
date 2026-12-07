@@ -265,3 +265,14 @@ test("areaHolds: a colored cell, an icon, or a rect, line or text wholly inside"
   assert.equal(areaHolds(t, { x: 10, y: 10, w: 3, h: 2 }), true);
   assert.equal(areaHolds(t, { x: 10, y: 10, w: 2, h: 2 }), false); // only part of it
 });
+
+test("lines: solid or one of three dashes, kept in the file only when dashed", () => {
+  let s = normalize({ lines: [{ x1: 0, y1: 0, x2: 4, y2: 0, dash: "dotted" }, { x1: 0, y1: 1, x2: 4, y2: 1, dash: "wavy" }] });
+  assert.equal(s.lines[0].dash, "dotted");
+  assert.equal(s.lines[1].dash, undefined); // unknown in a file: solid
+  ({ schema: s } = applyOps(s, [{ op: "line", x1: 0, y1: 2, x2: 0, y2: 6, dash: "dashdot" }, { op: "set", id: s.lines[0].id, dash: "solid" }]));
+  assert.equal(s.lines[0].dash, undefined);
+  assert.equal(s.lines[2].dash, "dashdot");
+  assert.match(describe(s), /tratto-punto/);
+  assert.throws(() => applyOps(s, [{ op: "set", id: s.lines[2].id, dash: "wavy" }]), /tratto non valido/);
+});

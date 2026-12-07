@@ -23,6 +23,8 @@
 // measures it, the server estimates it). A group's rectangle is computed: the box around its members
 // plus the padding.
 
+import { DASH_HELP, dashOf, dashText, setDash } from "../../linestyle.js";
+
 export const TYPE = "software";
 export const TITLE = "Software";
 /** The lists whose items have a height `h` the editor measures (a new measure alone is not a change). */
@@ -600,6 +602,7 @@ function linkOf(l, ids, reserved) {
     id: idOf(l.id, ids, "link", reserved), from: cleanId(String(l.from ?? "")), to: cleanId(String(l.to ?? "")),
     label: text(typeof l.label === "string" ? l.label : "", 300).trim(), start: l.start === true, end: l.end === undefined ? true : l.end === true, color,
     ...(l.badge === true ? { badge: true } : {}),
+    ...(dashOf(l.dash) ? { dash: dashOf(l.dash) } : {}),
     ...(docsOf(l.docs).length ? { docs: docsOf(l.docs) } : {}),
   };
 }
@@ -701,12 +704,13 @@ export function setNode(s, id, props) {
 }
 
 /** A link from `from` to `to` (nodes or groups). */
-export function addLink(s, { id, from, to, label, start, end, color, badge, docs } = {}) {
+export function addLink(s, { id, from, to, label, start, end, color, badge, dash, docs } = {}) {
+  setDash({}, dash); // an unknown style is an error
   const problem = linkProblem(s, from, to);
   if (problem) throw new Error(problem);
   const ids = everyId(s);
   if (cleanId(id) && ids.has(cleanId(id))) throw new Error(`id già usato: ${cleanId(id)}`);
-  const l = linkOf({ id: id ?? nextId(ids, "link"), from, to, label, start, end, color, badge, docs }, ids);
+  const l = linkOf({ id: id ?? nextId(ids, "link"), from, to, label, start, end, color, badge, dash, docs }, ids);
   s.links.push(l);
   return l;
 }
@@ -732,6 +736,7 @@ export function setLink(s, id, props) {
     if (!c) throw new Error(`colore non valido: ${props.color}`);
     l.color = c;
   }
+  setDash(l, props.dash);
   return l;
 }
 
@@ -926,9 +931,9 @@ Tipi (kind) — servizi: ${SERVICES.map((k) => `${k[0]} (${k[1]})`).join(", ")};
 Forme (shape): ${SHAPES.map((x) => `${x} (${SHAPE_NAMES[x]})`).join(", ")}. size = dimensione del carattere in px (${MIN_SIZE}-${MAX_SIZE}, default ${TEXT_SIZE}). icon = nome di un'icona Bootstrap (schemes_icons) o null.
 Legenda: ogni combinazione di colore + size + icona + forma è una voce (service-N per i servizi e application-N per le parti dell'applicativo di default, con descrizione modificabile); cambiando la voce cambiano tutti i suoi oggetti.
 - {op:"node", kind?, x, y, text?, w?, shape?, color?, size?, icon?, entry?, id?} crea un oggetto (id automatico node-N; entry = etichetta di una voce di legenda da cui prendere l'aspetto)
-- {op:"link", from, to, label?, start?, end?, color?, badge?, id?} collega due oggetti o gruppi (id automatico link-N); start/end = freccia a quel capo (default solo end); label = descrizione mostrata al centro del link; badge true = la descrizione dentro un badge del colore del link; colore di default ${LINK_COLOR}
+- {op:"link", from, to, label?, start?, end?, color?, badge?, dash?, id?} collega due oggetti o gruppi (id automatico link-N); start/end = freccia a quel capo (default solo end); label = descrizione mostrata al centro del link; badge true = la descrizione dentro un badge del colore del link; ${DASH_HELP}; colore di default ${LINK_COLOR}
 - {op:"group", members:[id…] | area:{x,y,w,h}, name?, color?, padding?, id?} rettangolo intorno a oggetti (o altri gruppi) che li segue quando si spostano (id automatico group-N; area = gli oggetti e i gruppi interamente dentro; padding in celle 0-${MAX_PADDING}, default ${GROUP_PADDING}; un elemento sta in un solo gruppo)
-- {op:"set", id, …} cambia un oggetto (x, y, w, text, kind, shape, color, size, icon), un link (from, to, label, start, end, color, badge) o un gruppo (name, color, padding, members)
+- {op:"set", id, …} cambia un oggetto (x, y, w, text, kind, shape, color, size, icon), un link (from, to, label, start, end, color, badge, dash) o un gruppo (name, color, padding, members)
 - docs (in node, link, group e set): [{label?, file}] collegamenti ad altri documenti, schemi della cartella del progetto (percorso da lì; label di default = nome del file); la lista sostituisce quella che c'era, [] o null li toglie
 - {op:"move", id, dx, dy} sposta un oggetto o un gruppo con tutto il contenuto · {op:"delete", id} elimina un oggetto (con i suoi link), un link o un gruppo (gli oggetti restano; con contents:true se ne vanno anche loro e i gruppi dentro)
 - {op:"delete_area", area:{x,y,w,h}} elimina tutti gli oggetti interamente dentro l'area (con i loro link; i gruppi rimasti vuoti se ne vanno)
@@ -1092,7 +1097,7 @@ export function describe(s) {
   if (s.links.length) {
     lines.push("", "LINK:");
     for (const l of s.links) {
-      lines.push(`  ${l.id}: ${l.from} ${itemName(s, l.from)} ${l.start ? "<" : ""}—${l.end ? ">" : ""} ${l.to} ${itemName(s, l.to)}${l.label ? ` — "${l.label}"${l.badge ? " (in un badge)" : ""}` : ""}, colore ${l.color}`);
+      lines.push(`  ${l.id}: ${l.from} ${itemName(s, l.from)} ${l.start ? "<" : ""}—${l.end ? ">" : ""} ${l.to} ${itemName(s, l.to)}${l.label ? ` — "${l.label}"${l.badge ? " (in un badge)" : ""}` : ""}, colore ${l.color}${dashText(l.dash)}`);
       if (l.docs) lines.push(docsLine(l.docs));
     }
   }
