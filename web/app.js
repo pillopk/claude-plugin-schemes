@@ -48,6 +48,8 @@ const hooks = {
   confirm: (...a) => confirm(...a),
   schemeColors: () => schemeColors(),
   showPane: (p) => showPane(p),
+  // the path of a tab's file as the server writes it (null: never saved): a section row can't include its own page
+  ownPath: (ds) => app.tabs?.find((t) => t.id === ds?.id)?.path ?? null,
   pickScheme: (opts) => pickScheme(opts),
 };
 

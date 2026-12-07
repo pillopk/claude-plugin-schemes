@@ -22,6 +22,7 @@ import {
   addContent, addRegion, addStyle, ALIGNS, MEDIA_TYPES, findStyle, setStyle, styled, allContents, allRegions, AXES, CONTENT_NAMES, contentBoxes, findContent, removeContent, setContent, TEXT_SIZES, VALIGNS, cellBox, cut, cutAt, findRegion, findSeg, frameOf, fromPx, layout, MAX_SPACE, MIN_PX, moveDivider, pathTo, RATIOS, RATIO_NAMES,
   frames, fieldsFromEntity, pageTexts, syncRepeats, isBody, pageLabel, previewPage, refit, regionBoxes, regionSpan, REPEAT_COUNT, removeRegion, removeSeg, STEP, segName, setRatio, setRegion, setSize, setUnit, screenSize, sizeText, toPx, touched, addRow, FLOW_ROW, isFlow, pageSize, setFixed,
   TEXT_REMS, FORM, FORM_COLUMNS, FORM_LABELS, formLayout, FIELD_FONT, REGION_COLORS, textPx, textSizeText,
+  MAX_DEPTH, resolveSections, sectionFiles,
 } from "./model.js";
 
 const BG = "#0f1316";
@@ -30,6 +31,7 @@ const SCREEN = "#c3c9cc";
 const LINE = "#3a4247";
 const ACCENT = "#4c9aff";
 const FOLD = "#ffb84d"; // the part of a flow page seen at once: its two dashed lines and the scrollbar
+const SECTION_COLOR = "#2ec4b6"; // a section row: its tag and border on the canvas, its band in the row bar
 export const MIN_SCALE = 0.05;
 export const MAX_SCALE = 4;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -106,6 +108,8 @@ export class InterfaceEditor {
     this.linkErrors = new Map(); // a linked form whose scheme can't be read: its error
     this.pagesRegion = null; // the body container whose pages the right column shows
     this.pageDocs = new Map(); // a page's file → { doc } or { error }
+    this.sectionDocs = new Map(); // a section's file (and those of its sections) → { key, doc } or { error }
+    this.sectionErrors = new Map(); // a section row's file → why its height can't be taken (a cycle, a file gone)
     // the pages are read again now and then (a file changed or gone)
     setInterval(() => { if (this.ds && this.visible) this.loadPages(true); }, 5000);
     this.linkCache = { files: null, entities: new Map() }; // the relational schemes and their entities, for the Data pane
@@ -225,6 +229,8 @@ export class InterfaceEditor {
     this.linkCache = { files: null, entities: new Map() };
     this.pagesRegion = null;
     this.pageDocs = new Map();
+    this.sectionDocs = new Map();
+    this.sectionErrors = new Map();
     this.ds = ds;
     this.barSig = null;
     if (ds && ds.frame && !findRegion(ds.doc.schema, ds.frame)) ds.frame = "";
@@ -791,6 +797,8 @@ export class InterfaceEditor {
   async loadPages(force = false) {
     const ds = this.ds;
     if (!ds) return;
+    // the section rows are read with the pages (every 5 s, and when the tab opens)
+    this.loadSections(force);
     const files = [...new Set(allRegions(this.schema).flatMap((x) => (x.region.body?.pages ?? []).map((p) => p.file)))];
     const todo = files.filter((f) => force || !this.pageDocs.has(f));
     if (!todo.length) return;
@@ -806,6 +814,24 @@ export class InterfaceEditor {
       this.hooks.onLive?.(ds);
       this.render();
     }
+  }
+
+  /**
+   * The section rows of a flow page: their schemes read from the server (`force`: all of them again),
+   * then each row takes the height of its scheme. A new height is a change of the page (to save) but
+   * not an undo step; a section that can't be read, or makes a cycle, keeps its height and shows why.
+   */
+  async loadSections(force = false) {
+    const ds = this.ds;
+    if (!ds || !isFlow(this.schema)) return;
+    if (!sectionFiles(this.schema).length && !this.sectionErrors.size) return;
+    await fetchSections(this.schema, this.sectionDocs, force);
+    if (!this.still(ds)) return;
+    const { changed, errors } = resolveSections(this.schema, readFrom(this.sectionDocs), this.hooks.ownPath?.(ds) ?? null);
+    const same = JSON.stringify([...errors]) === JSON.stringify([...this.sectionErrors]);
+    this.sectionErrors = errors;
+    if (changed) this.live();
+    else if (!same || force) this.render();
   }
 
   /**
@@ -1947,6 +1973,7 @@ export class InterfaceEditor {
     drawContents(ctx, this.schema, v, { lit, skip: moving, errors: this.linkErrors });
     drawRepeats(ctx, this.schema, v);
     this.drawBodies(ctx, v);
+    drawSections(ctx, this.schema, v, this.sectionDocs, { errors: this.sectionErrors });
     drawLinkPins(ctx, this.schema, v, { skip: moving });
     // drilled into a region: what is outside its border fades
     if (this.fid) {
@@ -2749,6 +2776,119 @@ function contrast(hex) {
  * export at the real size of the screen, PNG or SVG (`format`), without those lines: the screen keeps
  * its dark color (the mockup itself), the rest of the image is transparent (no background to choose).
  */
+// ------------------------------------------------------------------ section rows
+
+/**
+ * The schemes of the section rows of a page, read from the server into `cache` (file → { key, doc } or
+ * { error }), and level by level those of their own sections (up to MAX_DEPTH). Each file is fetched
+ * at most once a call; one already in the cache only with `force`.
+ */
+export async function fetchSections(schema, cache = new Map(), force = false) {
+  const done = new Set();
+  let level = sectionFiles(schema);
+  for (let depth = 0; level.length && depth < MAX_DEPTH; depth++) {
+    const next = [];
+    for (const f of level) {
+      if (done.has(f)) continue;
+      done.add(f);
+      if (force || !cache.has(f)) {
+        const r = await api.get(`/api/scheme?file=${encodeURIComponent(f)}`).catch((e) => ({ error: String(e?.message ?? e) }));
+        cache.set(f, r.error || !r.doc ? { error: r.error ?? `${f} can't be read` } : { key: r.file ?? f, doc: r.doc });
+      }
+      const v = cache.get(f);
+      if (v.doc?.type === "interface") next.push(...sectionFiles(v.doc.schema));
+    }
+    level = next;
+  }
+  return cache;
+}
+
+/** A reader of the sections already fetched, for resolveSections: { key, doc }, or it throws why not. */
+export const readFrom = (docs) => (f) => {
+  const v = docs.get(f);
+  if (!v) throw new Error(`${f}: not read yet`);
+  if (v.error) throw new Error(v.error);
+  return v;
+};
+
+/**
+ * The section rows of a flow page: the scheme of each one laid out in it at the page's width (read only,
+ * its own sections too), with a tag naming its file; a section that can't be read (or makes a cycle,
+ * `errors`): an error over the row.
+ */
+export function drawSections(ctx, s, view, docs, { errors = new Map(), depth = 0 } = {}) {
+  if (!isFlow(s)) return;
+  const PW = pageSize(s)[0];
+  const { scale } = view;
+  for (const x of layout(s, "rows")) {
+    if (!x.seg.section) continue;
+    const file = x.seg.section.file;
+    const X = view.ox;
+    const Y = view.oy + x.start * scale;
+    const W = PW * scale;
+    const H = x.px * scale;
+    if (W < 2 || H < 2) continue;
+    const got = docs.get(file);
+    const doc = got?.doc?.type === "interface" ? got.doc : null;
+    const error = got?.error ?? errors.get(file) ?? (got?.doc && !doc ? `${file} is not an interface scheme` : null);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(X, Y, W, H);
+    ctx.clip();
+    ctx.fillStyle = BG;
+    ctx.fillRect(X, Y, W, H);
+    if (doc && !error) {
+      const sub = structuredClone(doc.schema);
+      sub.viewport = [Math.max(1, PW), Math.max(1, x.px)];
+      refit(sub);
+      const sv = { ox: X, oy: Y, scale };
+      drawRegions(ctx, sub, sv);
+      drawContents(ctx, sub, sv);
+      drawRepeats(ctx, sub, sv);
+      if (depth < MAX_DEPTH) drawSections(ctx, sub, sv, docs, { depth: depth + 1 });
+    } else if (!error) {
+      ctx.fillStyle = rgba(SECTION_COLOR, 0.08);
+      ctx.fillRect(X, Y, W, H);
+      ctx.font = `600 12px ${FONT}`;
+      ctx.fillStyle = rgba(SECTION_COLOR, 0.95);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`Section · ${file} · loading…`, X + W / 2, Y + H / 2);
+    }
+    ctx.restore();
+    // its border, dashed, and the tag with its file at the top left
+    ctx.save();
+    ctx.strokeStyle = rgba(SECTION_COLOR, 0.85);
+    ctx.lineWidth = 1;
+    ctx.setLineDash([6, 4]);
+    ctx.strokeRect(X + 0.5, Y + 0.5, W - 1, H - 1);
+    ctx.restore();
+    const tag = `Section · ${file}`;
+    ctx.font = `600 11px ${FONT}`;
+    const tw = ctx.measureText(tag).width + 14;
+    ctx.fillStyle = rgba(SECTION_COLOR, 0.92);
+    ctx.fillRect(X, Y, Math.min(tw, W), 20);
+    ctx.fillStyle = contrast(SECTION_COLOR);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(tag, X + 7, Y + 10);
+    if (error) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(X, Y, W, H);
+      ctx.clip();
+      ctx.fillStyle = "rgba(60,10,10,.72)";
+      ctx.fillRect(X, Y + 20, W, Math.max(0, H - 20));
+      ctx.font = `600 13px ${FONT}`;
+      ctx.fillStyle = "#ff8a7e";
+      ctx.textAlign = "center";
+      ctx.fillText(`⚠ ${file}: ${error}`, X + W / 2, Y + H / 2);
+      ctx.restore();
+    }
+  }
+  ctx.textAlign = "left";
+}
+
 export async function renderImage(schema, { cell, format = "png" } = {}) {
   const [SW, SH] = pageSize(schema);
   await iconsReady([
@@ -2767,6 +2907,7 @@ export async function renderImage(schema, { cell, format = "png" } = {}) {
   drawRegions(ctx, schema, view);
   drawContents(ctx, schema, view);
   drawRepeats(ctx, schema, view);
+  drawSections(ctx, schema, view, await fetchSections(schema));
   // a flow page: where the screen ends at first (what is seen without scrolling), dashed
   if (isFlow(schema) && screenSize(schema)[1] < SH) {
     const y = Math.round(top + screenSize(schema)[1] * scale) + 0.5;
