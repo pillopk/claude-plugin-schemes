@@ -598,6 +598,28 @@ test("the test schemes application-form-2 and -3: forms linked to entities of ma
   }
 });
 
+test("the test scheme examples/site-home.schema stays valid: a flow page with its header, partner strip and footer, and three section rows as tall as their sections", () => {
+  const load = (file) => normalizeFile(readFileSync(new URL(`../examples/${file}`, import.meta.url), "utf8"));
+  const f = load("site-home.schema");
+  const files = ["site-hero.schema", "site-features.schema", "site-cards.schema"];
+  assert.equal(f.schema.fixed, false);
+  assert.deepEqual(sectionFiles(f.schema), files);
+  assert.deepEqual(f.schema.rows.map(isSection), [false, true, true, false, true, false]);
+  assert.deepEqual(f.schema.regions.map((r) => [r.name, r.cells.rows[0]]), [["Header", "row-1"], ["Partner", "row-4"], ["Footer", "row-6"]]);
+  assert.deepEqual(allContents(f.schema).filter((x) => x.content.kind === "text").map((x) => x.content.text), ["Home", "Services", "Work", "Contact", "A sentence about a technology partner and what the partnership brings to clients.", "hello@example.com", "Back to top ↑"]);
+  assert.equal(sectionClash(f.schema), null);
+  for (const file of files) {
+    const d = load(file);
+    assert.equal(d.type, "interface", file);
+    assert.equal(d.schema.fixed, false, file);
+    assert.equal(f.schema.rows.find((r) => r.section?.file === file).size, sectionHeight(d.schema), file);
+  }
+  const r = resolveSections(f.schema, (file) => ({ key: file, doc: load(file) }), "site-home.schema");
+  assert.equal(r.changed, false);
+  assert.equal(r.errors.size, 0);
+  assert.match(describe(f.schema), /alta 3616 px/);
+});
+
 test("a body container: no contents of its own, pages (other interface schemes), one in preview", async () => {
   const { isBody, previewPage, screenSize } = await import("../web/types/interface/model.js");
   let s = applyOps(empty(), [{ op: "fixed", fixed: true }, { op: "region", cols: [1], rows: [1], name: "Body", padding: 16 }]).schema;

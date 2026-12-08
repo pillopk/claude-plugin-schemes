@@ -62,7 +62,9 @@
 // fixed screen.
 
 export const TYPE = "interface";
-export const TITLE = "Interface";
+export const TITLE = "Wireframe";
+/** The start of the names of new ones: wireframe-1, wireframe-2… */
+export const NAME = "wireframe";
 /** No heights measured by the editor. */
 export const MEASURED = [];
 
@@ -282,7 +284,7 @@ function heightOf(file, read, path, names, depth) {
   if (depth > MAX_DEPTH) throw new Error(`sezioni annidate troppo in profondità (massimo ${MAX_DEPTH})`);
   const { key, doc } = read(file);
   if (path.includes(key)) throw Object.assign(new Error(`inclusione circolare: ${[...names, file].join(" → ")}`), { cycle: true });
-  if (doc?.type !== "interface") throw new Error(`${file} non è uno schema interface`);
+  if (doc?.type !== "interface") throw new Error(`${file} non è uno schema wireframe`);
   const sub = structuredClone(doc.schema);
   if (isFlow(sub)) {
     for (const row of sub.rows) {
@@ -1682,11 +1684,11 @@ export function pathTo(s, id) {
 
 // ------------------------------------------------------------------ MCP edits
 
-export const OPS_HELP = `Schema interface (layout di una schermata). La schermata ha un formato (ratio): "9:16" = 1080×1920, "16:9" = 1920×1080 (default), "4:3" = 1280×960, "1:1" = 1280×1280; 1rem = 16px su tutti. fixed = true: schermata "fixed", finita (una window form); false: pagina "flow" a scorrimento (un sito web): le righe della schermata sono solo in px, ognuna con la sua altezza, e la pagina è alta quanto la loro somma (la schermata del rapporto è la parte visibile); null: non ancora scelto (l'editor lo chiede all'utente: impostalo con op fixed se lo sai). È divisa in colonne (columns, da sinistra a destra) e righe (rows, dall'alto in basso): ogni colonna o riga ha un id (col-N, row-N) e una misura in percentuale della larghezza/altezza del suo spazio ("%") o in pixel fissi ("px"); le misure riempiono sempre lo spazio. Cambiando rapporto le misure in px restano, quelle in % si adeguano.
+export const OPS_HELP = `Schema wireframe (tipo "interface" nel file: layout di una schermata). La schermata ha un formato (ratio): "9:16" = 1080×1920, "16:9" = 1920×1080 (default), "4:3" = 1280×960, "1:1" = 1280×1280; 1rem = 16px su tutti. fixed = true: schermata "fixed", finita (una window form); false: pagina "flow" a scorrimento (un sito web): le righe della schermata sono solo in px, ognuna con la sua altezza, e la pagina è alta quanto la loro somma (la schermata del rapporto è la parte visibile); null: non ancora scelto (l'editor lo chiede all'utente: impostalo con op fixed se lo sai). È divisa in colonne (columns, da sinistra a destra) e righe (rows, dall'alto in basso): ogni colonna o riga ha un id (col-N, row-N) e una misura in percentuale della larghezza/altezza del suo spazio ("%") o in pixel fissi ("px"); le misure riempiono sempre lo spazio. Cambiando rapporto le misure in px restano, quelle in % si adeguano.
 Le region sono rettangoli sopra un gruppo di celle; ogni region ha a sua volta colonne e righe (all'inizio una sola di 100%) che dividono il suo contenuto (dentro il bordo meno il padding), e region dentro di sé. Gli id sono unici in tutto lo schema. Le op cut, split e region lavorano sulla schermata o, con in: "region-N", dentro quella region.
 - {op:"ratio", ratio} cambia il formato · {op:"fixed", fixed:true|false} schermata fixed o pagina flow (passando a flow le righe diventano px) · {op:"row", size?} (solo flow) una riga in fondo alla pagina, alta size px (default 240)
 - in una pagina flow, sulle righe della schermata: size cambia solo quella riga (la pagina si allunga o accorcia), delete accorcia la pagina, split accetta px (o % dell'altezza della schermata; "*" = il resto della schermata), unit non vale
-- riga-sezione (sito web con sezioni riusabili): {op:"section", id:"row-N", file:"header.schema"} (solo una riga della schermata di una pagina flow, vuota) la riga contiene un altro schema interface della cartella, disposto alla larghezza della pagina: è riservata (niente region né contenuti, niente cut, size o trascinamento) ed è alta quanto lo schema incluso (flow: la sua pagina; fixed: la sua schermata), letto ora; un'inclusione circolare (anche indiretta) o un file non raggiungibile è un errore · file:null la scollega (resta una riga della stessa altezza)
+- riga-sezione (sito web con sezioni riusabili): {op:"section", id:"row-N", file:"header.schema"} (solo una riga della schermata di una pagina flow, vuota) la riga contiene un altro schema wireframe della cartella, disposto alla larghezza della pagina: è riservata (niente region né contenuti, niente cut, size o trascinamento) ed è alta quanto lo schema incluso (flow: la sua pagina; fixed: la sua schermata), letto ora; un'inclusione circolare (anche indiretta) o un file non raggiungibile è un errore · file:null la scollega (resta una riga della stessa altezza)
 - {op:"cut", axis:"columns"|"rows", at, unit?, in?} taglia in due la colonna (o riga) che contiene la posizione at, in px dal bordo sinistro (o alto) del suo spazio, o in % con unit:"%"; i due pezzi hanno l'unità di quello tagliato (a % il primo è arrotondato al punto intero, a px ai 10 px; free:true per non arrotondare)
 - {op:"size", id, size, unit?, with?} misura di una colonna o riga in unit ("%" o "px", di default la sua): la colonna (riga) with prende la differenza, di default la successiva (la precedente per l'ultima)
 - {op:"unit", id, unit?} passa una colonna o riga da px a % o viceversa (default: l'altra unità), con la stessa misura di adesso
@@ -1701,7 +1703,7 @@ Le region sono rettangoli sopra un gruppo di celle; ogni region ha a sua volta c
 - {op:"style", name, from?, size?, unit?, align?, valign?, id?} uno stile di testo (id style-N): i valori da un testo esistente (from, che resta collegato) o dati; {op:"text", …, style} crea un testo con quello stile
 - {op:"set", id:"style-N", name?, size?, unit?, align?, valign?} cambia uno stile e tutti i testi collegati · {op:"delete", id:"style-N"} lo elimina (i testi tengono i valori)
 - repeater: {op:"region", …, repeat: true | {by:"count", count} | {by:"height", height} | {source:"region-N"}} (source: un body container; un item per ogni sua pagina e il primo testo dell'item mostra l'etichetta della pagina; source null lo scollega) una region che ripete il suo contenuto in verticale: count item uguali, oppure item alti height px finché ci stanno (l'ultimo tagliato); colonne, righe, region e contenuti (in: l'id del repeater) sono quelli del primo item, gli altri ne sono copie; sempre flow · {op:"set", id, repeat:{…}} cambia come ripete
-- body container: {op:"set", id:"region-N", body:true|false} una region vuota diventa (o non è più, perdendo le pagine) un body container, che non ha contenuti suoi ma pagine: altri schemi interface della cartella del progetto · {op:"set", id, pages:[{label, file}], preview?} le sue pagine (label di default Page-01…; preview = numero da 1, file o label della pagina mostrata dentro il container; null = nessuna)
+- body container: {op:"set", id:"region-N", body:true|false} una region vuota diventa (o non è più, perdendo le pagine) un body container, che non ha contenuti suoi ma pagine: altri schemi wireframe della cartella del progetto · {op:"set", id, pages:[{label, file}], preview?} le sue pagine (label di default Page-01…; preview = numero da 1, file o label della pagina mostrata dentro il container; null = nessuna)
 - {op:"delete", id} elimina un contenuto (media-N, text-N); una region (con quelle dentro e i loro contenuti); oppure una colonna o riga: il suo spazio va a una vicina in % (prima la precedente), altrimenti alla precedente (alla successiva per la prima)
 - {op:"description", text, append?} testo della scheda Description · {op:"clear"} torna a una sola colonna e una sola riga senza region (tiene rapporto, fixed e descrizione)`;
 
@@ -1723,7 +1725,7 @@ export function applyOps(schema, ops) {
 /** Where a region is: its cells, and its border box in px of the screen. */
 function regionText(s, r) {
   const { box } = regionBoxes(s, r);
-  const body = r.body ? `; BODY CONTAINER (non ha contenuti suoi: le pagine sono altri schemi interface che ci vanno dentro): ${r.body.pages.length ? r.body.pages.map((p, i) => `${i + 1}. "${p.label}" = ${JSON.stringify(p.file)}${p.preview ? " (in anteprima)" : ""}`).join("; ") : "nessuna pagina"}` : "";
+  const body = r.body ? `; BODY CONTAINER (non ha contenuti suoi: le pagine sono altri schemi wireframe che ci vanno dentro): ${r.body.pages.length ? r.body.pages.map((p, i) => `${i + 1}. "${p.label}" = ${JSON.stringify(p.file)}${p.preview ? " (in anteprima)" : ""}`).join("; ") : "nessuna pagina"}` : "";
   return regionPlace(s, r, box) + body;
 }
 

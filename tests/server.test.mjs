@@ -240,3 +240,80 @@ test("section rows: the server reads the section, refuses cycles and missing fil
   assert.match(run("schemes_read"), /NON RAGGIUNGIBILE/);
   s.close();
 });
+
+test("a file changed on disk under unsaved changes: the tab says so, then reloads it or keeps its own", async () => {
+  const s = make();
+  const p = join(dir, "p-stale");
+  s.setProject(p, { create: true });
+  const a = s.newTab("grid", "a");
+  s.save(a.id);
+  const file = join(p, "a.schema");
+  const onDisk = (description) => {
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), schema: { ...a.doc.schema, description } }));
+    s.onDisk(a);
+  };
+  const mine = (description) => s.update(a.id, { ...a.doc, schema: { ...a.doc.schema, description } }, a.version);
+  // a clean tab just reloads
+  onDisk("disk 1");
+  assert.equal(a.doc.schema.description, "disk 1");
+  assert.ok(!a.stale && !a.dirty);
+  // unsaved changes: they stay, and the tab says the file changed
+  mine("mine");
+  onDisk("disk 2");
+  assert.equal(a.doc.schema.description, "mine");
+  assert.equal(a.stale, true);
+  const web = new WebServer(s);
+  assert.equal(web.state().tabs[0].stale, true, "the editor's state has it");
+  const defs = tools(s, { url: "http://127.0.0.1:1/" });
+  const run = (name, args = {}) => defs.find((d) => d.name === name).run(args);
+  assert.match(run("schemes_read"), /il file è cambiato su disco/);
+  assert.match(run("schemes_tabs"), /il file è cambiato su disco/);
+  // keep mine: the warning goes, the changes stay (the next save overwrites the file)
+  s.keepMine(a.id);
+  assert.ok(!a.stale && a.dirty);
+  assert.equal(a.doc.schema.description, "mine");
+  // reload: the file wins
+  onDisk("disk 3");
+  assert.equal(a.stale, true);
+  const v = a.version;
+  s.reload(a.id);
+  assert.equal(a.doc.schema.description, "disk 3");
+  assert.ok(!a.stale && !a.dirty);
+  assert.ok(a.version > v, "the editor reloads it");
+  // a save of the tab ends the warning too
+  mine("mine 2");
+  onDisk("disk 4");
+  assert.equal(a.stale, true);
+  s.save(a.id);
+  assert.ok(!a.stale);
+  assert.equal(JSON.parse(readFileSync(file, "utf8")).schema.description, "mine 2");
+  // over http
+  const port = await web.start(48733);
+  const post = (path, body) => fetch(`http://127.0.0.1:${port}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
+  mine("mine 3");
+  onDisk("disk 5");
+  assert.equal((await post("/api/keep-mine", { tab: a.id })).ok, true);
+  assert.ok(!a.stale && a.dirty);
+  onDisk("disk 6");
+  assert.equal((await post("/api/reload", { tab: a.id })).ok, true);
+  assert.equal(a.doc.schema.description, "disk 6");
+  await web.stop();
+  s.close();
+});
+
+test("the Interface scheme is called Wireframe: its title, the names of new ones, the type wireframe; the New menu's order", () => {
+  const s = make();
+  s.setProject(join(dir, "p-wireframe"), { create: true });
+  const t = s.newTab("wireframe");
+  assert.equal(t.doc.type, "interface", "the files keep their type");
+  assert.equal(t.doc.name, "wireframe-1");
+  assert.equal(s.newTab("interface").doc.name, "wireframe-2");
+  const st = new WebServer(s).state();
+  assert.deepEqual(st.types.map((x) => x.title), ["Flowchart", "Software", "Relational", "Wireframe", "Grid"]);
+  const defs = tools(s, { url: "http://127.0.0.1:1/" });
+  const run = (name, args = {}) => defs.find((d) => d.name === name).run(args);
+  assert.match(run("schemes_read"), /tipo Wireframe \(interface\)/);
+  run("schemes_open", { new: true, type: "wireframe", name: "home" });
+  assert.equal(s.pick().doc.type, "interface");
+  s.close();
+});

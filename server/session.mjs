@@ -83,7 +83,7 @@ export class Session extends EventEmitter {
     this.poll = poll;
     /** @type {string|undefined} the project folder, asked to the user at the start */
     this.root = undefined;
-    /** @type {{id:string, file:string|null, doc:object, version:number, dirty:boolean, text?:string, selection?:object}[]} */
+    /** @type {{id:string, file:string|null, doc:object, version:number, dirty:boolean, stale?:boolean, text?:string, selection?:object}[]} */
     this.tabs = [];
     this.active = undefined;
     this.viewers = 0;
@@ -254,7 +254,15 @@ export class Session extends EventEmitter {
     }
     if (text === tab.text) return;
     tab.text = text;
-    if (tab.dirty) return; // the user's unsaved changes win: the next save overwrites
+    // the user's unsaved changes stay, but the tab says the file changed: reload it, or keep them
+    // (the next save overwrites it)
+    if (tab.dirty) {
+      if (!tab.stale) {
+        tab.stale = true;
+        this.emit("state");
+      }
+      return;
+    }
     try {
       tab.doc = normalizeFile(text);
     } catch {
@@ -263,6 +271,32 @@ export class Session extends EventEmitter {
     tab.version++;
     this.emit("doc", { tab: tab.id, version: tab.version, origin: "disk" });
     this.emit("state");
+  }
+
+  /** The file of a tab again, its unsaved changes dropped (after it changed on disk under them). */
+  reload(ref) {
+    const tab = this.pick(ref);
+    if (!tab.file) throw fail("lo schema non è mai stato salvato: non c'è un file da ricaricare");
+    const text = readFileSync(tab.file, "utf8");
+    tab.doc = normalizeFile(text);
+    tab.text = text;
+    tab.dirty = false;
+    tab.dirtyShown = false;
+    tab.stale = false;
+    tab.version++;
+    this.emit("doc", { tab: tab.id, version: tab.version, origin: "disk" });
+    this.remember();
+    this.emit("state");
+    return tab;
+  }
+
+  /** The unsaved changes of a tab stay over the file changed on disk: the warning goes, the next save overwrites it. */
+  keepMine(ref) {
+    const tab = this.pick(ref);
+    if (!tab.stale) return tab;
+    tab.stale = false;
+    this.emit("state");
+    return tab;
   }
 
   /** A tab by id, file path or scheme name; without `ref` the active one. */
@@ -302,7 +336,7 @@ export class Session extends EventEmitter {
   newTab(type = "grid", name, { activate = true } = {}) {
     this.requireRoot();
     const t = typeOf(type);
-    const n = name === undefined ? this.freeName(t.TYPE) : validName(name);
+    const n = name === undefined ? this.freeName(t.NAME ?? t.TYPE) : validName(name);
     if (!n) throw fail(`nome non valido: ${name}`);
     const tab = this.addTab(null, newFile(type, n), { dirty: true });
     if (activate || !this.active) this.active = tab.id;
@@ -504,6 +538,7 @@ export class Session extends EventEmitter {
     tab.text = text;
     tab.dirty = false;
     tab.dirtyShown = false;
+    tab.stale = false;
     tab.version++;
     this.emit("doc", { tab: tab.id, version: tab.version, origin: "save" });
     this.remember();

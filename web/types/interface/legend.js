@@ -336,8 +336,8 @@ export class InterfaceLegend {
           },
         }, bi("trash3", 13)));
     };
-    const add = el("select", { class: "if-link-sel", title: "Add a page: an interface scheme of the project folder" },
-      el("option", { value: "" }, cache.interfaces === "loading" ? "Loading…" : files.length ? "Add a page…" : "No interface scheme in the folder"),
+    const add = el("select", { class: "if-link-sel", title: "Add a page: a wireframe of the project folder" },
+      el("option", { value: "" }, cache.interfaces === "loading" ? "Loading…" : files.length ? "Add a page…" : "No wireframe in the folder"),
       files.map((f) => el("option", { value: f.file }, f.file)));
     add.addEventListener("keydown", (e) => e.stopPropagation());
     add.addEventListener("change", () => {

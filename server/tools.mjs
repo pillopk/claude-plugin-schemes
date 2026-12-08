@@ -1,7 +1,7 @@
 // The MCP tools: project folder, tabs, reading a scheme as text, live edits, save, screenshot.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { applyDocsOp, DOCS_HELP, TYPES, typeOf } from "../web/schema.js";
+import { applyDocsOp, DOCS_HELP, TYPE_ALIASES, TYPES, typeOf } from "../web/schema.js";
 import { DASH_HELP } from "../web/linestyle.js";
 import { resolveSections, sectionFiles } from "../web/types/interface/model.js";
 import { webDir } from "./http.mjs";
@@ -57,7 +57,7 @@ function fileThere(session, file) {
 export function tools(session, web) {
   const url = () => web.url;
   const noViewer = () => (session.viewers === 0 ? `\nNessun editor connesso: apri ${url()} nel browser.` : "");
-  const tabLine = (t) => `${t.id === session.active ? "* " : "  "}${t.doc.name} [${t.id}] ${t.doc.type} — ${t.file ? session.display(t.file) : "mai salvato"}${t.dirty ? " (modifiche non salvate)" : ""}`;
+  const tabLine = (t) => `${t.id === session.active ? "* " : "  "}${t.doc.name} [${t.id}] ${t.doc.type} — ${t.file ? session.display(t.file) : "mai salvato"}${t.dirty ? " (modifiche non salvate)" : ""}${t.stale ? " — il file è cambiato su disco: l'utente sceglie nell'editor se ricaricarlo o tenere le modifiche" : ""}`;
 
   return [
     {
@@ -110,14 +110,14 @@ export function tools(session, web) {
       name: "schemes_open",
       description:
         "Apre uno schema esistente (file .schema: nome, percorso relativo alla cartella del progetto, o assoluto) in una scheda dell'editor. " +
-        "Con new=true ne crea uno nuovo non salvato (nome: il tipo e un numero, es. relational-1, software-2; o `name`) del tipo `type` (\"grid\" di default, \"relational\", \"flow\", \"interface\" o \"software\").",
+        "Con new=true ne crea uno nuovo non salvato (nome: il tipo e un numero, es. relational-1, wireframe-2; o `name`) del tipo `type` (\"grid\" di default, \"relational\", \"flow\", \"wireframe\" o \"software\"; \"interface\" è lo stesso wireframe, il tipo scritto nei file).",
       inputSchema: {
         type: "object",
         properties: {
           file: { type: "string", description: "file da aprire" },
           new: { type: "boolean", description: "crea un nuovo schema invece di aprire un file" },
           name: { type: "string", description: "con new: il nome (default il tipo e un numero: relational-1, flow-2…)" },
-          type: { type: "string", enum: Object.keys(TYPES), description: "con new: il tipo di schema (grid = griglia di celle; relational = entity con proprietà; flow = diagramma di flusso; interface = layout di una schermata in colonne e righe; software = architettura di un'applicazione: oggetti con icona e forma collegati da link, gruppi)" },
+          type: { type: "string", enum: [...Object.keys(TYPES), ...Object.keys(TYPE_ALIASES)], description: "con new: il tipo di schema (grid = griglia di celle; relational = entity con proprietà; flow = diagramma di flusso; wireframe (nei file interface) = layout di una schermata in colonne e righe; software = architettura di un'applicazione: oggetti con icona e forma collegati da link, gruppi)" },
           background_tab: { type: "boolean", description: "apre la scheda senza renderla attiva" },
         },
       },
@@ -147,7 +147,7 @@ export function tools(session, web) {
       run: (a) => {
         const t = session.pick(a.tab);
         const type = typeOf(t.doc.type);
-        const head = `Schema "${t.doc.name}" [${t.id}], tipo ${type.TITLE} (${t.doc.type}), ${t.file ? session.display(t.file) : "mai salvato"}${t.dirty ? ", modifiche non salvate" : ""}`;
+        const head = `Schema "${t.doc.name}" [${t.id}], tipo ${type.TITLE} (${t.doc.type}), ${t.file ? session.display(t.file) : "mai salvato"}${t.dirty ? ", modifiche non salvate" : ""}${t.stale ? " (il file è cambiato su disco: l'utente sceglie nell'editor se ricaricarlo o tenere le modifiche)" : ""}`;
         const parts = [head, type.describe(t.doc.schema)];
         // the scheme's links to other files (the Description tab)
         const docs = t.doc.schema.docs ?? [];
@@ -268,7 +268,7 @@ ${t.doc.ai}` : `${t.doc.name}: nessuna nota AI.`;
       name: "schemes_export",
       description:
         "Esporta uno schema (default l'attivo) come immagine PNG o SVG (format, default png): <name>.png o <name>.svg accanto al suo file (o nella cartella del progetto se non è mai stato salvato), default il nome dello schema. " +
-        "L'immagine non ha la griglia; background = sfondo: transparent (default), white o black (non negli schemi interface: lo schermo ha il suo colore, attorno è trasparente). " +
+        "L'immagine non ha la griglia; background = sfondo: transparent (default), white o black (non nei wireframe: lo schermo ha il suo colore, attorno è trasparente). " +
         "cell = dimensione in pixel di una cella nell'immagine (minimo 16, default 24). Non sovrascrive un file esistente senza overwrite=true (chiedi prima all'utente). " +
         "L'immagine la disegna l'editor nel browser, che deve essere aperto.",
       inputSchema: {

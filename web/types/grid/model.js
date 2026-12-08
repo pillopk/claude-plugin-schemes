@@ -18,7 +18,7 @@
 import { dashOf, dashText, setDash } from "../../linestyle.js";
 
 export const TYPE = "grid";
-export const TITLE = "Grid scheme";
+export const TITLE = "Grid";
 /** The lists whose items have a height `h` the editor measures (the server only estimates it): a new
  * measure alone is no change of the user's (the tab does not become unsaved). */
 export const MEASURED = ["texts"];

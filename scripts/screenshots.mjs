@@ -22,8 +22,8 @@ const SHOTS = [
   ["order-flow.schema", "flow", 1600, 900, 0],
   ["master-data.schema", "relational", 2560, 1440, 0],
   ["master-data.schema", "relational-detail", 1600, 900, 3],
-  ["application.schema", "interface", 1600, 900, 0],
-  ["application-form-3.schema", "interface-form", 1600, 900, 0],
+  ["application.schema", "wireframe", 1600, 900, 0],
+  ["application-form-3.schema", "wireframe-form", 1600, 900, 0],
   ["website.schema", "software", 1600, 900, 0],
 ];
 

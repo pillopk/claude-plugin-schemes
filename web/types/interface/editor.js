@@ -90,6 +90,7 @@ export class InterfaceEditor {
     // a flow page: the scrollbar right of the left bar (the track: the page; the thumb: the screen)
     this.thumb = el("div", { class: "if-thumb", title: "The part of the page seen at once: drag it along the page" });
     this.scroll = el("div", { class: "if-scroll", hidden: true }, this.thumb);
+    this.showFold = false; // a flow page: the scrollbar and the part seen at once, shown by the toggle left of the formats
     this.ui = el("div", { class: "if-ui" }, this.top, this.left, this.corner, this.ratioBar, this.crumbs, this.scroll);
     this.overlay = el("div", { class: "overlay" });
     this.coords = el("div", { class: "coords" });
@@ -205,7 +206,7 @@ export class InterfaceEditor {
     }, bi(icon, 30), el("strong", {}, title), el("span", {}, text)));
     const ok = await this.hooks.modal({
       title: "Fixed or flow?",
-      body: [el("p", { class: "if-mode-q" }, "How does this interface behave?"), el("div", { class: "if-modes" }, cards)],
+      body: [el("p", { class: "if-mode-q" }, "How does this wireframe behave?"), el("div", { class: "if-modes" }, cards)],
       ok: "Start", cancel: null, wide: true,
       validate: () => (choice ? null : "Pick Fixed or Flow"),
     });
@@ -582,7 +583,7 @@ export class InterfaceEditor {
       showRep();
       repeatBlock = [el("label", { class: "lbl if-gap" }, "Repeat ", el("span", { class: "muted" }, "· vertically")), source, repBox, info];
     }
-    // a body container: no contents of its own but pages (other interface schemes); only an empty
+    // a body container: no contents of its own but pages (other wireframes); only an empty
     // region can become one; Pages closes the dialog (keeping its changes) and lists them
     let goPages = false;
     const empty = !(r0.regions ?? []).length && !(r0.contents ?? []).length;
@@ -601,8 +602,8 @@ export class InterfaceEditor {
       pagesBtn.hidden = !(on && orig.body);
       bodyNote.textContent = r0.repeat ? "A repeater can't be a body container"
         : !on && !empty ? "Only an empty region can be a body container"
-          : on && !orig.body ? "It holds no contents: save, then its Pages button links the pages (other interface schemes)"
-            : on ? "It holds no contents: its pages (other interface schemes) go in it · off: its pages are lost" : "On: it holds pages (other interface schemes), no contents";
+          : on && !orig.body ? "It holds no contents: save, then its Pages button links the pages (other wireframes)"
+            : on ? "It holds no contents: its pages (other wireframes) go in it · off: its pages are lost" : "On: it holds pages (other wireframes), no contents";
     };
     bodyIn.addEventListener("change", () => {
       apply({ body: bodyIn.checked });
@@ -806,7 +807,7 @@ export class InterfaceEditor {
     for (const f of todo) {
       const r = await api.get(`/api/scheme?file=${encodeURIComponent(f)}`).catch((e) => ({ error: String(e?.message ?? e) }));
       if (!this.still(ds)) return;
-      const v = r.error || r.doc?.type !== "interface" ? { error: r.error ?? `${f} is not an interface scheme` } : { doc: r.doc };
+      const v = r.error || r.doc?.type !== "interface" ? { error: r.error ?? `${f} is not a wireframe` } : { doc: r.doc };
       if (JSON.stringify(v) !== JSON.stringify(this.pageDocs.get(f))) changed = true;
       this.pageDocs.set(f, v);
     }
@@ -1186,29 +1187,40 @@ export class InterfaceEditor {
   }
 
   /**
-   * The whole screen in view, between the bars and the toolbars; drilled into a region, the region's
-   * border takes 80% of the canvas. `animate`: the view moves there smoothly.
+   * The whole screen (a flow page: all the page) in view, between the bars and the toolbars; drilled
+   * into a region, the region's border takes 80% of the canvas. `animate`: the view moves there smoothly.
+   * `axis` "x" or "y": only the width or only the height fits; across, what is in the middle of the
+   * canvas stays there (or, if it all fits that way too, it is centered).
    */
-  fit(animate = false) {
+  fit(animate = false, axis = null) {
     if (!this.ds) return;
     const r = this.stage.getBoundingClientRect();
     const v = this.ds.view;
-    const to = {};
+    // what fits (px of the screen) and the room for it on the canvas: its left, top, width and height
+    let box, area;
     if (this.fid) {
-      const { box } = regionBoxes(this.schema, findRegion(this.schema, this.fid));
+      box = regionBoxes(this.schema, findRegion(this.schema, this.fid)).box;
       const aw = Math.max(100, r.width - BAR);
       const ah = Math.max(100, r.height - BAR);
-      to.scale = clamp(0.8 * Math.min(aw / Math.max(1, box.w), ah / Math.max(1, box.h)), MIN_SCALE, MAX_SCALE);
-      to.ox = BAR + aw / 2 - (box.x + box.w / 2) * to.scale;
-      to.oy = BAR + ah / 2 - (box.y + box.h / 2) * to.scale;
+      area = { x: BAR + aw * 0.1, y: BAR + ah * 0.1, w: aw * 0.8, h: ah * 0.8 };
     } else {
       const [W, H] = pageSize(this.schema);
-      const aw = Math.max(100, r.width - BAR - 80);
-      const ah = Math.max(100, r.height - BAR - 130);
-      to.scale = clamp(Math.min(aw / W, ah / H), MIN_SCALE, MAX_SCALE);
-      to.ox = Math.round(BAR + (r.width - BAR - W * to.scale) / 2);
-      to.oy = Math.round(BAR + 56 + (r.height - BAR - 56 - 60 - H * to.scale) / 2);
+      box = { x: 0, y: 0, w: W, h: H };
+      // (the height it is scaled to leaves a little more room than the one it is centered in)
+      area = { x: BAR + 40, y: BAR + 56, w: Math.max(100, r.width - BAR - 80), h: Math.max(100, r.height - BAR - 56 - 60), fh: Math.max(100, r.height - BAR - 130) };
     }
+    const kx = area.w / Math.max(1, box.w);
+    const ky = (area.fh ?? area.h) / Math.max(1, box.h);
+    const scale = clamp(axis === "x" ? kx : axis === "y" ? ky : Math.min(kx, ky), MIN_SCALE, MAX_SCALE);
+    // along each axis: centered in its room when it fits (or when that axis is the one fitted),
+    // otherwise the point in the middle of the canvas stays where it is
+    const place = (a) => {
+      const [p, len, o, room0, room] = a === "x" ? [box.x, box.w, v.ox, area.x, area.w] : [box.y, box.h, v.oy, area.y, area.h];
+      if (!axis || axis === a || len * scale <= room || !v.scale) return Math.round(room0 + (room - len * scale) / 2 - p * scale);
+      const mid = BAR + ((a === "x" ? r.width : r.height) - BAR) / 2;
+      return Math.round(mid - ((mid - o) / v.scale) * scale);
+    };
+    const to = { scale, ox: place("x"), oy: place("y") };
     cancelAnimationFrame(this.anim);
     if (!animate || !v.scale) {
       Object.assign(v, to);
@@ -1229,6 +1241,11 @@ export class InterfaceEditor {
       if (t < 1) this.anim = requestAnimationFrame(step);
     };
     this.anim = requestAnimationFrame(step);
+  }
+
+  /** Only the height ("y") or only the width ("x") of the screen, or of the region drilled into, fits the canvas. */
+  fitAxis(axis) {
+    this.fit(true, axis);
   }
 
   zoomAt(sx, sy, scale) {
@@ -1400,7 +1417,7 @@ export class InterfaceEditor {
   }
 
   /**
-   * A row of a flow page becomes a section: another Interface scheme of the folder, chosen in a dialog.
+   * A row of a flow page becomes a section: another wireframe of the folder, chosen in a dialog.
    * Its scheme is read first: one that can't be read, or would include this page again, is refused.
    */
   async sectionDialog(id) {
@@ -1413,7 +1430,7 @@ export class InterfaceEditor {
     const r = await api.get("/api/schemes?type=interface").catch(() => ({ files: [] }));
     if (!this.still(ds)) return;
     const files = (r.files ?? []).filter((x) => x.file !== own);
-    if (!files.length) return toast("No other Interface scheme in the folder", true);
+    if (!files.length) return toast("No other wireframe in the folder", true);
     const pick = el("select", { class: "if-link-sel" }, files.map((x) => el("option", { value: x.file }, `${x.file} · ${x.name}`)));
     pick.addEventListener("keydown", (e) => e.stopPropagation());
     const ok = await this.hooks.modal({
@@ -1655,8 +1672,8 @@ export class InterfaceEditor {
     const bar = t.closest?.(".if-bar");
     let preview = null;
     let over = null;
-    if (t.closest?.(".if-div")) over = t.closest(".if-div").dataset.flow ? "edge" : "divider";
-    else if (bar && t.closest?.(".if-seg") && !t.closest(".if-size")) {
+    if (t.closest?.(".if-div")) over = t.closest(".if-div").dataset.locked ? null : t.closest(".if-div").dataset.flow ? "edge" : "divider";
+    else if (bar && t.closest?.(".if-seg") && !t.closest(".if-size") && !t.closest(".if-seg").dataset.section) {
       const axis = bar.dataset.axis;
       const c = cutAt(this.schema, axis, this.along(axis, p), { free: e.shiftKey, frame: this.fid });
       over = "bar";
@@ -1740,6 +1757,7 @@ export class InterfaceEditor {
     }
     // a divider: dragged, or clicked (its dialog)
     const div = t.closest?.(".if-div");
+    if (div?.dataset.locked) return e.preventDefault(); // a section row's edge: never dragged
     if (div && e.button === 0) {
       e.preventDefault();
       const axis = div.dataset.axis;
@@ -2077,8 +2095,8 @@ export class InterfaceEditor {
       ctx.fill("evenodd");
       ctx.restore();
     }
-    // a flow page: what is outside the part seen at once fades a little; two dashed lines mark it
-    const flowView = isFlow(this.schema) && !this.fid;
+    // a flow page, with its toggle on: what is outside the part seen at once is darkened; two dashed lines mark it
+    const flowView = isFlow(this.schema) && !this.fid && this.showFold;
     if (flowView) {
       const [PW, PH] = pageSize(this.schema);
       const SH = screenSize(this.schema)[1];
@@ -2088,7 +2106,7 @@ export class InterfaceEditor {
       const x0 = v.ox;
       const x1 = v.ox + PW * v.scale;
       ctx.save();
-      ctx.fillStyle = "rgba(15,19,22,.38)";
+      ctx.fillStyle = "rgba(15,19,22,.68)";
       ctx.fillRect(x0, v.oy, x1 - x0, y0 - v.oy);
       ctx.fillRect(x0, y1, x1 - x0, v.oy + PH * v.scale - y1);
       ctx.strokeStyle = FOLD;
@@ -2269,7 +2287,7 @@ export class InterfaceEditor {
             const file = x.seg.section.file;
             return el("div", { class: "if-seg px section", "data-section": "1", style, title: `${segName(axis, x.index)}: section ${file} · ${sizeText(x.seg)}, as tall as the scheme` },
               big ? el("div", { class: "if-size" },
-                el("span", { class: "if-num" }, `${sizeText(x.seg)} · ${file}`),
+                el("span", { class: "if-num" }, sizeText(x.seg)),
                 el("div", { class: "if-delwrap" },
                   btn("box-arrow-up-right", `Open ${file} in the editor`, () => this.openSection(file)),
                   btn("link-45deg", `Unlink ${file}: a row again, as tall as it is`, () => this.unlinkSection(x.seg.id)),
@@ -2279,14 +2297,17 @@ export class InterfaceEditor {
             big ? el("div", { class: "if-size" },
               el("span", { class: "if-num if-num-link", title: `Set the height of ${segName(axis, x.index)}`, onclick: (e) => { e.stopPropagation(); this.rowDialog(x.seg.id); } }, sizeText(x.seg)),
               el("div", { class: "if-delwrap" },
-                btn("layers", "Make it a section: another Interface scheme", () => this.sectionDialog(x.seg.id)),
+                btn("layers", "Make it a section: another wireframe", () => this.sectionDialog(x.seg.id)),
                 del(x))) : null);
         });
-        // every row's bottom edge, the last one too: dragged, it sets the height of the row above (not a section's)
-        const divs = L.filter((x) => !x.seg.section).map((x) => el("div", {
-          class: `if-div${dragging === `${axis}${x.index}` ? " on" : ""}`, "data-axis": axis, "data-index": String(x.index), "data-flow": "1",
-          style: `top:${pos(x.end)}px`, title: `Drag: the height of ${segName(axis, x.index)} (the page follows)`,
-        }));
+        // every row's bottom edge, the last one too: dragged, it sets the height of the row above;
+        // a section row's is drawn the same but locked (its height is its scheme's)
+        const divs = L.map((x) => (x.seg.section
+          ? el("div", { class: "if-div locked", "data-locked": "1", style: `top:${pos(x.end)}px`, title: `${segName(axis, x.index)}: as tall as its section` })
+          : el("div", {
+            class: `if-div${dragging === `${axis}${x.index}` ? " on" : ""}`, "data-axis": axis, "data-index": String(x.index), "data-flow": "1",
+            style: `top:${pos(x.end)}px`, title: `Drag: the height of ${segName(axis, x.index)} (the page follows)`,
+          })));
         const end = L.length ? L[L.length - 1].end : 0;
         const add = el("button", {
           type: "button", class: "if-add", style: `top:${pos(end) + 8}px`, title: `Add a row of ${FLOW_ROW}px at the bottom of the page`,
@@ -2363,13 +2384,26 @@ export class InterfaceEditor {
       ])));
   }
 
+  /** A flow page: shows or hides the scrollbar, its two dashed lines and the fading outside them. */
+  toggleFold() {
+    this.showFold = !this.showFold;
+    this.render();
+  }
+
   drawRatioBar() {
     const s = this.schema;
-    const sig = JSON.stringify([s.ratio]);
+    const flow = isFlow(s);
+    const sig = JSON.stringify([s.ratio, flow, this.showFold]);
     if (sig === this.ratioSig && this.ratioBar.firstChild) return;
     this.ratioSig = sig;
+    // a flow page: the toggle of the scrollbar (the part of the page seen at once), left of the formats
+    const fold = flow ? el("div", { class: "group" }, el("button", {
+      type: "button", class: this.showFold ? "on" : "", "aria-pressed": String(this.showFold),
+      title: this.showFold ? "Hide the scrollbar: the part of the page seen at once" : "Show the scrollbar: the part of the page seen at once (its height on the screen)",
+      onclick: () => this.toggleFold(),
+    }, bi("arrows-vertical", 14))) : null;
     fill(this.ratioBar,
-      el("div", { class: "if-formats" }, el("div", { class: "group" },
+      el("div", { class: "if-formats" }, fold, el("div", { class: "group" },
         RATIO_NAMES.map((r) => el("button", {
           type: "button", class: s.ratio === r ? "on" : "", title: `${r}: ${RATIOS[r][0]} × ${RATIOS[r][1]} px`,
           onclick: () => this.setRatio(r),
@@ -2939,7 +2973,7 @@ export function drawSections(ctx, s, view, docs, { errors = new Map(), depth = 0
     if (W < 2 || H < 2) continue;
     const got = docs.get(file);
     const doc = got?.doc?.type === "interface" ? got.doc : null;
-    const error = got?.error ?? errors.get(file) ?? (got?.doc && !doc ? `${file} is not an interface scheme` : null);
+    const error = got?.error ?? errors.get(file) ?? (got?.doc && !doc ? `${file} is not a wireframe` : null);
     ctx.save();
     ctx.beginPath();
     ctx.rect(X, Y, W, H);

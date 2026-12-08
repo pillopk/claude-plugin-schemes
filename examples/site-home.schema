@@ -1,0 +1,462 @@
+{
+  "name": "site-home",
+  "type": "interface",
+  "version": 1,
+  "created": "2026-12-08T09:00:00.000Z",
+  "modified": "2026-12-08T00:57:53.850Z",
+  "schema": {
+    "description": "Home page of an example one-page website. The header (logo and menu), the partner strip (a partner logo beside a short paragraph) and the footer (logo, contact email, back to top) are drawn in the page itself, as regions over their rows; the other rows are section rows, each holding another Interface scheme of this folder (hero, features, case-study cards), laid out at the page width and as tall as the section. Change a section in its own scheme and every page that uses it follows.",
+    "ratio": "16:9",
+    "fixed": false,
+    "columns": [
+      {
+        "id": "col-1",
+        "unit": "%",
+        "size": 100
+      }
+    ],
+    "rows": [
+      {
+        "id": "row-1",
+        "unit": "px",
+        "size": 96
+      },
+      {
+        "id": "row-2",
+        "unit": "px",
+        "size": 540,
+        "section": {
+          "file": "site-hero.schema"
+        }
+      },
+      {
+        "id": "row-3",
+        "unit": "px",
+        "size": 1300,
+        "section": {
+          "file": "site-features.schema"
+        }
+      },
+      {
+        "id": "row-4",
+        "unit": "px",
+        "size": 200
+      },
+      {
+        "id": "row-5",
+        "unit": "px",
+        "size": 1300,
+        "section": {
+          "file": "site-cards.schema"
+        }
+      },
+      {
+        "id": "row-6",
+        "unit": "px",
+        "size": 180
+      }
+    ],
+    "regions": [
+      {
+        "id": "region-header",
+        "name": "Header",
+        "color": "#7f8c8d",
+        "cells": {
+          "cols": [
+            "col-1",
+            "col-1"
+          ],
+          "rows": [
+            "row-1",
+            "row-1"
+          ]
+        },
+        "margin": 0,
+        "padding": 0,
+        "position": "flow",
+        "columns": [
+          {
+            "id": "col-2",
+            "unit": "%",
+            "size": 20
+          },
+          {
+            "id": "col-3",
+            "unit": "%",
+            "size": 40
+          },
+          {
+            "id": "col-4",
+            "unit": "%",
+            "size": 40
+          }
+        ],
+        "rows": [
+          {
+            "id": "row-7",
+            "unit": "%",
+            "size": 100
+          }
+        ],
+        "regions": [
+          {
+            "id": "region-menu",
+            "name": "Menu",
+            "color": "#4c9aff",
+            "cells": {
+              "cols": [
+                "col-4",
+                "col-4"
+              ],
+              "rows": [
+                "row-7",
+                "row-7"
+              ]
+            },
+            "margin": 16,
+            "padding": 0,
+            "position": "flow",
+            "columns": [
+              {
+                "id": "col-5",
+                "unit": "%",
+                "size": 25
+              },
+              {
+                "id": "col-6",
+                "unit": "%",
+                "size": 25
+              },
+              {
+                "id": "col-7",
+                "unit": "%",
+                "size": 25
+              },
+              {
+                "id": "col-8",
+                "unit": "%",
+                "size": 25
+              }
+            ],
+            "rows": [
+              {
+                "id": "row-8",
+                "unit": "%",
+                "size": 100
+              }
+            ],
+            "regions": [],
+            "contents": [
+              {
+                "id": "text-1",
+                "kind": "text",
+                "cells": {
+                  "cols": [
+                    "col-5",
+                    "col-5"
+                  ],
+                  "rows": [
+                    "row-8",
+                    "row-8"
+                  ]
+                },
+                "name": "Menu item 1",
+                "margin": 0,
+                "text": "Home",
+                "size": 1,
+                "unit": "rem",
+                "align": "center",
+                "valign": "middle"
+              },
+              {
+                "id": "text-2",
+                "kind": "text",
+                "cells": {
+                  "cols": [
+                    "col-6",
+                    "col-6"
+                  ],
+                  "rows": [
+                    "row-8",
+                    "row-8"
+                  ]
+                },
+                "name": "Menu item 2",
+                "margin": 0,
+                "text": "Services",
+                "size": 1,
+                "unit": "rem",
+                "align": "center",
+                "valign": "middle"
+              },
+              {
+                "id": "text-3",
+                "kind": "text",
+                "cells": {
+                  "cols": [
+                    "col-7",
+                    "col-7"
+                  ],
+                  "rows": [
+                    "row-8",
+                    "row-8"
+                  ]
+                },
+                "name": "Menu item 3",
+                "margin": 0,
+                "text": "Work",
+                "size": 1,
+                "unit": "rem",
+                "align": "center",
+                "valign": "middle"
+              },
+              {
+                "id": "text-4",
+                "kind": "text",
+                "cells": {
+                  "cols": [
+                    "col-8",
+                    "col-8"
+                  ],
+                  "rows": [
+                    "row-8",
+                    "row-8"
+                  ]
+                },
+                "name": "Menu item 4",
+                "margin": 0,
+                "text": "Contact",
+                "size": 1,
+                "unit": "rem",
+                "align": "center",
+                "valign": "middle"
+              }
+            ]
+          }
+        ],
+        "contents": [
+          {
+            "id": "media-1",
+            "kind": "media",
+            "cells": {
+              "cols": [
+                "col-2",
+                "col-2"
+              ],
+              "rows": [
+                "row-7",
+                "row-7"
+              ]
+            },
+            "name": "Logo",
+            "margin": 24,
+            "media": "image"
+          }
+        ]
+      },
+      {
+        "id": "region-partner",
+        "name": "Partner",
+        "color": "#7f8c8d",
+        "cells": {
+          "cols": [
+            "col-1",
+            "col-1"
+          ],
+          "rows": [
+            "row-4",
+            "row-4"
+          ]
+        },
+        "margin": 0,
+        "padding": 0,
+        "position": "flow",
+        "columns": [
+          {
+            "id": "col-14",
+            "unit": "%",
+            "size": 20
+          },
+          {
+            "id": "col-15",
+            "unit": "%",
+            "size": 15
+          },
+          {
+            "id": "col-16",
+            "unit": "%",
+            "size": 45
+          },
+          {
+            "id": "col-17",
+            "unit": "%",
+            "size": 20
+          }
+        ],
+        "rows": [
+          {
+            "id": "row-10",
+            "unit": "%",
+            "size": 100
+          }
+        ],
+        "regions": [],
+        "contents": [
+          {
+            "id": "media-3",
+            "kind": "media",
+            "cells": {
+              "cols": [
+                "col-15",
+                "col-15"
+              ],
+              "rows": [
+                "row-10",
+                "row-10"
+              ]
+            },
+            "name": "Partner logo",
+            "margin": 40,
+            "media": "image"
+          },
+          {
+            "id": "text-7",
+            "kind": "text",
+            "cells": {
+              "cols": [
+                "col-16",
+                "col-16"
+              ],
+              "rows": [
+                "row-10",
+                "row-10"
+              ]
+            },
+            "name": "Partner text",
+            "margin": 24,
+            "text": "A sentence about a technology partner and what the partnership brings to clients.",
+            "size": 1.125,
+            "unit": "rem",
+            "align": "left",
+            "valign": "middle"
+          }
+        ]
+      },
+      {
+        "id": "region-footer",
+        "name": "Footer",
+        "color": "#7f8c8d",
+        "cells": {
+          "cols": [
+            "col-1",
+            "col-1"
+          ],
+          "rows": [
+            "row-6",
+            "row-6"
+          ]
+        },
+        "margin": 0,
+        "padding": 0,
+        "position": "flow",
+        "columns": [
+          {
+            "id": "col-9",
+            "unit": "%",
+            "size": 10
+          },
+          {
+            "id": "col-10",
+            "unit": "%",
+            "size": 20
+          },
+          {
+            "id": "col-11",
+            "unit": "%",
+            "size": 40
+          },
+          {
+            "id": "col-12",
+            "unit": "%",
+            "size": 20
+          },
+          {
+            "id": "col-13",
+            "unit": "%",
+            "size": 10
+          }
+        ],
+        "rows": [
+          {
+            "id": "row-9",
+            "unit": "%",
+            "size": 100
+          }
+        ],
+        "regions": [],
+        "contents": [
+          {
+            "id": "media-2",
+            "kind": "media",
+            "cells": {
+              "cols": [
+                "col-10",
+                "col-10"
+              ],
+              "rows": [
+                "row-9",
+                "row-9"
+              ]
+            },
+            "name": "Footer logo",
+            "margin": 48,
+            "media": "image"
+          },
+          {
+            "id": "text-5",
+            "kind": "text",
+            "cells": {
+              "cols": [
+                "col-11",
+                "col-11"
+              ],
+              "rows": [
+                "row-9",
+                "row-9"
+              ]
+            },
+            "name": "Contact email",
+            "margin": 0,
+            "text": "hello@example.com",
+            "size": 1.25,
+            "unit": "rem",
+            "align": "center",
+            "valign": "middle"
+          },
+          {
+            "id": "text-6",
+            "kind": "text",
+            "cells": {
+              "cols": [
+                "col-12",
+                "col-12"
+              ],
+              "rows": [
+                "row-9",
+                "row-9"
+              ]
+            },
+            "name": "Back to top",
+            "margin": 0,
+            "text": "Back to top ↑",
+            "size": 1,
+            "unit": "rem",
+            "align": "right",
+            "valign": "middle"
+          }
+        ]
+      }
+    ],
+    "contents": []
+  }
+}

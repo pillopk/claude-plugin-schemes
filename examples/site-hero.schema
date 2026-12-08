@@ -1,0 +1,169 @@
+{
+  "name": "site-hero",
+  "type": "interface",
+  "version": 1,
+  "created": "2026-12-08T00:04:10.661Z",
+  "modified": "2026-12-08T00:04:20.905Z",
+  "schema": {
+    "description": "Hero section of the example website: headline, intro and one call-to-action button, centered. Used as a section row by site-home.schema.",
+    "ratio": "16:9",
+    "fixed": false,
+    "columns": [
+      {
+        "id": "col-1",
+        "unit": "%",
+        "size": 15
+      },
+      {
+        "id": "col-2",
+        "unit": "%",
+        "size": 25
+      },
+      {
+        "id": "col-3",
+        "unit": "%",
+        "size": 20
+      },
+      {
+        "id": "col-4",
+        "unit": "%",
+        "size": 25
+      },
+      {
+        "id": "col-5",
+        "unit": "%",
+        "size": 15
+      }
+    ],
+    "rows": [
+      {
+        "id": "row-1",
+        "unit": "px",
+        "size": 96
+      },
+      {
+        "id": "row-2",
+        "unit": "px",
+        "size": 150
+      },
+      {
+        "id": "row-3",
+        "unit": "px",
+        "size": 110
+      },
+      {
+        "id": "row-4",
+        "unit": "px",
+        "size": 72
+      },
+      {
+        "id": "row-5",
+        "unit": "px",
+        "size": 112
+      }
+    ],
+    "regions": [
+      {
+        "id": "region-button",
+        "name": "Button",
+        "color": "#f39c12",
+        "cells": {
+          "cols": [
+            "col-3",
+            "col-3"
+          ],
+          "rows": [
+            "row-4",
+            "row-4"
+          ]
+        },
+        "margin": 8,
+        "padding": 0,
+        "position": "flow",
+        "columns": [
+          {
+            "id": "col-6",
+            "unit": "%",
+            "size": 100
+          }
+        ],
+        "rows": [
+          {
+            "id": "row-6",
+            "unit": "%",
+            "size": 100
+          }
+        ],
+        "regions": [],
+        "contents": [
+          {
+            "id": "text-3",
+            "kind": "text",
+            "cells": {
+              "cols": [
+                "col-6",
+                "col-6"
+              ],
+              "rows": [
+                "row-6",
+                "row-6"
+              ]
+            },
+            "name": "Button label",
+            "margin": 0,
+            "text": "See how it works",
+            "size": 1,
+            "unit": "rem",
+            "align": "center",
+            "valign": "middle"
+          }
+        ]
+      }
+    ],
+    "contents": [
+      {
+        "id": "text-1",
+        "kind": "text",
+        "cells": {
+          "cols": [
+            "col-2",
+            "col-4"
+          ],
+          "rows": [
+            "row-2",
+            "row-2"
+          ]
+        },
+        "name": "Headline",
+        "margin": 0,
+        "text": "A short, bold headline about what we do",
+        "size": 3.5,
+        "unit": "rem",
+        "align": "center",
+        "valign": "bottom"
+      },
+      {
+        "id": "text-2",
+        "kind": "text",
+        "cells": {
+          "cols": [
+            "col-2",
+            "col-4"
+          ],
+          "rows": [
+            "row-3",
+            "row-3"
+          ]
+        },
+        "name": "Intro",
+        "margin": 0,
+        "text": "One or two sentences that explain the offer to a first-time visitor, in plain words, and invite them to read on.",
+        "size": 1.25,
+        "unit": "rem",
+        "align": "center",
+        "valign": "middle"
+      }
+    ],
+    "styles": []
+  }
+}

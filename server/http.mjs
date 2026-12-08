@@ -126,7 +126,7 @@ export class WebServer {
     return {
       identity: { label: s.name(), port: this.port, version: VERSION },
       root: s.root ? s.root.replace(/\\/g, "/") : null,
-      tabs: s.tabs.map((t) => ({ id: t.id, name: t.doc.name, type: t.doc.type, file: t.file, path: t.file ? s.display(t.file) : null, dirty: t.dirty, version: t.version })),
+      tabs: s.tabs.map((t) => ({ id: t.id, name: t.doc.name, type: t.doc.type, file: t.file, path: t.file ? s.display(t.file) : null, dirty: t.dirty, stale: !!t.stale, version: t.version })),
       active: s.active ?? null,
       types: Object.values(TYPES).map((t) => ({ type: t.TYPE, title: t.TITLE })),
     };
@@ -268,6 +268,14 @@ export class WebServer {
           }
           case "/api/close":
             s.closeTab(String(data.tab));
+            return json(res, 200, { ok: true });
+          case "/api/reload":
+            // the file changed on disk under unsaved changes: the file wins
+            s.reload(String(data.tab));
+            return json(res, 200, { ok: true });
+          case "/api/keep-mine":
+            // …or the unsaved changes do (the next save overwrites the file)
+            s.keepMine(String(data.tab));
             return json(res, 200, { ok: true });
           case "/api/activate":
             s.activate(String(data.tab));

@@ -262,8 +262,8 @@ function renderTabs() {
   fill($("#tabs"), app.tabs.map((t) => {
     const ds = app.docs.get(t.id);
     const dirty = ds?.dirty ?? t.dirty;
-    const status = ds?.status === "pending" || ds?.status === "error" ? ds.status : dirty ? "dirty" : "saved";
-    const tip = `${t.path ?? "never saved"}${dirty ? " — unsaved changes" : ""}`;
+    const status = ds?.status === "pending" || ds?.status === "error" ? ds.status : t.stale ? "stale" : dirty ? "dirty" : "saved";
+    const tip = `${t.path ?? "never saved"}${dirty ? " — unsaved changes" : ""}${t.stale ? " — the file changed on disk" : ""}`;
     return el("div", {
       class: `tab${t.id === app.active ? " active" : ""}${dirty ? " is-dirty" : ""}`, role: "tab", title: tip,
       onclick: () => activate(t.id, true),
@@ -273,6 +273,41 @@ function renderTabs() {
     t.name,
     el("button", { class: "x", title: "Close", onclick: (e) => { e.stopPropagation(); closeTab(t); } }, "×"));
   }));
+  renderStale();
+}
+
+/**
+ * The active tab's file changed on disk while it has unsaved changes: a bar over the canvas says so,
+ * with the two ways out: the file (the changes are lost) or the changes (the next save overwrites it).
+ */
+function renderStale() {
+  const t = app.tabs.find((x) => x.id === app.active);
+  const bar = $("#stale-bar");
+  if (!t?.stale) {
+    bar.hidden = true;
+    return fill(bar);
+  }
+  const reload = async () => {
+    const ok = await confirm(`Reload ${t.path}?`, "Its unsaved changes in this tab will be lost: the file on disk takes their place.", "Reload from disk");
+    if (!ok) return;
+    const ds = app.docs.get(t.id);
+    if (ds) {
+      clearTimeout(ds.syncTimer); // what was still to be sent is dropped with the rest
+      ds.syncTimer = null;
+    }
+    const r = await api.post("/api/reload", { tab: t.id });
+    if (r.error) toast(r.error, true);
+  };
+  const keep = async () => {
+    const r = await api.post("/api/keep-mine", { tab: t.id });
+    if (r.error) toast(r.error, true);
+  };
+  fill(bar,
+    bi("exclamation-triangle-fill", 14),
+    el("span", { class: "msg" }, el("b", {}, t.path), " changed on disk, and this tab has unsaved changes."),
+    el("button", { type: "button", title: "Drop the unsaved changes and show the file as it is on disk", onclick: reload }, "Reload from disk"),
+    el("button", { type: "button", title: "Keep the changes of this tab: saving will overwrite the file", onclick: keep }, "Keep mine"));
+  bar.hidden = false;
 }
 
 async function closeTab(t) {
@@ -642,7 +677,12 @@ function renderTools() {
   fill($("#tool-bar"), tools?.length ? el("div", { class: "group" }, tools) : null);
   // a bar whose buttons grow in number keeps its right end still: it grows to the left
   $("#tool-bar").classList.toggle("grow-left", !!(has && editor.toolBarGrowsLeft));
-  fill($("#zoom-bar"), has ? el("div", { class: "group" },
+  // the fits, apart, left of the zoom: only the height or only the width (editors with `fitAxis`), and all of it
+  const fits = has ? el("div", { class: "group" },
+    editor.fitAxis ? el("button", { type: "button", title: "Fit the height: all of it from top to bottom", onclick: () => editor.fitAxis("y") }, bi("arrows-vertical", 14)) : null,
+    editor.fitAxis ? el("button", { type: "button", title: "Fit the width: all of it from left to right", onclick: () => editor.fitAxis("x") }, bi("arrows", 14)) : null,
+    el("button", { type: "button", title: "Fit the content (F)", onclick: () => editor.fit() }, bi("arrows-fullscreen", 13))) : null;
+  fill($("#zoom-bar"), fits, has ? el("div", { class: "group" },
     el("button", { type: "button", title: "Zoom out (-)", onclick: () => editor.zoomBy(0.8) }, bi("dash-lg", 14)),
     el("button", {
       type: "button", class: `zoom-val${editor.zoomPresets ? " has-menu" : ""}`,
@@ -655,8 +695,7 @@ function renderTools() {
         editor.zoomTo(1);
       },
     }, zoomText(editor)),
-    el("button", { type: "button", title: "Zoom in (+)", onclick: () => editor.zoomBy(1.25) }, bi("plus-lg", 14)),
-    el("button", { type: "button", title: "Fit the content (F)", onclick: () => editor.fit() }, bi("arrows-fullscreen", 13))) : null);
+    el("button", { type: "button", title: "Zoom in (+)", onclick: () => editor.zoomBy(1.25) }, bi("plus-lg", 14))) : null);
   fill($("#font-bar"), has && editor.setFontSize ? fontBar() : null);
 }
 
@@ -682,7 +721,7 @@ function fontBar() {
   return el("div", { class: "group" }, el("span", { class: "font-label", title }, bi("fonts", 16)), field.wrap);
 }
 
-/** The drop-up of the zoom value (editors with `zoomPresets()`): the zooms to pick, the current one marked, and Fit. */
+/** The drop-up of the zoom value (editors with `zoomPresets()`): the zooms to pick, the current one marked (the fits are their own buttons). */
 function zoomMenu() {
   const menu = $("#zoom-menu");
   if (!menu.hidden) return closeMenus();
@@ -696,9 +735,7 @@ function zoomMenu() {
     editor.zoomPresets().map((z) => el("button", {
       type: "button", role: "menuitemradio", class: Math.abs((now ?? 0) - z.value) < 1e-3 ? "on" : "", "aria-checked": String(Math.abs((now ?? 0) - z.value) < 1e-3),
       onclick: pick(() => editor.zoomTo(z.value)),
-    }, z.label)),
-    el("div", { class: "sep" }),
-    el("button", { type: "button", role: "menuitem", onclick: pick(() => editor.fit(true)) }, "Fit", el("span", { class: "key" }, "F"))));
+    }, z.label))));
   menu.hidden = false;
 }
 

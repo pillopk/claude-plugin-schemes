@@ -1,6 +1,6 @@
 # Flowchart
 
-[← Schemes](../README.md) · [Grid](grid.md) · [Relational](relational.md) · [Flowchart](flowchart.md) · [Interface](interface.md) · [Software](software.md)
+[← Schemes](../README.md) · [Grid](grid.md) · [Relational](relational.md) · [Flowchart](flowchart.md) · [Wireframe](wireframe.md) · [Software](software.md)
 
 A flow diagram with start, process, decision, loop, subprocess and end blocks connected by arrows, plus notes and groups. Type in the file: `flow`.
 

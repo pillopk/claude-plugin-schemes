@@ -8,12 +8,17 @@ import * as software from "./types/software/model.js";
 
 export const FORMAT_VERSION = 1;
 export const EXT = ".schema";
-/** The kinds of scheme, by type name. Each one has: TYPE, TITLE, empty(), normalize(), describe(), applyOps(), OPS_HELP. */
-export const TYPES = { [grid.TYPE]: grid, [relational.TYPE]: relational, [flow.TYPE]: flow, [iface.TYPE]: iface, [software.TYPE]: software };
+/**
+ * The kinds of scheme, by type name, in the order of the New menu. Each one has: TYPE, TITLE, empty(),
+ * normalize(), describe(), applyOps(), OPS_HELP; NAME (optional): the start of the names of new ones.
+ */
+export const TYPES = { [flow.TYPE]: flow, [software.TYPE]: software, [relational.TYPE]: relational, [iface.TYPE]: iface, [grid.TYPE]: grid };
+/** Other names of a type: the Interface scheme is called Wireframe (its files keep the type "interface"). */
+export const TYPE_ALIASES = { wireframe: iface.TYPE };
 
 export function typeOf(name) {
-  const t = TYPES[name];
-  if (!t) throw new Error(`tipo di schema sconosciuto: ${name} (tipi: ${Object.keys(TYPES).join(", ")})`);
+  const t = TYPES[TYPE_ALIASES[name] ?? name];
+  if (!t) throw new Error(`tipo di schema sconosciuto: ${name} (tipi: ${Object.keys(TYPES).join(", ")}; wireframe = interface)`);
   return t;
 }
 

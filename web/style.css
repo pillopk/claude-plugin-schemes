@@ -48,6 +48,7 @@ input, select, textarea { font: inherit; color: var(--text-bright); }
 .dot.dirty { background: var(--amber); }
 .dot.pending { background: var(--gold); }
 .dot.error { background: var(--red); }
+.dot.stale { background: var(--red); box-shadow: 0 0 0 2px #ff6b6b44; }
 #new-btn, #open-btn { height: 100%; padding: 0 14px; color: var(--text); border-left: 1px solid var(--line); white-space: nowrap; }
 #new-btn:hover:not(:disabled), #open-btn:hover:not(:disabled) { color: var(--text-bright); background: var(--surface-2); }
 #new-wrap, #open-wrap { position: relative; }
@@ -268,6 +269,14 @@ input, select, textarea { font: inherit; color: var(--text-bright); }
 #toast { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); z-index: 60; padding: 7px 14px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line-2); color: var(--text-bright); font-size: 12px; opacity: 0; pointer-events: none; transition: opacity .2s; }
 #toast.show { opacity: 1; }
 #toast.err { border-color: var(--red); }
+/* the active tab's file changed on disk under its unsaved changes: reload it or keep them */
+#stale-bar { position: absolute; top: 48px; left: 50%; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 40px); padding: 6px 6px 6px 12px; border-radius: 6px; background: #2a1416f2; border: 1px solid var(--red); box-shadow: 0 4px 14px #0008; color: var(--text-bright); font-size: 12px; }
+#stale-bar[hidden] { display: none; }
+#stale-bar > .bi { color: var(--red); flex: none; }
+#stale-bar .msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#stale-bar .msg b { font-family: var(--mono); font-weight: 600; }
+#stale-bar button { flex: none; height: 28px; padding: 0 12px; border-radius: 4px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--text-bright); white-space: nowrap; }
+#stale-bar button:hover { background: var(--line); }
 
 /* ---- dialogs: color field, icon browser, kinds (shared by the kinds of scheme) ---- */
 #modal .box.wide { width: min(480px, calc(100% - 40px)); max-height: calc(100vh - 40px); overflow: auto; }
@@ -469,7 +478,7 @@ input, select, textarea { font: inherit; color: var(--text-bright); }
 .if-seg { position: absolute; display: flex; align-items: center; justify-content: center; background: var(--seg); cursor: crosshair; }
 .if-seg.pct { --seg: #a9c7ec; --seg-hi: #bdd5f2; }
 .if-seg.px { --seg: #f2c6a0; --seg-hi: #f6d4b6; }
-.if-seg.section { --seg: #8fdcd4; --seg-hi: #a6e6df; cursor: default; } /* a section row: as tall as its scheme */
+.if-seg.section { --seg: #8fdcd4; --seg-hi: #8fdcd4; cursor: default; } /* a section row: as tall as its scheme, nothing to change on it */
 .if-bar.top .if-seg { top: 3px; bottom: 3px; }
 .if-bar.left .if-seg { left: 3px; right: 3px; }
 .if-bar .if-seg:hover { background: var(--seg-hi); }
@@ -493,6 +502,8 @@ input, select, textarea { font: inherit; color: var(--text-bright); }
 .if-bar.top .if-div::after { left: 4px; width: 3px; top: 0; bottom: 0; }
 .if-bar.left .if-div::after { top: 4px; height: 3px; left: 0; right: 0; }
 .if-div:hover::after, .if-div.on::after { background: var(--sel); }
+.if-bar .if-div.locked { cursor: default; } /* a section row's edge: drawn, never dragged */
+.if-div.locked:hover::after { background: #0d1215; }
 .if-ratio { top: 38px; right: 10px; pointer-events: auto; }
 .if-ratio button { font: 600 12px var(--mono); }
 /* a flow page: + under the rows, the scrollbar of the part seen at once, the dialog fixed / flow */

@@ -27,7 +27,7 @@ Claude Code plugin for drawing graphic schemes that explain to Claude what to do
 (JSON) in a project folder, a web editor with one tab per scheme, editable in real time by the user
 and by Claude via MCP. Five types: the grid scheme (colored cells, icons, rectangles, lines and
 texts), the relational scheme (entities with properties, notes and links), the flowchart (start,
-process, decision and end blocks connected by arrows), the interface (the layout of a screen in
+process, decision and end blocks connected by arrows), the wireframe (the layout of a screen in
 columns and rows, with regions, repeaters, media and texts with their styles) and the software scheme
 (the architecture of an application: services and application parts with icon and shape, connected
 by links and grouped), with legend and description.
