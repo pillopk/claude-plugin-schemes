@@ -3,7 +3,7 @@
   "type": "interface",
   "version": 1,
   "created": "2026-12-08T09:00:00.000Z",
-  "modified": "2026-12-08T00:57:53.850Z",
+  "modified": "2026-12-08T02:12:16.072Z",
   "schema": {
     "description": "Home page of an example one-page website. The header (logo and menu), the partner strip (a partner logo beside a short paragraph) and the footer (logo, contact email, back to top) are drawn in the page itself, as regions over their rows; the other rows are section rows, each holding another Interface scheme of this folder (hero, features, case-study cards), laid out at the page width and as tall as the section. Change a section in its own scheme and every page that uses it follows.",
     "ratio": "16:9",
@@ -457,6 +457,8 @@
         ]
       }
     ],
-    "contents": []
+    "contents": [],
+    "styles": [],
+    "width": "xl"
   }
 }

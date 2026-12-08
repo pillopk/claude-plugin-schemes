@@ -22,7 +22,7 @@ import {
   addContent, addRegion, addStyle, ALIGNS, MEDIA_TYPES, findStyle, setStyle, styled, allContents, allRegions, AXES, CONTENT_NAMES, contentBoxes, findContent, removeContent, setContent, TEXT_SIZES, VALIGNS, cellBox, cut, cutAt, findRegion, findSeg, frameOf, fromPx, layout, MAX_SPACE, MIN_PX, moveDivider, pathTo, RATIOS, RATIO_NAMES,
   frames, fieldsFromEntity, pageTexts, syncRepeats, isBody, pageLabel, previewPage, refit, regionBoxes, regionSpan, REPEAT_COUNT, removeRegion, removeSeg, STEP, segName, setRatio, setRegion, setSize, setUnit, screenSize, sizeText, toPx, touched, addRow, FLOW_ROW, isFlow, pageSize, setFixed,
   TEXT_REMS, FORM, FORM_COLUMNS, FORM_LABELS, formLayout, FIELD_FONT, REGION_COLORS, textPx, textSizeText,
-  MAX_DEPTH, resolveSections, sectionFiles, setSection,
+  MAX_DEPTH, resolveSections, sectionFiles, setSection, WIDTHS, WIDTH_NAMES, widthOf, setWidth,
 } from "./model.js";
 
 const BG = "#0f1316";
@@ -215,7 +215,7 @@ export class InterfaceEditor {
     setFixed(this.schema, choice === "fixed");
     ds.scrollY = 0;
     this.commit();
-    this.fit();
+    this.openFit();
   }
 
   setDoc(ds) {
@@ -234,10 +234,11 @@ export class InterfaceEditor {
     this.sectionErrors = new Map();
     this.ds = ds;
     this.barSig = null;
+    this.shownScreen = null; // the screen of this scheme, not of the one shown before
     if (ds && ds.frame && !findRegion(ds.doc.schema, ds.frame)) ds.frame = "";
     if (ds && !ds.view?.scale) {
       ds.view = { ox: 0, oy: 0, scale: 0.4 };
-      this.fit();
+      this.openFit();
     }
     this.changed();
     this.askModeSoon();
@@ -312,8 +313,8 @@ export class InterfaceEditor {
         this.fit();
       }
     }
-    // another screen (an undo, Claude): all of it in view again
-    if (this.ds && this.shownRatio && this.shownRatio !== this.schema.ratio) this.fit();
+    // another screen (an undo, Claude; a flow page: another width): all of it in view again
+    if (this.ds && this.shownScreen && this.shownScreen !== screenSize(this.schema).join("x")) this.fit();
     this.hooks.onTool?.();
     this.render();
   }
@@ -1190,9 +1191,10 @@ export class InterfaceEditor {
    * The whole screen (a flow page: all the page) in view, between the bars and the toolbars; drilled
    * into a region, the region's border takes 80% of the canvas. `animate`: the view moves there smoothly.
    * `axis` "x" or "y": only the width or only the height fits; across, what is in the middle of the
-   * canvas stays there (or, if it all fits that way too, it is centered).
+   * canvas stays there (or, if it all fits that way too, it is centered). `top`: a page taller than the
+   * canvas shows its top.
    */
-  fit(animate = false, axis = null) {
+  fit(animate = false, axis = null, { top = false } = {}) {
     if (!this.ds) return;
     const r = this.stage.getBoundingClientRect();
     const v = this.ds.view;
@@ -1216,6 +1218,7 @@ export class InterfaceEditor {
     // otherwise the point in the middle of the canvas stays where it is
     const place = (a) => {
       const [p, len, o, room0, room] = a === "x" ? [box.x, box.w, v.ox, area.x, area.w] : [box.y, box.h, v.oy, area.y, area.h];
+      if (top && a === "y" && len * scale > room) return Math.round(room0 - p * scale);
       if (!axis || axis === a || len * scale <= room || !v.scale) return Math.round(room0 + (room - len * scale) / 2 - p * scale);
       const mid = BAR + ((a === "x" ? r.width : r.height) - BAR) / 2;
       return Math.round(mid - ((mid - o) / v.scale) * scale);
@@ -1241,6 +1244,15 @@ export class InterfaceEditor {
       if (t < 1) this.anim = requestAnimationFrame(step);
     };
     this.anim = requestAnimationFrame(step);
+  }
+
+  /**
+   * The view of a scheme just opened: a flow page fits its width only, its top in view (scrolled like
+   * a site); a fixed screen, or a region drilled into, all of it.
+   */
+  openFit() {
+    if (this.ds && isFlow(this.schema) && !this.fid) this.fit(false, "x", { top: true });
+    else this.fit();
   }
 
   /** Only the height ("y") or only the width ("x") of the screen, or of the region drilled into, fits the canvas. */
@@ -1399,6 +1411,14 @@ export class InterfaceEditor {
   setRatio(r) {
     if (!this.ds || this.schema.ratio === r) return;
     setRatio(this.schema, r);
+    this.commit();
+    this.fit();
+  }
+
+  /** A flow page: how wide the site is (Xs … XXL: Bootstrap's containers; HD: 1920 px). */
+  setWidth(w) {
+    if (!this.ds || !isFlow(this.schema) || widthOf(this.schema) === WIDTHS[w]) return;
+    setWidth(this.schema, w);
     this.commit();
     this.fit();
   }
@@ -2067,7 +2087,7 @@ export class InterfaceEditor {
       return;
     }
     this.ui.hidden = false;
-    this.shownRatio = this.schema.ratio;
+    this.shownScreen = screenSize(this.schema).join("x");
     syncRepeats(this.schema);
     const v = this.ds.view;
     const F = this.F;
@@ -2393,7 +2413,7 @@ export class InterfaceEditor {
   drawRatioBar() {
     const s = this.schema;
     const flow = isFlow(s);
-    const sig = JSON.stringify([s.ratio, flow, this.showFold]);
+    const sig = JSON.stringify([s.ratio, flow, flow && widthOf(s).px, this.showFold]);
     if (sig === this.ratioSig && this.ratioBar.firstChild) return;
     this.ratioSig = sig;
     // a flow page: the toggle of the scrollbar (the part of the page seen at once), left of the formats
@@ -2402,12 +2422,18 @@ export class InterfaceEditor {
       title: this.showFold ? "Hide the scrollbar: the part of the page seen at once" : "Show the scrollbar: the part of the page seen at once (its height on the screen)",
       onclick: () => this.toggleFold(),
     }, bi("arrows-vertical", 14))) : null;
-    fill(this.ratioBar,
-      el("div", { class: "if-formats" }, fold, el("div", { class: "group" },
-        RATIO_NAMES.map((r) => el("button", {
-          type: "button", class: s.ratio === r ? "on" : "", title: `${r}: ${RATIOS[r][0]} × ${RATIOS[r][1]} px`,
-          onclick: () => this.setRatio(r),
-        }, r)))));
+    // a flow page has a width (how wide the site is), not a format: the part seen at once is 1080 px tall
+    const cur = widthOf(s);
+    const buttons = flow
+      ? WIDTH_NAMES.map((w) => el("button", {
+        type: "button", class: cur === WIDTHS[w] ? "on" : "", title: `${WIDTHS[w].label}: ${WIDTHS[w].px} px (${WIDTHS[w].tip})`,
+        onclick: () => this.setWidth(w),
+      }, WIDTHS[w].label))
+      : RATIO_NAMES.map((r) => el("button", {
+        type: "button", class: s.ratio === r ? "on" : "", title: `${r}: ${RATIOS[r][0]} × ${RATIOS[r][1]} px`,
+        onclick: () => this.setRatio(r),
+      }, r));
+    fill(this.ratioBar, el("div", { class: "if-formats" }, fold, el("div", { class: "group" }, buttons)));
   }
 }
 
@@ -3006,7 +3032,12 @@ export function drawSections(ctx, s, view, docs, { errors = new Map(), depth = 0
     ctx.setLineDash([6, 4]);
     ctx.strokeRect(X + 0.5, Y + 0.5, W - 1, H - 1);
     ctx.restore();
+    // the tag stays inside the section (a narrow page, Xs: its file is cut)
     const tag = `Section · ${file}`;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(X, Y, W, H);
+    ctx.clip();
     ctx.font = `600 11px ${FONT}`;
     const tw = ctx.measureText(tag).width + 14;
     ctx.fillStyle = rgba(SECTION_COLOR, 0.92);
@@ -3015,6 +3046,7 @@ export function drawSections(ctx, s, view, docs, { errors = new Map(), depth = 0
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillText(tag, X + 7, Y + 10);
+    ctx.restore();
     if (error) {
       ctx.save();
       ctx.beginPath();

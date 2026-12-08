@@ -798,3 +798,32 @@ test("section rows: a clash already in the file does not block other edits, only
   assert.ok(applyOps(s, [{ op: "region", rows: [2, 2] }]).schema);
   assert.throws(() => addRegion(s, { rows: [1, 2] }), /sezione/, "a new item on the section is still refused");
 });
+
+test("a flow page has a width, not a screen: Xs 375 to HD 1920 (Bootstrap's containers), the part seen at once 1080 px tall (Xs 812)", async () => {
+  const { WIDTHS, WIDTH_NAMES, setWidth } = await import("../web/types/interface/model.js");
+  assert.deepEqual(WIDTH_NAMES, ["xs", "sm", "md", "lg", "xl", "xxl", "hd"]);
+  assert.deepEqual(WIDTH_NAMES.map((w) => WIDTHS[w].px), [375, 540, 720, 960, 1140, 1320, 1920]);
+  assert.deepEqual(WIDTH_NAMES.map((w) => WIDTHS[w].label), ["Xs", "Sm", "Md", "Lg", "Xl", "XXL", "HD"]);
+  let s = applyOps(empty(), [{ op: "fixed", fixed: false }, { op: "split", axis: "columns", sizes: ["400px", "*"] }]).schema;
+  assert.equal(s.width, undefined, "no width written: HD");
+  assert.deepEqual(screenSize(s), [1920, 1080]);
+  // another width: the columns in px stay, those in % take the rest
+  const r = applyOps(s, [{ op: "width", width: "md" }]);
+  s = r.schema;
+  assert.match(r.results[0], /Md.*720 px/);
+  assert.equal(s.width, "md");
+  assert.deepEqual(screenSize(s), [720, 1080]);
+  assert.deepEqual(px(s, "columns"), [400, 320]);
+  setWidth(s, "XS");
+  assert.deepEqual(screenSize(s), [375, 812]);
+  assert.throws(() => setWidth(s, "huge"), /larghezza non valida/);
+  assert.match(describe(s), /Pagina flow larga Xs: 375 px/);
+  // the ratio is the fixed screen's: on a flow page it changes nothing until it is fixed again
+  setRatio(s, "9:16");
+  assert.deepEqual(screenSize(s), [375, 812]);
+  setFixed(s, true);
+  assert.deepEqual(screenSize(s), [1080, 1920]);
+  // kept in the file, refused when unknown
+  assert.equal(normalize({ ...s, fixed: false }).width, "xs");
+  assert.throws(() => normalize({ fixed: false, width: "huge" }), /larghezza non valida/);
+});

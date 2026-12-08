@@ -81,6 +81,34 @@ function ratioName(v) {
   if (!RATIOS[name]) throw new Error(`rapporto non valido: ${v} (${RATIO_NAMES.join(", ")})`);
   return name;
 }
+/**
+ * The widths of a flow page (a web site), in the order of the toolbar: the max-widths of Bootstrap 5's
+ * container, a phone (Xs) and a full HD screen (HD, the default). `fold`: the height of the part of the
+ * page seen at once.
+ */
+export const WIDTHS = {
+  xs: { label: "Xs", px: 375, fold: 812, tip: "a phone; in Bootstrap, under 576 px the container takes the whole width" },
+  sm: { label: "Sm", px: 540, fold: 1080, tip: "Bootstrap's container from 576 px" },
+  md: { label: "Md", px: 720, fold: 1080, tip: "Bootstrap's container from 768 px" },
+  lg: { label: "Lg", px: 960, fold: 1080, tip: "Bootstrap's container from 992 px" },
+  xl: { label: "Xl", px: 1140, fold: 1080, tip: "Bootstrap's container from 1200 px" },
+  xxl: { label: "XXL", px: 1320, fold: 1080, tip: "Bootstrap's container from 1400 px" },
+  hd: { label: "HD", px: 1920, fold: 1080, tip: "full HD: the whole width of a 1920×1080 screen" },
+};
+export const WIDTH_NAMES = Object.keys(WIDTHS);
+/** A flow page without a width: HD. */
+export const DEFAULT_WIDTH = "hd";
+
+/** "Md", " md "… → the name of a width. Throws a readable error. */
+function widthName(v) {
+  const w = String(v ?? "").trim().toLowerCase();
+  if (!WIDTHS[w]) throw new Error(`larghezza non valida: ${v} (${WIDTH_NAMES.join(", ")})`);
+  return w;
+}
+
+/** The width of a flow page: { label, px, fold, tip }. */
+export const widthOf = (s) => WIDTHS[s.width] ?? WIDTHS[DEFAULT_WIDTH];
+
 /** 1rem in px, on every screen. */
 export const REM_BASE = 16;
 export const AXES = ["columns", "rows"];
@@ -183,11 +211,16 @@ const text = (v, max = 2000) => (typeof v === "string" ? v.slice(0, max) : "");
 const round2 = (v) => Math.round(v * 100) / 100;
 
 /**
- * The size of the screen in px: [width, height]. `viewport` (never in a file: the editor sets it on a
+ * The size of the screen in px: [width, height]. A flow page: its width (`width`), and the part of it
+ * seen at once; otherwise its ratio's screen. `viewport` (never in a file: the editor sets it on a
  * copy) lays the scheme out in another space: a page previewed inside a body container.
  */
 export function screenSize(s) {
   if (Array.isArray(s.viewport)) return s.viewport;
+  if (isFlow(s)) {
+    const w = widthOf(s);
+    return [w.px, w.fold];
+  }
   return RATIOS[s.ratio] ?? RATIOS["16:9"];
 }
 
@@ -675,6 +708,7 @@ export function normalize(raw) {
   const out = empty();
   out.description = text(s.description, 100000);
   if (s.ratio !== undefined) out.ratio = ratioName(s.ratio);
+  if (s.width !== undefined) out.width = widthName(s.width);
   out.fixed = s.fixed === true ? true : s.fixed === false ? false : null;
   const ids = new Set();
   out.columns = listOf(s.columns, "columns", ids);
@@ -1294,6 +1328,14 @@ export function setRatio(s, ratio) {
   return r;
 }
 
+/** A flow page's width (the ratio is the fixed screen's): the sizes in px stay, those in percent adapt. */
+export function setWidth(s, width) {
+  const w = widthName(width);
+  s.width = w;
+  refit(s);
+  return w;
+}
+
 /** "25%", "300px", 300, "*" → { unit, size } or "*" */
 function parseSize(v) {
   if (v === "*") return "*";
@@ -1684,9 +1726,9 @@ export function pathTo(s, id) {
 
 // ------------------------------------------------------------------ MCP edits
 
-export const OPS_HELP = `Schema wireframe (tipo "interface" nel file: layout di una schermata). La schermata ha un formato (ratio): "9:16" = 1080×1920, "16:9" = 1920×1080 (default), "4:3" = 1280×960, "1:1" = 1280×1280; 1rem = 16px su tutti. fixed = true: schermata "fixed", finita (una window form); false: pagina "flow" a scorrimento (un sito web): le righe della schermata sono solo in px, ognuna con la sua altezza, e la pagina è alta quanto la loro somma (la schermata del rapporto è la parte visibile); null: non ancora scelto (l'editor lo chiede all'utente: impostalo con op fixed se lo sai). È divisa in colonne (columns, da sinistra a destra) e righe (rows, dall'alto in basso): ogni colonna o riga ha un id (col-N, row-N) e una misura in percentuale della larghezza/altezza del suo spazio ("%") o in pixel fissi ("px"); le misure riempiono sempre lo spazio. Cambiando rapporto le misure in px restano, quelle in % si adeguano.
+export const OPS_HELP = `Schema wireframe (tipo "interface" nel file: layout di una schermata). La schermata ha un formato (ratio): "9:16" = 1080×1920, "16:9" = 1920×1080 (default), "4:3" = 1280×960, "1:1" = 1280×1280; 1rem = 16px su tutti. fixed = true: schermata "fixed", finita (una window form); false: pagina "flow" a scorrimento (un sito web): non usa il formato ma una larghezza (width: "xs" 375, "sm" 540, "md" 720, "lg" 960, "xl" 1140, "xxl" 1320 px, i container di Bootstrap, o "hd" 1920, il default), le righe della schermata sono solo in px, ognuna con la sua altezza, e la pagina è alta quanto la loro somma (se ne vedono 1080 px alla volta, 812 con xs); null: non ancora scelto (l'editor lo chiede all'utente: impostalo con op fixed se lo sai). È divisa in colonne (columns, da sinistra a destra) e righe (rows, dall'alto in basso): ogni colonna o riga ha un id (col-N, row-N) e una misura in percentuale della larghezza/altezza del suo spazio ("%") o in pixel fissi ("px"); le misure riempiono sempre lo spazio. Cambiando rapporto le misure in px restano, quelle in % si adeguano.
 Le region sono rettangoli sopra un gruppo di celle; ogni region ha a sua volta colonne e righe (all'inizio una sola di 100%) che dividono il suo contenuto (dentro il bordo meno il padding), e region dentro di sé. Gli id sono unici in tutto lo schema. Le op cut, split e region lavorano sulla schermata o, con in: "region-N", dentro quella region.
-- {op:"ratio", ratio} cambia il formato · {op:"fixed", fixed:true|false} schermata fixed o pagina flow (passando a flow le righe diventano px) · {op:"row", size?} (solo flow) una riga in fondo alla pagina, alta size px (default 240)
+- {op:"ratio", ratio} cambia il formato (della schermata fixed) · {op:"width", width} la larghezza di una pagina flow (xs, sm, md, lg, xl, xxl, hd) · {op:"fixed", fixed:true|false} schermata fixed o pagina flow (passando a flow le righe diventano px) · {op:"row", size?} (solo flow) una riga in fondo alla pagina, alta size px (default 240)
 - in una pagina flow, sulle righe della schermata: size cambia solo quella riga (la pagina si allunga o accorcia), delete accorcia la pagina, split accetta px (o % dell'altezza della schermata; "*" = il resto della schermata), unit non vale
 - riga-sezione (sito web con sezioni riusabili): {op:"section", id:"row-N", file:"header.schema"} (solo una riga della schermata di una pagina flow, vuota) la riga contiene un altro schema wireframe della cartella, disposto alla larghezza della pagina: è riservata (niente region né contenuti, niente cut, size o trascinamento) ed è alta quanto lo schema incluso (flow: la sua pagina; fixed: la sua schermata), letto ora; un'inclusione circolare (anche indiretta) o un file non raggiungibile è un errore · file:null la scollega (resta una riga della stessa altezza)
 - {op:"cut", axis:"columns"|"rows", at, unit?, in?} taglia in due la colonna (o riga) che contiene la posizione at, in px dal bordo sinistro (o alto) del suo spazio, o in % con unit:"%"; i due pezzi hanno l'unità di quello tagliato (a % il primo è arrotondato al punto intero, a px ai 10 px; free:true per non arrotondare)
@@ -1774,8 +1816,12 @@ function applyOp(s, op) {
   switch (op.op) {
     case "ratio": {
       const r = setRatio(s, op.ratio);
-      const [w, h] = screenSize(s);
-      return `schermo ${r} (${w}×${h} px)`;
+      const [w, h] = RATIOS[r];
+      return `schermo ${r} (${w}×${h} px)${isFlow(s) ? ": vale per la schermata fixed; questa pagina flow ha la sua larghezza (op width)" : ""}`;
+    }
+    case "width": {
+      const w = WIDTHS[setWidth(s, op.width)];
+      return `pagina larga ${w.label}: ${w.px} px${isFlow(s) ? "" : " (vale quando la pagina è flow; questa schermata fixed usa il suo formato)"}`;
     }
     case "fixed": {
       setFixed(s, op.fixed === true || op.fixed === "fixed");
@@ -1888,9 +1934,10 @@ export function describe(s) {
   const [w, h] = screenSize(s);
   const lines = [];
   const kind = s.fixed === true ? "fixed: finita (window form, non scorre)"
-    : s.fixed === false ? `flow: una pagina a scorrimento (sito web) alta ${pageSize(s)[1]} px, di cui la schermata è la parte visibile; righe in px, ognuna con la sua altezza`
+    : s.fixed === false ? `flow: una pagina a scorrimento (sito web) alta ${pageSize(s)[1]} px, di cui si vede ${h} px alla volta; righe in px, ognuna con la sua altezza`
     : "tipo non ancora scelto (fixed o flow): l'editor lo chiede all'utente; se lo sai impostalo con op fixed";
-  lines.push(`Schermata ${s.ratio} di ${w}×${h} px, ${kind}.`);
+  if (isFlow(s) && !Array.isArray(s.viewport)) lines.push(`Pagina flow larga ${widthOf(s).label}: ${w} px (${widthOf(s).tip}), ${kind}.`);
+  else lines.push(`Schermata ${s.ratio} di ${w}×${h} px, ${kind}.`);
   lines.push(`${s.columns.length} colonne × ${s.rows.length} righe = ${s.columns.length * s.rows.length} zone. Le misure in % sono della larghezza (colonne) o dell'altezza (righe) del loro spazio e si adeguano se cambia; quelle in px restano.`);
   const map = frames(s);
   const lists = (F, pad) => {

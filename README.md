@@ -24,7 +24,7 @@ Five types, chosen with **+ New**. Each one has its own page:
 | [![Flowchart](docs/images/flow.png)](docs/flowchart.md) | [**Flowchart**](docs/flowchart.md) (`flow`) | a flow diagram with start, process, decision and end blocks connected by arrows |
 | [![Software](docs/images/software.png)](docs/software.md) | [**Software**](docs/software.md) (`software`) | the architecture of an application: services and application parts, connected by links and grouped |
 | [![Relational](docs/images/relational.png)](docs/relational.md) | [**Relational**](docs/relational.md) (`relational`) | entities with a title, properties and a note, connected by links and grouped |
-| [![Wireframe](docs/images/wireframe.png)](docs/wireframe.md) | [**Wireframe**](docs/wireframe.md) (`interface` in the file) | the layout of a screen (16:9, 9:16, 1:1 or 4:3) divided into columns and rows |
+| [![Wireframe](docs/images/wireframe.png)](docs/wireframe.md) | [**Wireframe**](docs/wireframe.md) (`interface` in the file) | the layout of a screen (16:9, 9:16, 1:1 or 4:3) or of a scrolling web page (Xs to HD wide), divided into columns and rows |
 | [![Grid](docs/images/grid.png)](docs/grid.md) | [**Grid**](docs/grid.md) (`grid`) | a grid of colored cells, icons, rectangles, lines and texts |
 
 ## Installation
@@ -75,7 +75,7 @@ The tools at the bottom, the canvas and the legend change with the scheme type: 
 | `schemes_tabs` | open tabs and files in the folder |
 | `schemes_open` | opens a `.schema` or creates a new one (`type`: `grid`, `relational`, `flow`, `wireframe` or `software`; `interface`, the type written in the file, works too) |
 | `schemes_read` | the scheme as text: legend, cells (up to 40 rows per entry, then it says how many are missing; `json=true` has them all), ASCII map, description, what the user is doing (tool, element in edit mode, cell under the cursor) |
-| `schemes_edit` | real-time changes. Grid: paint, icon, erase, rect, line, text, move_area, delete_area, set, move, delete, remove, label, description, clear. Relational: entity, property, move_property, link, group, set, move, delete, delete_area, label, kind, remove, description, clear. Flow: block, connect, group, set, move, delete, delete_area, label, recolor, description, clear. Wireframe: ratio, fixed, cut, size, unit, swap, split, region (also repeater), media, text, form, style, set, delete, description, clear. Software: node, link, group, set, move, delete, delete_area, entry, remove_entry, description, clear. All types: docs, doc, undoc (the scheme's links) |
+| `schemes_edit` | real-time changes. Grid: paint, icon, erase, rect, line, text, move_area, delete_area, set, move, delete, remove, label, description, clear. Relational: entity, property, move_property, link, group, set, move, delete, delete_area, label, kind, remove, description, clear. Flow: block, connect, group, set, move, delete, delete_area, label, recolor, description, clear. Wireframe: ratio, width, fixed, cut, size, unit, swap, split, region (also repeater), media, text, form, style, set, delete, description, clear. Software: node, link, group, set, move, delete, delete_area, entry, remove_entry, description, clear. All types: docs, doc, undoc (the scheme's links) |
 | `schemes_ai` | the scheme's AI notes: reads them, replaces them or appends to them (only Claude writes them; the user sees them in the AI tab) |
 | `schemes_icons` | searches icon names |
 | `schemes_save` | saves (also under another name) |

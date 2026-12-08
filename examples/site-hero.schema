@@ -3,7 +3,7 @@
   "type": "interface",
   "version": 1,
   "created": "2026-12-08T00:04:10.661Z",
-  "modified": "2026-12-08T00:04:20.905Z",
+  "modified": "2026-12-08T02:13:39.847Z",
   "schema": {
     "description": "Hero section of the example website: headline, intro and one call-to-action button, centered. Used as a section row by site-home.schema.",
     "ratio": "16:9",
@@ -12,12 +12,12 @@
       {
         "id": "col-1",
         "unit": "%",
-        "size": 15
+        "size": 10
       },
       {
         "id": "col-2",
         "unit": "%",
-        "size": 25
+        "size": 30
       },
       {
         "id": "col-3",
@@ -27,12 +27,12 @@
       {
         "id": "col-4",
         "unit": "%",
-        "size": 25
+        "size": 30
       },
       {
         "id": "col-5",
         "unit": "%",
-        "size": 15
+        "size": 10
       }
     ],
     "rows": [
@@ -62,64 +62,7 @@
         "size": 112
       }
     ],
-    "regions": [
-      {
-        "id": "region-button",
-        "name": "Button",
-        "color": "#f39c12",
-        "cells": {
-          "cols": [
-            "col-3",
-            "col-3"
-          ],
-          "rows": [
-            "row-4",
-            "row-4"
-          ]
-        },
-        "margin": 8,
-        "padding": 0,
-        "position": "flow",
-        "columns": [
-          {
-            "id": "col-6",
-            "unit": "%",
-            "size": 100
-          }
-        ],
-        "rows": [
-          {
-            "id": "row-6",
-            "unit": "%",
-            "size": 100
-          }
-        ],
-        "regions": [],
-        "contents": [
-          {
-            "id": "text-3",
-            "kind": "text",
-            "cells": {
-              "cols": [
-                "col-6",
-                "col-6"
-              ],
-              "rows": [
-                "row-6",
-                "row-6"
-              ]
-            },
-            "name": "Button label",
-            "margin": 0,
-            "text": "See how it works",
-            "size": 1,
-            "unit": "rem",
-            "align": "center",
-            "valign": "middle"
-          }
-        ]
-      }
-    ],
+    "regions": [],
     "contents": [
       {
         "id": "text-1",
@@ -164,6 +107,7 @@
         "valign": "middle"
       }
     ],
-    "styles": []
+    "styles": [],
+    "width": "xl"
   }
 }

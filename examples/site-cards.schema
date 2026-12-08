@@ -3,26 +3,16 @@
   "type": "interface",
   "version": 1,
   "created": "2026-12-08T00:04:38.772Z",
-  "modified": "2026-12-08T00:05:13.582Z",
+  "modified": "2026-12-08T02:12:52.977Z",
   "schema": {
     "description": "Case studies section of the example website: a title and intro, then six cards in a grid of three columns (a repeater of two rows). Each card has an image, a name, a tagline, bullets and an expandable 'More details' panel. Used as a section row by site-home.schema.",
     "ratio": "16:9",
     "fixed": false,
     "columns": [
       {
-        "id": "col-1",
-        "unit": "%",
-        "size": 10
-      },
-      {
         "id": "col-2",
         "unit": "%",
-        "size": 80
-      },
-      {
-        "id": "col-3",
-        "unit": "%",
-        "size": 10
+        "size": 100
       }
     ],
     "rows": [
@@ -645,6 +635,7 @@
       }
     ],
     "contents": [],
-    "styles": []
+    "styles": [],
+    "width": "xl"
   }
 }
