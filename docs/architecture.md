@@ -6,7 +6,7 @@ The architecture of an application: services and application parts with an icon 
 
 ![The example `examples/website.schema`](images/architecture.png)
 
-*The example `examples/website.schema`: the layers of a classic website, from the browser to the database and the storage, in three groups.*
+*The example `examples/website.schema`: a website deployed on the cloud in two regions. Groups inside groups: each region holds its public subnet, its Kubernetes cluster and its data; the clients, the global services and the external services are groups too. Dashed links for what doesn't happen on every request (sign in, failover, replication), links from a group (the clients) and links to other schemes (the web server's pages, the business layer's order flow, the database's tables).*
 
 ## Editor
 

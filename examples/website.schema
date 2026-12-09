@@ -3,12 +3,12 @@
   "type": "software",
   "version": 1,
   "created": "2026-12-04T11:29:58.154Z",
-  "modified": "2026-12-04T11:40:05.700Z",
+  "modified": "2026-12-09T00:12:23.793Z",
   "schema": {
-    "description": "Architecture of a classic website, in layers.\n\n- **Browser**: the user, who calls the site over HTTPS.\n- **Web server**: serves the pages and the static files and forwards the calls to the API.\n- **API**: exposes the site's operations as REST / JSON.\n- **Business layer**: the application's rules; it is the only layer that talks to the data.\n- **Database**: the structured data (SQL).\n- **Storage**: the files (images, documents, attachments).\n\nEach layer calls only the one right after it.",
+    "description": "A website deployed on the cloud in two regions: Europe serves everyone, the United States region stands by.\n\n- **Clients**: the browser and the mobile app sign in at the **Identity provider** and call the site over HTTPS; the browser takes the static files from the **CDN**.\n- **Traffic manager**: sends every call to the EU region; if the EU region is down, to the US one (*failover*, dashed amber).\n- **Region EU (primary)**: the **load balancer** in the public subnet; in the **Kubernetes cluster** the web server, the API gateway (it checks the token with the identity provider), the API and the business layer; in **Data** the database, the cache, the file storage and the queue.\n- The business layer is the only part that reaches the data; it charges payments through the **Payment provider** and publishes events on the queue, which trigger the **Notifications** function that sends the emails.\n- **Region US (standby)**: a smaller copy, a container with web and API and a **read replica** of the database, kept up to date by replication.\n\nDashed links: not on every request (sign in, failover, replication); dotted: a check.",
     "legend": [
       {
-        "label": "User",
+        "label": "Browser",
         "color": "#4472c4",
         "size": 14,
         "icon": "person",
@@ -16,12 +16,52 @@
         "kind": "user"
       },
       {
-        "label": "Web server",
+        "label": "Mobile app",
+        "color": "#4472c4",
+        "size": 14,
+        "icon": "phone",
+        "shape": "rounded",
+        "kind": "mobile"
+      },
+      {
+        "label": "CDN",
         "color": "#ed7d31",
         "size": 14,
-        "icon": "server",
-        "shape": "rect",
-        "kind": "server"
+        "icon": "globe2",
+        "shape": "cloud",
+        "kind": "cdn"
+      },
+      {
+        "label": "Load balancer",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "signpost-split",
+        "shape": "ellipse",
+        "kind": "balancer"
+      },
+      {
+        "label": "Identity provider",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "shield-lock",
+        "shape": "rounded",
+        "kind": "identity"
+      },
+      {
+        "label": "Container",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "box-seam",
+        "shape": "box",
+        "kind": "container"
+      },
+      {
+        "label": "API gateway",
+        "color": "#4472c4",
+        "size": 14,
+        "icon": "door-open",
+        "shape": "hexagon",
+        "kind": "gateway"
       },
       {
         "label": "API",
@@ -40,12 +80,20 @@
         "kind": "business"
       },
       {
-        "label": "Database",
+        "label": "Queue",
         "color": "#ed7d31",
         "size": 14,
-        "icon": "database",
+        "icon": "inboxes",
+        "shape": "pipe",
+        "kind": "queue"
+      },
+      {
+        "label": "Cache",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "lightning-charge",
         "shape": "cylinder",
-        "kind": "database"
+        "kind": "cache"
       },
       {
         "label": "Storage",
@@ -54,16 +102,40 @@
         "icon": "bucket",
         "shape": "rounded",
         "kind": "storage"
+      },
+      {
+        "label": "Database",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "database",
+        "shape": "cylinder",
+        "kind": "database"
+      },
+      {
+        "label": "Function",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "lightning",
+        "shape": "hexagon",
+        "kind": "function"
+      },
+      {
+        "label": "External service",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "cloud",
+        "shape": "cloud",
+        "kind": "external"
       }
     ],
     "nodes": [
       {
-        "id": "user",
+        "id": "browser",
         "kind": "user",
         "shape": "pill",
         "x": 0,
-        "y": 5,
-        "w": 6,
+        "y": 6,
+        "w": 7,
         "h": 2,
         "text": "Browser",
         "color": "#4472c4",
@@ -71,17 +143,82 @@
         "icon": "person"
       },
       {
+        "id": "mobile",
+        "kind": "mobile",
+        "shape": "rounded",
+        "x": 0,
+        "y": 16,
+        "w": 7,
+        "h": 2,
+        "text": "Mobile app",
+        "color": "#4472c4",
+        "size": 14,
+        "icon": "phone"
+      },
+      {
+        "id": "cdn",
+        "kind": "cdn",
+        "shape": "cloud",
+        "x": 12,
+        "y": 3,
+        "w": 7,
+        "h": 2,
+        "text": "CDN",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "globe2"
+      },
+      {
+        "id": "dns",
+        "kind": "balancer",
+        "shape": "ellipse",
+        "x": 12,
+        "y": 12,
+        "w": 8,
+        "h": 2,
+        "text": "Traffic manager",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "signpost-split"
+      },
+      {
+        "id": "idp",
+        "kind": "identity",
+        "shape": "rounded",
+        "x": 12,
+        "y": 21,
+        "w": 8,
+        "h": 2,
+        "text": "Identity provider",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "shield-lock"
+      },
+      {
+        "id": "lb-eu",
+        "kind": "balancer",
+        "shape": "ellipse",
+        "x": 26,
+        "y": 12,
+        "w": 8,
+        "h": 2,
+        "text": "Load balancer",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "signpost-split"
+      },
+      {
         "id": "web",
-        "kind": "server",
-        "shape": "rect",
-        "x": 11,
+        "kind": "container",
+        "shape": "box",
+        "x": 38,
         "y": 5,
         "w": 7,
         "h": 2,
         "text": "Web server",
         "color": "#ed7d31",
         "size": 14,
-        "icon": "server",
+        "icon": "box-seam",
         "docs": [
           {
             "label": "application",
@@ -90,12 +227,25 @@
         ]
       },
       {
+        "id": "gw",
+        "kind": "gateway",
+        "shape": "hexagon",
+        "x": 38,
+        "y": 12,
+        "w": 7,
+        "h": 2,
+        "text": "API gateway",
+        "color": "#4472c4",
+        "size": 14,
+        "icon": "door-open"
+      },
+      {
         "id": "api",
         "kind": "api",
         "shape": "hexagon",
-        "x": 23,
-        "y": 5,
-        "w": 7,
+        "x": 49,
+        "y": 12,
+        "w": 6,
         "h": 2,
         "text": "API",
         "color": "#4472c4",
@@ -106,21 +256,66 @@
         "id": "bl",
         "kind": "business",
         "shape": "rect",
-        "x": 35,
-        "y": 5,
+        "x": 59,
+        "y": 12,
         "w": 8,
         "h": 2,
         "text": "Business layer",
         "color": "#4472c4",
         "size": 14,
-        "icon": "gear"
+        "icon": "gear",
+        "docs": [
+          {
+            "label": "Order handling",
+            "file": "order-flow.schema"
+          }
+        ]
+      },
+      {
+        "id": "queue",
+        "kind": "queue",
+        "shape": "pipe",
+        "x": 73,
+        "y": 3,
+        "w": 7,
+        "h": 2,
+        "text": "Queue",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "inboxes"
+      },
+      {
+        "id": "cache",
+        "kind": "cache",
+        "shape": "cylinder",
+        "x": 73,
+        "y": 8,
+        "w": 7,
+        "h": 2,
+        "text": "Cache",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "lightning-charge"
+      },
+      {
+        "id": "st",
+        "kind": "storage",
+        "shape": "rounded",
+        "x": 73,
+        "y": 13,
+        "w": 7,
+        "h": 2,
+        "text": "Storage",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "bucket"
       },
       {
         "id": "db",
         "kind": "database",
         "shape": "cylinder",
-        "x": 48,
-        "y": 2,
+        "x": 73,
+        "y": 18,
         "w": 7,
         "h": 2,
         "text": "Database",
@@ -135,42 +330,172 @@
         ]
       },
       {
-        "id": "st",
-        "kind": "storage",
-        "shape": "rounded",
-        "x": 48,
-        "y": 8,
-        "w": 7,
+        "id": "fn",
+        "kind": "function",
+        "shape": "hexagon",
+        "x": 87,
+        "y": 3,
+        "w": 8,
         "h": 2,
-        "text": "Storage",
+        "text": "Notifications",
         "color": "#ed7d31",
         "size": 14,
-        "icon": "bucket"
+        "icon": "lightning"
+      },
+      {
+        "id": "pay",
+        "kind": "external",
+        "shape": "cloud",
+        "x": 59,
+        "y": -10,
+        "w": 9,
+        "h": 2,
+        "text": "Payment provider",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "cloud"
+      },
+      {
+        "id": "mail",
+        "kind": "external",
+        "shape": "cloud",
+        "x": 87,
+        "y": -10,
+        "w": 8,
+        "h": 2,
+        "text": "Email service",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "cloud"
+      },
+      {
+        "id": "lb-us",
+        "kind": "balancer",
+        "shape": "ellipse",
+        "x": 26,
+        "y": 34,
+        "w": 8,
+        "h": 2,
+        "text": "Load balancer",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "signpost-split"
+      },
+      {
+        "id": "web-us",
+        "kind": "container",
+        "shape": "box",
+        "x": 38,
+        "y": 34,
+        "w": 8,
+        "h": 2,
+        "text": "Web + API",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "box-seam"
+      },
+      {
+        "id": "db-us",
+        "kind": "database",
+        "shape": "cylinder",
+        "x": 73,
+        "y": 34,
+        "w": 8,
+        "h": 2,
+        "text": "Read replica",
+        "color": "#ed7d31",
+        "size": 14,
+        "icon": "database"
       }
     ],
     "links": [
       {
         "id": "link-1",
-        "from": "user",
-        "to": "web",
-        "label": "HTTPS",
+        "from": "browser",
+        "to": "cdn",
+        "label": "static files",
         "start": false,
         "end": true,
-        "color": "#c8cfd4",
-        "badge": true
+        "color": "#c8cfd4"
       },
       {
         "id": "link-2",
-        "from": "web",
-        "to": "api",
-        "label": "REST / JSON",
+        "from": "cdn",
+        "to": "web",
+        "label": "origin",
+        "start": false,
+        "end": true,
+        "color": "#c8cfd4"
+      },
+      {
+        "id": "link-3",
+        "from": "dns",
+        "to": "lb-eu",
+        "label": "primary",
         "start": false,
         "end": true,
         "color": "#c8cfd4",
         "badge": true
       },
       {
-        "id": "link-3",
+        "id": "link-4",
+        "from": "dns",
+        "to": "lb-us",
+        "label": "failover",
+        "start": false,
+        "end": true,
+        "color": "#ffc000",
+        "badge": true,
+        "dash": "dashed"
+      },
+      {
+        "id": "link-5",
+        "from": "lb-eu",
+        "to": "web",
+        "label": "pages",
+        "start": false,
+        "end": true,
+        "color": "#c8cfd4"
+      },
+      {
+        "id": "link-6",
+        "from": "lb-eu",
+        "to": "gw",
+        "label": "API calls",
+        "start": false,
+        "end": true,
+        "color": "#c8cfd4"
+      },
+      {
+        "id": "link-7",
+        "from": "web",
+        "to": "gw",
+        "label": "REST / JSON",
+        "start": false,
+        "end": true,
+        "color": "#c8cfd4"
+      },
+      {
+        "id": "link-8",
+        "from": "gw",
+        "to": "idp",
+        "label": "verify token",
+        "start": false,
+        "end": true,
+        "color": "#c8cfd4",
+        "dash": "dotted"
+      },
+      {
+        "id": "link-9",
+        "from": "gw",
+        "to": "api",
+        "label": "",
+        "start": false,
+        "end": true,
+        "color": "#c8cfd4"
+      },
+      {
+        "id": "link-10",
         "from": "api",
         "to": "bl",
         "label": "calls",
@@ -179,7 +504,7 @@
         "color": "#c8cfd4"
       },
       {
-        "id": "link-4",
+        "id": "link-11",
         "from": "bl",
         "to": "db",
         "label": "SQL",
@@ -188,43 +513,223 @@
         "color": "#c8cfd4"
       },
       {
-        "id": "link-5",
+        "id": "link-12",
+        "from": "bl",
+        "to": "cache",
+        "label": "read / write",
+        "start": false,
+        "end": true,
+        "color": "#c8cfd4"
+      },
+      {
+        "id": "link-13",
         "from": "bl",
         "to": "st",
         "label": "files",
         "start": false,
         "end": true,
         "color": "#c8cfd4"
+      },
+      {
+        "id": "link-14",
+        "from": "bl",
+        "to": "queue",
+        "label": "publish",
+        "start": false,
+        "end": true,
+        "color": "#c8cfd4"
+      },
+      {
+        "id": "link-15",
+        "from": "queue",
+        "to": "fn",
+        "label": "trigger",
+        "start": false,
+        "end": true,
+        "color": "#c8cfd4"
+      },
+      {
+        "id": "link-16",
+        "from": "fn",
+        "to": "mail",
+        "label": "send",
+        "start": false,
+        "end": true,
+        "color": "#c8cfd4"
+      },
+      {
+        "id": "link-17",
+        "from": "bl",
+        "to": "pay",
+        "label": "charge",
+        "start": false,
+        "end": true,
+        "color": "#c8cfd4",
+        "badge": true
+      },
+      {
+        "id": "link-18",
+        "from": "db",
+        "to": "db-us",
+        "label": "replication",
+        "start": false,
+        "end": true,
+        "color": "#ffc000",
+        "badge": true,
+        "dash": "dashed"
+      },
+      {
+        "id": "link-19",
+        "from": "lb-us",
+        "to": "web-us",
+        "label": "",
+        "start": false,
+        "end": true,
+        "color": "#c8cfd4"
+      },
+      {
+        "id": "link-20",
+        "from": "web-us",
+        "to": "db-us",
+        "label": "SQL (read)",
+        "start": false,
+        "end": true,
+        "color": "#c8cfd4"
+      },
+      {
+        "id": "link-21",
+        "from": "g-clients",
+        "to": "dns",
+        "label": "HTTPS",
+        "start": false,
+        "end": true,
+        "color": "#c8cfd4",
+        "badge": true
+      },
+      {
+        "id": "link-22",
+        "from": "g-clients",
+        "to": "idp",
+        "label": "sign in",
+        "start": false,
+        "end": true,
+        "color": "#c8cfd4",
+        "dash": "dashed"
       }
     ],
     "groups": [
       {
-        "id": "group-1",
-        "name": "Presentation",
-        "color": "#70ad47",
+        "id": "g-clients",
+        "name": "Clients",
+        "color": "#4472c4",
         "padding": 1,
         "members": [
-          "web"
+          "browser",
+          "mobile"
         ]
       },
       {
-        "id": "group-2",
-        "name": "Application",
+        "id": "g-global",
+        "name": "Global",
+        "color": "#a5a5a5",
+        "padding": 1,
+        "members": [
+          "cdn",
+          "dns",
+          "idp"
+        ]
+      },
+      {
+        "id": "g-pub-eu",
+        "name": "Public subnet",
+        "color": "#70ad47",
+        "padding": 1,
+        "members": [
+          "lb-eu"
+        ]
+      },
+      {
+        "id": "g-k8s-eu",
+        "name": "Kubernetes cluster",
         "color": "#5b9bd5",
         "padding": 1,
         "members": [
+          "web",
+          "gw",
           "api",
           "bl"
         ]
       },
       {
-        "id": "group-3",
+        "id": "g-data-eu",
         "name": "Data",
         "color": "#ed7d31",
         "padding": 1,
         "members": [
-          "db",
-          "st"
+          "queue",
+          "cache",
+          "st",
+          "db"
+        ]
+      },
+      {
+        "id": "g-eu",
+        "name": "Region EU (primary)",
+        "color": "#9e7cc1",
+        "padding": 2,
+        "members": [
+          "g-pub-eu",
+          "g-k8s-eu",
+          "g-data-eu",
+          "fn"
+        ]
+      },
+      {
+        "id": "g-pub-us",
+        "name": "Public subnet",
+        "color": "#70ad47",
+        "padding": 1,
+        "members": [
+          "lb-us"
+        ]
+      },
+      {
+        "id": "g-k8s-us",
+        "name": "Kubernetes cluster",
+        "color": "#5b9bd5",
+        "padding": 1,
+        "members": [
+          "web-us"
+        ]
+      },
+      {
+        "id": "g-data-us",
+        "name": "Data",
+        "color": "#ed7d31",
+        "padding": 1,
+        "members": [
+          "db-us"
+        ]
+      },
+      {
+        "id": "g-us",
+        "name": "Region US (standby)",
+        "color": "#9e7cc1",
+        "padding": 2,
+        "members": [
+          "g-pub-us",
+          "g-k8s-us",
+          "g-data-us"
+        ]
+      },
+      {
+        "id": "g-ext",
+        "name": "External services",
+        "color": "#a5a5a5",
+        "padding": 1,
+        "members": [
+          "pay",
+          "mail"
         ]
       }
     ]

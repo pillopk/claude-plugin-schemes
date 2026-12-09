@@ -33,7 +33,8 @@ if (typeof WebSocket === "undefined") {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const data = mkdtempSync(join(tmpdir(), "schemes-shots-"));
-const session = new Session({ memory: new MemoryStore(data), chat: `shots-${PORT}`, titleOf: () => "Schemes", restore: false });
+// examples: null = the examples are the project's files here, not the plugin's examples (no bar over the canvas)
+const session = new Session({ memory: new MemoryStore(data), chat: `shots-${PORT}`, titleOf: () => "Schemes", restore: false, examples: null });
 session.setProject(join(plugin, "examples"));
 const web = new WebServer(session);
 const at = await web.start(PORT, 1);

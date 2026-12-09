@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -226,16 +226,34 @@ test("tools: a software scheme opened, edited, read and saved", () => {
   s.close();
 });
 
-test("the test scheme examples/website.schema stays valid: browser, web server, API, business layer, database and storage", () => {
+test("the test scheme examples/website.schema stays valid: a website on two cloud regions, groups inside groups", () => {
   const f = normalizeFile(readFileSync(new URL("../examples/website.schema", import.meta.url), "utf8"));
   assert.equal(f.type, "software");
   const s = f.schema;
   const byText = Object.fromEntries(s.nodes.map((n) => [n.text, n]));
-  for (const t of ["Browser", "Web server", "API", "Business layer", "Database", "Storage"]) assert.ok(byText[t], t);
-  // the layers call each other in order, and only the business layer reaches the data
-  const pairs = s.links.map((l) => `${s.nodes.find((n) => n.id === l.from).text} > ${s.nodes.find((n) => n.id === l.to).text}`);
-  assert.deepEqual(pairs.sort(), ["API > Business layer", "Browser > Web server", "Business layer > Database", "Business layer > Storage", "Web server > API"]);
-  assert.deepEqual(s.groups.map((g) => g.name), ["Presentation", "Application", "Data"]);
+  for (const t of ["Browser", "Mobile app", "CDN", "Traffic manager", "Identity provider", "Web server", "API gateway", "API", "Business layer", "Database", "Storage", "Cache", "Queue", "Notifications", "Read replica"]) assert.ok(byText[t], t);
+  const group = (name) => s.groups.filter((g) => g.name === name);
+  const eu = group("Region EU (primary)")[0];
+  const us = group("Region US (standby)")[0];
+  // each region holds its subnet, its cluster and its data: groups inside groups
+  for (const region of [eu, us]) {
+    const inner = region.members.map((id) => s.groups.find((g) => g.id === id)?.name).filter(Boolean);
+    assert.deepEqual(inner, ["Public subnet", "Kubernetes cluster", "Data"], region.name);
+  }
+  // only the business layer reaches the EU data
+  const name = (id) => s.nodes.find((n) => n.id === id)?.text ?? s.groups.find((g) => g.id === id)?.name;
+  const data = new Set(group("Data")[0].members);
+  for (const l of s.links.filter((x) => data.has(x.to))) assert.equal(name(l.from), "Business layer", `${name(l.from)} > ${name(l.to)}`);
+  // failover and replication dashed, and a link from a group
+  const pairs = Object.fromEntries(s.links.map((l) => [`${name(l.from)} > ${name(l.to)}`, l]));
+  assert.deepEqual(s.links.filter((l) => name(l.from) === "Traffic manager").map((l) => l.label).sort(), ["failover", "primary"], "to the two regions' balancers");
+  assert.equal(s.links.find((l) => l.label === "failover").dash, "dashed");
+  assert.equal(pairs["Database > Read replica"].dash, "dashed");
+  assert.ok(pairs["Clients > Traffic manager"], "a link from a group");
+  // the links to the other examples resolve
+  const docs = s.nodes.flatMap((n) => n.docs ?? []).map((d) => d.file).sort();
+  assert.deepEqual(docs, ["application.schema", "master-data.schema", "order-flow.schema"]);
+  for (const d of docs) assert.ok(existsSync(new URL(`../examples/${d}`, import.meta.url)), d);
 });
 
 test("links to other documents: on objects, links and groups, cleaned, set and cleared by op, described, copied", () => {
