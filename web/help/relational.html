@@ -1,0 +1,69 @@
+<h1>Relational</h1>
+<p class="lead">Entities with a title, properties and a note, on a grid and connected by links: a data model, the tables of a database. The parts every scheme shares are on the <a data-help="home">Home</a> page.</p>
+
+<h2>The toolbar at the top left</h2>
+<table>
+  <tr><th>Button</th><th>What it does</th></tr>
+  <tr><td><span class="ico" data-bi="floppy"></span>Save <kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Asks to confirm the name, then writes the file. If a file with that name exists, it asks whether to overwrite it.</td></tr>
+  <tr><td><span class="ico" data-bi="file-earmark-image"></span>Export image <kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>An image of the scheme, downloaded by the browser: the name, the format (<b>PNG</b>, or <b>SVG</b>, sharp at any size), the background (<b>Transparent</b>, <b>White</b> or <b>Black</b>) and the pixels of a cell. The editor's grid is never in the image.</td></tr>
+  <tr><td><span class="ico" data-bi="journal-arrow-down"></span>Import legend</td><td>Takes the legend of another scheme of the folder (its colors and icons, with their descriptions), not its content.</td></tr>
+  <tr><td><span class="ico" data-bi="arrows-move"></span>Select and move <kbd>S</kbd></td><td>Drag an area on the grid. The icon in its center moves the entities fully inside it, with their links and groups; the red bin deletes them, after a question. A right click removes the area, a second one turns the tool off.</td></tr>
+</table>
+
+
+<h2>The bottom bar</h2>
+<table>
+  <tr><th>Tool</th><th>How it works</th></tr>
+  <tr><td><span class="ico" data-bi="plus-square"></span>New entity <kbd>N</kbd></td><td>A dialog asks for the title (required) and the color. A double click on an empty cell does the same, there.</td></tr>
+  <tr><td><span class="ico" data-bi="bounding-box-circles"></span>Group <kbd>G</kbd></td><td>Drag an area: a dialog asks for name, color and padding, and the group takes the entities (and groups) fully inside.</td></tr>
+</table>
+
+<h2>Text size, at the top right</h2>
+<p>A number field with <b>−</b> and <b>+</b> for the size of the scheme's texts, 8 to 32 px (13 by default): the size of the property names; the other texts follow in proportion, and so do the exported images. You see it while it changes, and it is one undo step. Bigger texts make the entities taller: move what ends up underneath. It is saved with the scheme.</p>
+
+<h2>Mouse and keys</h2>
+<table>
+  <tr><th>Action</th><th>What it does</th></tr>
+  <tr><td>Drag with the left button on empty space</td><td>With no tool picked, draws the Select area directly (the tool turns on only if the area holds something).</td></tr>
+  <tr><td>Double click on an empty cell</td><td>A new entity there.</td></tr>
+  <tr><td>Double click on a title, a property name or a link</td><td>Edits it.</td></tr>
+  <tr><td>Zoom</td><td>100% is a cell of 32 px; it goes from 25% to 400%. A click on the number shows the usual sizes.</td></tr>
+  <tr><td>Keys</td><td><kbd>N</kbd> new entity, <kbd>G</kbd> group, <kbd>S</kbd> Select and move.</td></tr>
+</table>
+
+<h2>Entities</h2>
+<ul>
+  <li>The title band has the entity's color; below it one band per property (the square with its color and icon, the name, the data type) and, if there is one, the note.</li>
+  <li>At the bottom of the entity: <b>Note</b> (shows or removes the note), <b>Add New</b> (a property of a new kind: name, color, icon) and <b>Add Property</b> (a property of a kind already in the legend: only the name).</li>
+  <li>Hover: <span class="ico" data-bi="arrows-move"></span>move and resize (the width, at least 4 cells), <span class="ico" data-bi="pencil"></span>title and color, <span class="ico" data-bi="trash3"></span>delete. A double click on the title edits it too. With one entity or link being edited, a click on another moves the editing there.</li>
+  <li>Only the box sits on the grid: its height follows what it holds.</li>
+</ul>
+
+<h2>Properties</h2>
+<ul>
+  <li>A double click on a name edits it (<kbd>Enter</kbd> confirms, <kbd>Esc</kbd> cancels); the × on hover deletes it.</li>
+  <li>Drag a property to change its place in the entity or to move it to another: a blue line shows where it goes.</li>
+  <li>The <b>data type</b>, small on the right (<code>int</code>, <code>string(100)?</code>, <code>decimal(18,2)</code>…; <code>?</code> = can be null): a click on it, or on <i>type</i> that appears on hover, opens its dialog. Hovering over it tells what it is in C# and T-SQL.</li>
+</ul>
+
+<h2>Links</h2>
+<ul>
+  <li>Hover over a title or a property: two dots appear on its sides. Drag one onto another title or property to connect them; the side where it lands lights up.</li>
+  <li>The dialog: an optional name (shown on the canvas), the arrows at the start and at the end, the color and the line style.</li>
+  <li>Hover over a link: <span class="ico" data-bi="pencil"></span>edit (a double click too: its two ends can be dragged elsewhere) and <span class="ico" data-bi="trash3"></span>delete.</li>
+</ul>
+
+<h2>Groups</h2>
+<p>A dashed rectangle with its name on a tab, which follows its entities. Hover: edit (name, color, padding, seen while you change them), move the whole group (a double click on its name too) and delete: <b>Delete all</b> takes what it holds with it, <b>Only the group</b> leaves it. Groups can hold groups.</p>
+
+<h2>The right column</h2>
+<h3>Legend</h3>
+<ul>
+  <li>One row per kind of property (color + icon), with a description you write (<code>property-N</code> at first): "primary key", "foreign key"…</li>
+  <li><span class="ico" data-bi="pencil"></span>changes title, color, icon and data type of the kind, and of all its properties. <span class="ico" data-bi="trash3"></span>deletes it with its properties.</li>
+  <li>Hovering over a row highlights its properties; drag its square onto an entity to add a property of that kind (only the name is asked).</li>
+</ul>
+<h3>Stencil</h3>
+<p>The most used fields, in groups (Keys, Text, Numbers, Dates, Other), each with color, icon and data type. Drag one onto an entity, where it should go: the name is proposed and the kind is added to the legend if it isn't there.</p>
+<h3>Description and AI</h3>
+<p><b>Description</b>: what the scheme is and what Claude should do with it, with the links to other files below. <b>AI</b>: the notes Claude keeps on the scheme, read only. More on the <a data-help="home">Home</a> page.</p>

@@ -3,10 +3,11 @@
 // The server holds the live document of every tab: the editor and Claude both change it there,
 // and "save" writes it to its .schema file.
 import { EventEmitter } from "node:events";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unwatchFile, watchFile, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, unwatchFile, watchFile, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
-import { aiText, EXT, newFile, normalizeFile, sameButMeasured, serializeFile, typeOf, validName } from "../web/schema.js";
+import { aiText, EXT, newFile, normalizeFile, sameButMeasured, serializeFile, TYPES, typeOf, validName } from "../web/schema.js";
+import { fileURLToPath } from "node:url";
 import { appChatTitle } from "./chatname.mjs";
 
 export const slash = (p) => p.replace(/\\/g, "/");
@@ -15,6 +16,32 @@ export const slash = (p) => p.replace(/\\/g, "/");
 export function within(dir, file) {
   const r = relative(dir, file);
   return !!r && !r.startsWith("..") && !isAbsolute(r);
+}
+
+/** A Windows device name (CON, NUL, COM1…, with any extension) or a name with a colon (a stream). */
+const DEVICE = /^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$/i;
+
+/**
+ * True when `file` is inside `dir` for real: the links on the way (symlinks, junctions) followed, so a
+ * link in the folder can't lead out of it, and no part of the path is a device name or has a colon.
+ * A file not there yet counts by its nearest folder that is.
+ */
+export function inside(dir, file) {
+  if (!within(dir, file)) return false;
+  if (relative(dir, file).split(/[\\/]/).some((part) => DEVICE.test(part.trim()) || part.includes(":"))) return false;
+  try {
+    const real = realpathSync.native(dir);
+    let at = file;
+    while (!existsSync(at)) {
+      const up = dirname(at);
+      if (up === at) return false;
+      at = up;
+    }
+    const r = realpathSync.native(at);
+    return r === real || within(real, r);
+  } catch {
+    return false;
+  }
 }
 
 /** A network path (UNC: \\host\share, //host/share, \\?\UNC\…): never touched for a link found in a file. */
@@ -36,6 +63,11 @@ export function defaultLabel() {
 }
 
 const fail = (message, status = 400, extra = {}) => Object.assign(new Error(message), { status, ...extra });
+
+/** The plugin's sample schemes (`examples/`): opened where they are, changed freely, never saved (the Examples page of the Docs tab). */
+export const EXAMPLES_DIR = join(dirname(dirname(fileURLToPath(import.meta.url))), "examples");
+const notSaved = (tab) => fail(`${tab.doc.name} è un esempio del plugin: si può modificare ma non salvare`, 403, { example: true });
+
 
 /** What the plugin remembers: the last project folder, and per chat its folder and tabs (drafts included). */
 export class MemoryStore {
@@ -75,8 +107,9 @@ export class MemoryStore {
 }
 
 export class Session extends EventEmitter {
-  constructor({ memory = new MemoryStore(), chat = chatId(), titleOf = appChatTitle, restore = true, poll = 400 } = {}) {
+  constructor({ memory = new MemoryStore(), chat = chatId(), titleOf = appChatTitle, restore = true, poll = 400, examples = EXAMPLES_DIR } = {}) {
     super();
+    this.examples = examples;
     this.memory = memory;
     this.chat = chat;
     this.titleOf = titleOf;
@@ -88,6 +121,8 @@ export class Session extends EventEmitter {
     this.active = undefined;
     this.viewers = 0;
     this.label = undefined;
+    /** @type {number|undefined} the editor's port: remembered, so this chat finds it again next time */
+    this.port = undefined;
     this.appTitle = undefined;
     this.pending = new Map();
     this.counter = 0;
@@ -164,10 +199,10 @@ export class Session extends EventEmitter {
    * Network paths (\\host\share, //host/share) are refused without touching them: a file received from
    * someone else could otherwise make Windows contact a server of theirs (and send it the login hash).
    */
-  linked(file) {
+  linked(file, base = this.root ?? process.cwd()) {
     let abs;
     try {
-      abs = this.resolve(file);
+      abs = this.resolve(file, base);
     } catch {
       return undefined;
     }
@@ -200,15 +235,24 @@ export class Session extends EventEmitter {
   }
 
   /** How a file is shown: relative to the project folder when inside it. */
-  display(file) {
+  display(file, base = this.root) {
     if (!file) return "(non salvato)";
     const abs = resolve(file);
-    return this.root && within(this.root, abs) ? slash(relative(this.root, abs)) : slash(abs);
+    return base && within(base, abs) ? slash(relative(base, abs)) : slash(abs);
+  }
+
+  /**
+   * The folder a tab's links are relative to: the project folder; for an example of the plugin, the
+   * examples folder (so its links open the other examples, never a file of the project with that name).
+   */
+  baseOf(ref) {
+    const tab = ref && typeof ref === "object" ? ref : this.tabs.find((t) => t.id === ref);
+    return tab?.example ? slash(this.examples) : this.root;
   }
 
   /** The .schema files of the project folder (and its subfolders), for the editor's Open menu. */
-  files(limit = 2000) {
-    if (!this.root) return [];
+  files(limit = 2000, root = this.root) {
+    if (!root) return [];
     const out = [];
     const walk = (dir, depth) => {
       if (out.length >= limit || depth > 6) return;
@@ -225,18 +269,42 @@ export class Session extends EventEmitter {
         } else if (e.name.toLowerCase().endsWith(EXT)) out.push(slash(join(dir, e.name)));
       }
     };
-    walk(this.root, 0);
+    walk(root, 0);
     return out;
   }
 
   // ------------------------------------------------------------ tabs
 
-  addTab(file, doc, { dirty = false } = {}) {
+  addTab(file, doc, { dirty = false, example = false } = {}) {
     const tab = { id: `t${++this.tabCounter}`, file: file ? slash(file) : null, doc, version: 1, dirty };
     if (file && !dirty) tab.text = serializeFile(doc);
+    if (example) tab.example = true;
     this.tabs.push(tab);
-    if (tab.file) this.watch(tab);
+    if (tab.file && !example) this.watch(tab);
     return tab;
+  }
+
+  /** True for a file of the plugin's examples folder (changed freely, never saved). */
+  isExample(file) {
+    return !!this.examples && extname(String(file)).toLowerCase() === EXT && inside(this.examples, file);
+  }
+
+  /** Opens one of the plugin's examples by its name (`order-flow` or `order-flow.schema`), without a project folder: it can be changed, not saved. */
+  openExample(name, opts) {
+    const n = String(name ?? "").trim().replace(/\.schema$/i, "");
+    if (!/^[\w-]+$/.test(n)) throw fail(`esempio inesistente: ${name}`, 404);
+    const file = join(this.examples, `${n}${EXT}`);
+    if (!existsSync(file)) throw fail(`esempio inesistente: ${name}`, 404);
+    return this.open(slash(file), opts);
+  }
+
+  /** The names of the plugin's examples. */
+  exampleNames() {
+    try {
+      return readdirSync(this.examples).filter((f) => f.endsWith(EXT)).map((f) => f.slice(0, -EXT.length)).sort();
+    } catch {
+      return [];
+    }
   }
 
   watch(tab) {
@@ -323,16 +391,28 @@ export class Session extends EventEmitter {
   }
 
   /** A name not used by an open tab nor by a file of the project folder: <prefix>-1, <prefix>-2… */
+  /**
+   * The name of a new scheme: `prefix-N`, N one more than the highest number of the names + New
+   * makes (any type: relational-1, architecture-2, wireframe-3…) among the open tabs and the files of
+   * the project folder, so the number grows and is never shared by two new schemes.
+   */
   freeName(prefix = "untitled") {
-    for (let n = 1; ; n++) {
-      const name = `${prefix}-${n}`;
-      if (this.tabs.some((t) => t.doc.name === name)) continue;
-      if (this.root && existsSync(join(this.root, `${name}${EXT}`))) continue;
-      return name;
+    const made = new RegExp(`^(?:${[...new Set(Object.values(TYPES).map((t) => t.NAME ?? t.TYPE))].join("|")})-(\\d+)$`, "i");
+    const names = this.tabs.map((t) => t.doc.name);
+    if (this.root) {
+      try {
+        for (const f of readdirSync(this.root)) if (f.toLowerCase().endsWith(EXT)) names.push(f.slice(0, -EXT.length));
+      } catch {}
     }
+    let top = 0;
+    for (const name of names) {
+      const m = made.exec(String(name ?? ""));
+      if (m) top = Math.max(top, Number(m[1]));
+    }
+    return `${prefix}-${top + 1}`;
   }
 
-  /** A new, unsaved scheme ("+ New"): named after its type and a number (relational-1, software-2…) until it is saved. */
+  /** A new, unsaved scheme ("+ New"): named after its type and a number (relational-1, architecture-2…) until it is saved. */
   newTab(type = "grid", name, { activate = true } = {}) {
     this.requireRoot();
     const t = typeOf(type);
@@ -348,9 +428,10 @@ export class Session extends EventEmitter {
 
   /** Opens a .schema file (any path; relative paths start from the project folder). */
   open(file, { activate = true } = {}) {
-    this.requireRoot();
     let abs = this.resolve(file);
     if (!existsSync(abs) && extname(abs).toLowerCase() !== EXT && existsSync(`${abs}${EXT}`)) abs = `${abs}${EXT}`;
+    const example = this.isExample(abs);
+    if (!example) this.requireRoot();
     if (!existsSync(abs)) throw fail(`file inesistente: ${this.display(abs)}`, 404);
     if (statSync(abs).isDirectory()) throw fail(`è una cartella: ${file}`);
     let tab = this.tabs.find((t) => t.file === abs);
@@ -362,7 +443,7 @@ export class Session extends EventEmitter {
       } catch (e) {
         throw fail(`${this.display(abs)} non è uno schema valido: ${e.message}`);
       }
-      tab = this.addTab(abs, doc);
+      tab = this.addTab(abs, doc, { example });
       tab.text = text;
     }
     if (activate || !this.active) this.active = tab.id;
@@ -456,7 +537,8 @@ export class Session extends EventEmitter {
   target(tab, name, ext = EXT) {
     const n = validName(String(name ?? tab.doc.name).replace(/\.(png|svg)$/i, ""));
     if (!n) throw fail(`nome non valido: ${name}`);
-    const dir = tab.file ? dirname(tab.file) : this.requireRoot();
+    // an example's image goes into the project folder, never into the plugin's
+    const dir = tab.file && !tab.example ? dirname(tab.file) : this.requireRoot();
     return { name: n, file: slash(join(dir, `${n}${ext}`)) };
   }
 
@@ -481,8 +563,8 @@ export class Session extends EventEmitter {
   }
 
   /** The scheme of another file (its live, maybe unsaved, version when it is open in a tab). */
-  readScheme(file) {
-    let abs = this.resolve(file);
+  readScheme(file, base = this.root ?? process.cwd()) {
+    let abs = this.resolve(file, base);
     if (!existsSync(abs) && extname(abs).toLowerCase() !== EXT && existsSync(`${abs}${EXT}`)) abs = `${abs}${EXT}`;
     const open = this.tabs.find((t) => t.file === abs);
     if (open) return { file: abs, doc: open.doc };
@@ -515,6 +597,7 @@ export class Session extends EventEmitter {
    */
   save(ref, { name, overwrite = false } = {}) {
     const tab = this.pick(ref);
+    if (tab.example) throw notSaved(tab);
     const { name: n, file } = this.target(tab, name);
     const other = file !== tab.file && existsSync(file);
     if (other && statSync(file).isDirectory()) throw fail(`è una cartella: ${this.display(file)}`);
@@ -566,9 +649,10 @@ export class Session extends EventEmitter {
   rememberNow() {
     this.rememberTimer = null;
     this.memory.save(this.chat, {
+      ...(this.port ? { port: this.port } : {}),
       root: this.root,
       label: this.label,
-      tabs: this.tabs.map((t) => ({ file: t.file, active: t.id === this.active, ...(t.dirty ? { draft: t.doc } : {}) })),
+      tabs: this.tabs.filter((t) => !t.example).map((t) => ({ file: t.file, active: t.id === this.active, ...(t.dirty ? { draft: t.doc } : {}) })),
     });
   }
 

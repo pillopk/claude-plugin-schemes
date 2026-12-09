@@ -1,10 +1,11 @@
 // The editor's side: static files, a small JSON API and server-sent events, on 127.0.0.1 only.
+import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TYPES } from "../web/schema.js";
-import { within } from "./session.mjs";
+import { inside } from "./session.mjs";
 import { VERSION } from "./version.mjs";
 
 const TYPES_MIME = {
@@ -17,6 +18,20 @@ const TYPES_MIME = {
 };
 
 const LOCAL_NAMES = new Set(["127.0.0.1", "localhost"]);
+
+/**
+ * On every response. The editor can't be shown inside another page (a site framing it, invisible,
+ * could make the user click delete or save: clickjacking; the Host and Origin checks don't see that,
+ * the requests come from the editor itself), no content is read as another type, and no other site
+ * may embed what it serves.
+ */
+export const SECURITY_HEADERS = {
+  "content-security-policy": "frame-ancestors 'none'",
+  "x-frame-options": "DENY",
+  "x-content-type-options": "nosniff",
+  "cross-origin-resource-policy": "same-origin",
+  "referrer-policy": "no-referrer",
+};
 
 export function webDir() {
   return join(dirname(dirname(fileURLToPath(import.meta.url))), "web");
@@ -39,6 +54,43 @@ function json(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+/** Can a server listen on this port of 127.0.0.1 now? */
+function portFree(port) {
+  return new Promise((ok) => {
+    const probe = createServer();
+    probe.once("error", () => ok(false));
+    probe.listen(port, "127.0.0.1", () => probe.close(() => ok(true)));
+  });
+}
+
+/**
+ * This chat's port held by this chat's previous server (Claude Code restarted, or reloaded the plugin,
+ * and the old process stayed): it is asked to save and stop, and this one takes the port. Any other
+ * listener (another chat, another program) is left alone. True when the port is free afterwards.
+ */
+export async function takeOver(port, chat, { wait = 3000 } = {}) {
+  if (await portFree(port)) return true;
+  let who;
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/api/whoami`, { signal: AbortSignal.timeout(1000) });
+    who = await r.json();
+  } catch {
+    return false;
+  }
+  if (who?.app !== "schemes" || who.chat !== chat || who.pid === process.pid) return false;
+  try {
+    await fetch(`http://127.0.0.1:${port}/api/shutdown`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat }), signal: AbortSignal.timeout(1000),
+    });
+  } catch {
+    // it may close before it answers
+  }
+  for (const end = Date.now() + wait; Date.now() < end; await sleep(100)) if (await portFree(port)) return true;
+  return false;
+}
+
 const pngOf = (data) => (typeof data === "string" ? Buffer.from(data.replace(/^data:image\/png;base64,/, ""), "base64") : undefined);
 
 export class WebServer {
@@ -47,6 +99,9 @@ export class WebServer {
     this.clients = new Set();
     this.dir = webDir();
     this.port = 0;
+    this.boot = randomUUID(); // this process: a page that reconnects tells a restart from a lost connection
+    /** @type {null | (() => void)} stops this process (main.mjs): asked by this chat's next server */
+    this.onShutdown = null;
     session.on("state", () => this.send("state", {}));
     session.on("doc", (info) => this.send("doc", info));
     session.on("focus", (tab) => this.send("focus", { tab }));
@@ -57,7 +112,8 @@ export class WebServer {
     return `http://127.0.0.1:${this.port}/`;
   }
 
-  async start(preferred = 47931, tries = 10) {
+  /** Listens on `preferred`, else on the first free of `tries` ports from `first`, else on any port. */
+  async start(preferred = 47931, tries = 10, first = preferred) {
     const server = createServer((req, res) => {
       this.handle(req, res).catch((e) => {
         if (!res.headersSent) json(res, 500, { error: String(e?.message ?? e) });
@@ -69,8 +125,8 @@ export class WebServer {
         server.once("error", () => ok(false));
         server.listen(port, "127.0.0.1", () => ok(true));
       });
-    let bound = false;
-    for (let i = 0; i < tries && !bound; i++) bound = await listen(preferred + i);
+    let bound = await listen(preferred);
+    for (let i = 0; i < tries && !bound; i++) if (first + i !== preferred) bound = await listen(first + i);
     if (!bound) bound = await listen(0);
     if (!bound) throw new Error("nessuna porta libera per l'editor");
     this.server = server;
@@ -83,7 +139,11 @@ export class WebServer {
   stop() {
     clearInterval(this.pinger);
     for (const c of this.clients) c.end();
-    return new Promise((ok) => (this.server ? this.server.close(() => ok()) : ok()));
+    if (!this.server) return Promise.resolve();
+    return new Promise((ok) => {
+      this.server.close(() => ok());
+      this.server.closeAllConnections?.(); // the pages' kept-alive connections would hold it open
+    });
   }
 
   send(event, data) {
@@ -126,18 +186,22 @@ export class WebServer {
     return {
       identity: { label: s.name(), port: this.port, version: VERSION },
       root: s.root ? s.root.replace(/\\/g, "/") : null,
-      tabs: s.tabs.map((t) => ({ id: t.id, name: t.doc.name, type: t.doc.type, file: t.file, path: t.file ? s.display(t.file) : null, dirty: t.dirty, stale: !!t.stale, version: t.version })),
+      tabs: s.tabs.map((t) => ({ id: t.id, name: t.doc.name, type: t.doc.type, file: t.file, path: t.file ? s.display(t.file) : null, dirty: t.dirty, stale: !!t.stale, example: !!t.example, version: t.version })),
       active: s.active ?? null,
       types: Object.values(TYPES).map((t) => ({ type: t.TYPE, title: t.TITLE })),
     };
   }
 
   async handle(req, res) {
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
     const no = this.refused(req);
     if (no) return json(res, no.status, { error: no.error });
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
     const path = url.pathname;
     const s = this.session;
+    // the folder the page's links are relative to: the project folder, or the examples folder when the
+    // request comes from an example's tab (the page names its active tab in this header)
+    const base = s.baseOf(String(req.headers["x-schemes-tab"] ?? "")) ?? undefined;
 
     if (req.method === "GET" && path === "/api/events") {
       res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
@@ -169,9 +233,9 @@ export class WebServer {
     // a form linked to a relational scheme: the relational schemes of the project folder (open ones too)
     if (req.method === "GET" && path === "/api/relational") {
       const out = [];
-      for (const f of s.files()) {
+      for (const f of s.files(undefined, base)) {
         try {
-          if (s.readScheme(f).doc.type === "relational") out.push({ file: s.display(f), name: s.readScheme(f).doc.name });
+          if (s.readScheme(f).doc.type === "relational") out.push({ file: s.display(f, base), name: s.readScheme(f).doc.name });
         } catch {
           // not a scheme that can be read: not listed
         }
@@ -182,10 +246,10 @@ export class WebServer {
     if (req.method === "GET" && path === "/api/schemes") {
       const type = String(url.searchParams.get("type") ?? "");
       const out = [];
-      for (const f of s.files()) {
+      for (const f of s.files(undefined, base)) {
         try {
           const { doc } = s.readScheme(f);
-          if (!type || doc.type === type) out.push({ file: s.display(f), name: doc.name, type: doc.type });
+          if (!type || doc.type === type) out.push({ file: s.display(f, base), name: doc.name, type: doc.type });
         } catch {
           // not a scheme that can be read: not listed
         }
@@ -197,9 +261,9 @@ export class WebServer {
     if (req.method === "GET" && path === "/api/scheme") {
       const file = String(url.searchParams.get("file") ?? "");
       try {
-        if (!s.linked(file)) throw Object.assign(new Error(`file non raggiungibile: ${file}`), { status: 404 });
-        const { file: abs, doc } = s.readScheme(file);
-        return json(res, 200, { doc, file: s.display(abs) });
+        if (!s.linked(file, base)) throw Object.assign(new Error(`file non raggiungibile: ${file}`), { status: 404 });
+        const { file: abs, doc } = s.readScheme(file, base);
+        return json(res, 200, { doc, file: s.display(abs, base) });
       } catch (e) {
         return json(res, e.status ?? 404, { error: e.message });
       }
@@ -209,8 +273,8 @@ export class WebServer {
     if (req.method === "GET" && path === "/api/entities") {
       const file = String(url.searchParams.get("file") ?? "");
       try {
-        if (!s.linked(file)) throw Object.assign(new Error(`file non raggiungibile: ${file}`), { status: 404 });
-        const { doc } = s.readScheme(file);
+        if (!s.linked(file, base)) throw Object.assign(new Error(`file non raggiungibile: ${file}`), { status: 404 });
+        const { doc } = s.readScheme(file, base);
         if (doc.type !== "relational") throw Object.assign(new Error(`${file} non è uno schema relational`), { status: 400 });
         const sc = doc.schema;
         const entityIds = new Set(sc.entities.map((e) => e.id));
@@ -232,7 +296,7 @@ export class WebServer {
       }
     }
     if (req.method === "GET" && path === "/api/whoami") {
-      return json(res, 200, { app: "schemes", label: s.name(), port: this.port, root: s.root ?? null, active: s.active ?? null, viewers: s.viewers });
+      return json(res, 200, { app: "schemes", label: s.name(), port: this.port, root: s.root ?? null, active: s.active ?? null, viewers: s.viewers, chat: s.chat, pid: process.pid, boot: this.boot });
     }
     if (req.method === "POST" && path.startsWith("/api/")) {
       const data = await body(req);
@@ -242,14 +306,19 @@ export class WebServer {
             // from the Open menu: only files inside the project folder
             const root = s.requireRoot();
             const abs = resolve(root, String(data.file ?? ""));
-            if (!within(root, abs)) throw new Error("il file deve stare nella cartella del progetto");
+            if (!inside(root, abs)) throw new Error("il file deve stare nella cartella del progetto");
             const tab = s.open(abs);
+            return json(res, 200, { ok: true, tab: tab.id });
+          }
+          case "/api/open-example": {
+            // the Examples page of the Docs tab: a scheme of the plugin's examples folder, by name (never saved)
+            const tab = s.openExample(String(data.name ?? ""));
             return json(res, 200, { ok: true, tab: tab.id });
           }
           case "/api/open-linked": {
             // a scheme linked from another (a flowchart's subprocess): relative to the project folder, or absolute
             // only a .schema file that is there, never a network path (see Session.linked)
-            const file = s.linked(String(data.file ?? ""));
+            const file = s.linked(String(data.file ?? ""), base);
             if (!file) throw new Error(`schema non trovato: ${String(data.file ?? "")} (solo file .schema sul computer, non percorsi di rete)`);
             const tab = s.open(file);
             return json(res, 200, { ok: true, tab: tab.id });
@@ -259,7 +328,7 @@ export class WebServer {
             const files = Array.isArray(data.files) ? data.files.slice(0, 500).map(String) : [];
             const out = {};
             // only .schema files, never a network path (see Session.linked)
-            for (const f of files) out[f] = !!s.linked(f);
+            for (const f of files) out[f] = !!s.linked(f, base);
             return json(res, 200, { ok: true, exists: out });
           }
           case "/api/new": {
@@ -298,6 +367,13 @@ export class WebServer {
             const r = s.importLegend(String(data.tab), String(data.file ?? ""));
             return json(res, 200, { ok: true, colors: r.colors, icons: r.icons, described: r.described, from: s.display(r.from) });
           }
+          case "/api/shutdown": {
+            // this chat's next server takes the port: this one saves what it holds and stops
+            if (String(data.chat ?? "") !== s.chat || !this.onShutdown) return json(res, 403, { error: "non è il server di questa chat" });
+            json(res, 200, { ok: true });
+            setImmediate(() => this.onShutdown());
+            return;
+          }
           case "/api/selection":
             s.setSelection(String(data.tab), data.selection);
             return json(res, 200, { ok: true });
@@ -306,14 +382,19 @@ export class WebServer {
             return json(res, 200, { ok: true });
         }
       } catch (e) {
-        return json(res, e.status ?? 400, { error: e.message, exists: e.exists === true || undefined });
+        return json(res, e.status ?? 400, { error: e.message, exists: e.exists === true || undefined, example: e.example === true || undefined });
       }
       return json(res, 404, { error: "unknown endpoint" });
     }
     if (req.method === "GET") {
+      if (path === "/favicon.ico") {
+        res.writeHead(302, { location: "/favicon.svg" });
+        res.end();
+        return;
+      }
       const rel = path === "/" ? "index.html" : decodeURIComponent(path.slice(1));
       const file = resolve(this.dir, normalize(rel));
-      if (!within(this.dir, file) || !existsSync(file) || statSync(file).isDirectory()) {
+      if (!inside(this.dir, file) || !existsSync(file) || statSync(file).isDirectory()) {
         res.writeHead(404);
         res.end("not found");
         return;

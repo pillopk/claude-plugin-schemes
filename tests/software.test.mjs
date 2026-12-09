@@ -219,7 +219,7 @@ test("tools: a software scheme opened, edited, read and saved", () => {
   run("schemes_project", { folder: join(dir, "p"), create: true });
   assert.match(run("schemes_open", { new: true, type: "software", name: "shop" }), /Nuovo schema shop/);
   run("schemes_edit", { ops: [{ op: "node", kind: "api", x: 0, y: 0 }, { op: "node", kind: "database", x: 10, y: 0 }, { op: "link", from: "node-1", to: "node-2", label: "SQL" }] });
-  assert.match(run("schemes_read"), /tipo Software \(software\)/);
+  assert.match(run("schemes_read"), /tipo Architecture \(software\)/);
   assert.match(run("schemes_save"), /shop\.schema/);
   assert.equal(JSON.parse(readFileSync(join(dir, "p", "shop.schema"), "utf8")).schema.links[0].label, "SQL");
   assert.match(defs.find((d) => d.name === "schemes_edit").description, /op:"group"/);

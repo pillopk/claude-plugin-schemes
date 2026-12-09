@@ -24,7 +24,7 @@ const SHOTS = [
   ["master-data.schema", "relational-detail", 1600, 900, 3],
   ["application.schema", "wireframe", 1600, 900, 0],
   ["application-form-3.schema", "wireframe-form", 1600, 900, 0],
-  ["website.schema", "software", 1600, 900, 0],
+  ["website.schema", "architecture", 1600, 900, 0],
 ];
 
 if (typeof WebSocket === "undefined") {

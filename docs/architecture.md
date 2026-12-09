@@ -1,10 +1,10 @@
-# Software
+# Architecture
 
-[← Schemes](../README.md) · [Grid](grid.md) · [Relational](relational.md) · [Flowchart](flowchart.md) · [Wireframe](wireframe.md) · [Software](software.md)
+[← Schemes](../README.md) · [Grid](grid.md) · [Relational](relational.md) · [Flowchart](flowchart.md) · [Wireframe](wireframe.md) · [Architecture](architecture.md)
 
-The architecture of an application: services and application parts with an icon and a shape, connected by links and grouped. Type in the file: `software`.
+The architecture of an application: services and application parts with an icon and a shape, connected by links and grouped. Type in the file: `software` (the scheme's old name; `architecture` works too in `schemes_open`).
 
-![The example `examples/website.schema`](images/software.png)
+![The example `examples/website.schema`](images/architecture.png)
 
 *The example `examples/website.schema`: the layers of a classic website, from the browser to the database and the storage, in three groups.*
 

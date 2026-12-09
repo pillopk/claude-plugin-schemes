@@ -16,7 +16,7 @@ A `.schema` file is a JSON document (UTF-8). The outer part is the same for all 
 | Field | Meaning |
 |---|---|
 | `name` | scheme name, equal to the file name without extension (updated on save) |
-| `type` | scheme type: `grid`, `relational`, `flow`, `interface` (the Wireframe) or `software` |
+| `type` | scheme type: `grid`, `relational`, `flow`, `interface` (the Wireframe) or `software` (the Architecture) |
 | `version` | format version (currently `1`); the plugin rejects files of a newer version |
 | `created`, `modified` | ISO 8601 dates of creation and last modification |
 | `ai` | optional: the AI notes, a text written only by Claude (tool `schemes_ai`) that the editor shows read-only in the AI tab; the server ignores changes coming from the editor |
@@ -150,7 +150,7 @@ The layout of a screen, divided into columns and rows.
 - **styles** (only in the root of the scheme): the text styles, `{ id: "style-N", name, kind: "text", size, align, valign }`. A text with `style` is linked to the style and has its values (also written in the text): changing the size or alignment of a linked text changes the style and all linked texts. A link to a style that no longer exists is removed (the text keeps its values); when a style is deleted the texts keep the values.
 - **repeat** (optional): makes the region a **repeater**, always `"flow"`. `{ by, count, height }`: with `by: "count"` (default) the content is divided vertically into `count` equal items (1–200, default 3); with `by: "height"` the items are `height` px high (at least 8, default 120) and as many are shown as fit, the last one cut. Both values stay in the file. The `columns`, `rows`, `regions` and `contents` of the repeater are those of the **first item** (the % sizes refer to the item); the other items are copies of it.
 
-## Type `software` (Software)
+## Type `software` (Architecture)
 
 The architecture of an application: objects on a grid connected by links and grouped.
 

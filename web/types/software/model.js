@@ -25,8 +25,9 @@
 
 import { DASH_HELP, dashOf, dashText, setDash } from "../../linestyle.js";
 
-export const TYPE = "software";
-export const TITLE = "Software";
+export const TYPE = "software"; // the type written in the files (the scheme's old name)
+export const TITLE = "Architecture";
+export const NAME = "architecture"; // new ones: architecture-1, architecture-2…
 /** The lists whose items have a height `h` the editor measures (a new measure alone is not a change). */
 export const MEASURED = ["nodes"];
 
@@ -926,7 +927,7 @@ export function copyArea(s, area, dx, dy) {
 
 // ------------------------------------------------------------------ MCP edits
 
-export const OPS_HELP = `Schema software (architettura di un'applicazione). Coordinate intere: x verso destra, y verso il basso. Un oggetto (node) è un riquadro agganciato alla griglia: angolo in alto a sinistra sulla cella (x, y), largo w celle (default ${NODE_W}, minimo ${MIN_W}), alto quanto il testo; ha un'icona facoltativa a sinistra e il testo a destra.
+export const OPS_HELP = `Schema architecture (nei file tipo software: architettura di un'applicazione). Coordinate intere: x verso destra, y verso il basso. Un oggetto (node) è un riquadro agganciato alla griglia: angolo in alto a sinistra sulla cella (x, y), largo w celle (default ${NODE_W}, minimo ${MIN_W}), alto quanto il testo; ha un'icona facoltativa a sinistra e il testo a destra.
 Tipi (kind) — servizi: ${SERVICES.map((k) => `${k[0]} (${k[1]})`).join(", ")}; parti dell'applicativo: ${APPLICATION.map((k) => `${k[0]} (${k[1]})`).join(", ")}. Il tipo dà icona, forma e colore di default.
 Forme (shape): ${SHAPES.map((x) => `${x} (${SHAPE_NAMES[x]})`).join(", ")}. size = dimensione del carattere in px (${MIN_SIZE}-${MAX_SIZE}, default ${TEXT_SIZE}). icon = nome di un'icona Bootstrap (schemes_icons) o null.
 Legenda: ogni combinazione di colore + size + icona + forma è una voce (service-N per i servizi e application-N per le parti dell'applicativo di default, con descrizione modificabile); cambiando la voce cambiano tutti i suoi oggetti.

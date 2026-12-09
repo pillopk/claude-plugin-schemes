@@ -1,0 +1,92 @@
+<h1>Wireframe</h1>
+<p class="lead">The layout of a screen, or of a page of a website, divided into columns and rows, with regions, repeaters, media, texts and forms. The parts every scheme shares are on the <a data-help="home">Home</a> page.</p>
+
+<h2>Fixed or Flow</h2>
+<p>A new wireframe asks at once what it is, and the choice is required:</p>
+<ul>
+  <li><b>Fixed</b>: a finished screen of exactly its format (16:9, 9:16, 4:3, 1:1). Nothing scrolls; columns and rows always fill the screen together. For an application window, a dialog, an app view.</li>
+  <li><b>Flow</b>: a page that scrolls, like a website. It has a width instead of a format, and its height is the sum of its rows, each with its own height in px.</li>
+</ul>
+
+<h2>The toolbar at the top left</h2>
+<table>
+  <tr><th>Button</th><th>What it does</th></tr>
+  <tr><td><span class="ico" data-bi="floppy"></span>Save <kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Asks to confirm the name, then writes the file. If a file with that name exists, it asks whether to overwrite it.</td></tr>
+  <tr><td><span class="ico" data-bi="file-earmark-image"></span>Export image <kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>An image of the screen at its real size, downloaded by the browser: the name and the format (<b>PNG</b>, or <b>SVG</b>, sharp at any size). The screen keeps its dark color and is transparent around it. A Flow page is exported whole, with a dashed line where the screen ends.</td></tr>
+</table>
+<p>There is no Import legend nor Select and move in a wireframe.</p>
+
+<h2>The toolbar at the top right</h2>
+<table>
+  <tr><th>Part</th><th>What it does</th></tr>
+  <tr><td>Formats (Fixed)</td><td>9:16, 16:9, 4:3, 1:1: the size of the screen.</td></tr>
+  <tr><td>Widths (Flow)</td><td>Xs, Sm, Md, Lg, Xl, XXL, HD: the width of the page (the tooltip says the px, from 375 to 1920).</td></tr>
+  <tr><td><span class="ico" data-bi="arrows-vertical"></span>Scrollbar (Flow)</td><td>Shows an orange scrollbar next to the rows: drag its thumb to see which part of the page fits on the screen.</td></tr>
+</table>
+
+<h2>Zoom and view</h2>
+<ul>
+  <li>The zoom: 100% is the screen at its real size, and it goes from 5% to 400%. A click on the number shows the usual sizes, a double click goes to 100%.</li>
+  <li>The fits of the zoom bar work on the screen (or on the region drilled into). A Flow page opens fitted to its width, with its top in view.</li>
+  <li>Dragging on empty space moves the view (with the right or middle button too). There is no Select and move.</li>
+</ul>
+
+<h2>Columns and rows</h2>
+<p>The <b>columns</b> bar at the top and the <b>rows</b> bar on the left, blue for sizes in % and peach for sizes in px.</p>
+<table>
+  <tr><th>Action</th><th>What it does</th></tr>
+  <tr><td>Hover over a bar</td><td>A dashed line with the two sizes that would result.</td></tr>
+  <tr><td>Click on a bar</td><td>Cuts the column or row in two there (whole % or 10 px; <kbd>Shift</kbd>: exact).</td></tr>
+  <tr><td>Drag a divider</td><td>The two neighbors change, their sum stays.</td></tr>
+  <tr><td>Click on a divider</td><td>A dialog with a small drawing of the space and the two sizes: type the one you want, the other takes the rest; a click on the other box sets that one instead.</td></tr>
+  <tr><td>Hover over a size</td><td><b>px / %</b> switches the unit keeping the size; <span class="ico" data-bi="trash3"></span>deletes it (its space goes to a neighbor).</td></tr>
+</table>
+<p>In a <b>Flow</b> page the rows are in px only: <b>+</b> under the bar adds a row of 240 px, dragging the bottom border of a row changes only that row (the page grows or shrinks), a click on its size types it. Hovering over a size also shows <span class="ico" data-bi="layers"></span>section: the row holds another wireframe of the folder, read only (to compose a site from reusable sections); on a section row: open, unlink, delete.</p>
+
+<h2>The bottom bar</h2>
+<p>Each tool is dragged over the cells (the crossings of columns and rows) it should take. After placing, the tool turns off; <kbd>Ctrl</kbd> keeps it. A right click puts it down.</p>
+<table>
+  <tr><th>Tool</th><th>What it places</th></tr>
+  <tr><td><span class="ico" data-bi="bounding-box-circles"></span>Region <kbd>R</kbd></td><td>A named zone (header, menu, content…) with its own columns, rows and regions inside.</td></tr>
+  <tr><td><span class="ico" data-bi="view-stacked"></span>Repeater <kbd>P</kbd></td><td>A region whose content repeats vertically: a list, a grid of cards. A number of items, or a height per item; or one item per page of a body container (a menu).</td></tr>
+  <tr><td><span class="ico" data-bi="image"></span>Media <kbd>M</kbd></td><td>The place of an image or a video.</td></tr>
+  <tr><td><span class="ico" data-bi="fonts"></span>Text <kbd>T</kbd></td><td>A text with its size (rem or px) and alignments.</td></tr>
+  <tr><td><span class="ico" data-bi="ui-checks-grid"></span>Form <kbd>O</kbd></td><td>Fields in a grid, written by hand or taken from an entity of a Relational scheme.</td></tr>
+</table>
+<p>Media, texts and forms dropped over a region go inside the innermost region under the drag.</p>
+
+<h2>Mouse and keys</h2>
+<table>
+  <tr><th>Action</th><th>What it does</th></tr>
+  <tr><td>Drag with the left button on empty space</td><td>Moves the view.</td></tr>
+  <tr><td>Double click on a region</td><td>Drilldown into it.</td></tr>
+  <tr><td>Double click on a content</td><td>Its properties.</td></tr>
+  <tr><td>Right click with no tool and nothing being edited</td><td>Up one level of drilldown.</td></tr>
+  <tr><td><kbd>Ctrl</kbd> while placing</td><td>Keeps the tool picked.</td></tr>
+  <tr><td><kbd>Shift</kbd></td><td>While cutting or dragging: exact sizes, no rounding; while editing an absolute region: steps of 1 px instead of 8.</td></tr>
+  <tr><td>Pin <span class="ico" data-bi="pin-fill"></span></td><td>A linked form or a body container with pages has a small dot with a pin at its top right.</td></tr>
+  <tr><td>Keys</td><td><kbd>R</kbd> region, <kbd>P</kbd> repeater, <kbd>M</kbd> media, <kbd>T</kbd> text, <kbd>O</kbd> form, <kbd>Esc</kbd> back to the screen from a drilldown.</td></tr>
+</table>
+
+<h2>Regions and contents</h2>
+<table>
+  <tr><th>Action</th><th>What it does</th></tr>
+  <tr><td>Hover over a region</td><td><span class="ico" data-bi="arrows-move"></span>edit (handles; on release it fits the cells), <span class="ico" data-bi="pencil"></span>properties, the pin (<b>Flow</b>: on the cells; <b>Absolute</b>: free position and size in px), <span class="ico" data-bi="trash3"></span>delete, and the drilldown.</td></tr>
+  <tr><td>Drilldown (its button, or a double click)</td><td>Zooms into the region: the bars now divide its inside, where you place more regions and contents. The path at the top left goes back to any level; a right click goes up one level, <kbd>Esc</kbd> back to the screen.</td></tr>
+  <tr><td>Properties</td><td>A dialog next to the canvas: name, color, margin (or X Y W H when absolute), padding; you see each change at once, Cancel puts it back.</td></tr>
+  <tr><td>Hover over a content</td><td>Edit, properties (a double click too) and delete.</td></tr>
+  <tr><td><b>Body Container</b></td><td>A switch in the dialog of an empty region: the region holds <b>pages</b>, other wireframes of the folder, one shown at a time in preview.</td></tr>
+  <tr><td><b>Data</b> of a form</td><td>Its fields in the right column: <b>Local</b> (label, text and type of each field) or <b>Linked</b> (a Relational scheme and an entity).</td></tr>
+</table>
+
+<h2>The right column</h2>
+<h3>Tree</h3>
+<ul>
+  <li>In place of a legend: one tree with regions and contents, as they sit inside each other.</li>
+  <li>A region: its colored icon opens its properties, its name drills down into it. A content: its icon and name open its properties. <span class="ico" data-bi="trash3"></span>deletes. Hovering over a row highlights the element.</li>
+  <li>The column also shows, in place of the tree, the pages of a body container and the data of a form (← Tree to go back).</li>
+</ul>
+<h3>Styles</h3>
+<p>Only when there are text styles (<b>Save as style</b> in a text's dialog). A click on a style edits it, and all its texts with it; a click on its icon picks the Text tool with that style (a click on an existing text gives it the style).</p>
+<h3>Description and AI</h3>
+<p><b>Description</b>: what the screen is and what Claude should do with it, with the links to other files below. <b>AI</b>: the notes Claude keeps on the scheme, read only. More on the <a data-help="home">Home</a> page.</p>

@@ -1,0 +1,69 @@
+<h1>Architecture</h1>
+<p class="lead">The architecture of an application: services and application parts, each with an icon and a shape, connected by links and grouped. The parts every scheme shares are on the <a data-help="home">Home</a> page.</p>
+
+<h2>The toolbar at the top left</h2>
+<table>
+  <tr><th>Button</th><th>What it does</th></tr>
+  <tr><td><span class="ico" data-bi="floppy"></span>Save <kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Asks to confirm the name, then writes the file. If a file with that name exists, it asks whether to overwrite it.</td></tr>
+  <tr><td><span class="ico" data-bi="file-earmark-image"></span>Export image <kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>An image of the scheme, downloaded by the browser: the name, the format (<b>PNG</b>, or <b>SVG</b>, sharp at any size), the background (<b>Transparent</b>, <b>White</b> or <b>Black</b>) and the pixels of a cell. The editor's grid is never in the image.</td></tr>
+  <tr><td><span class="ico" data-bi="journal-arrow-down"></span>Import legend</td><td>Takes the legend of another scheme of the folder (its colors and icons, with their descriptions), not its content.</td></tr>
+  <tr><td><span class="ico" data-bi="arrows-move"></span>Select and move <kbd>S</kbd></td><td>Drag an area on the grid. In its center: <span class="ico" data-bi="arrows-move"></span>moves the objects fully inside it, with their links and groups, <span class="ico" data-bi="copy"></span>drags a copy of them; the red bin deletes them, after a question. A right click removes the area, a second one turns the tool off.</td></tr>
+</table>
+
+
+<h2>Creating objects</h2>
+<ul>
+  <li>From the <b>Stencil</b> tab of the right column: drag a type onto the grid, or click it and then click on the grid. The Stencil stays shown, to place more.</li>
+  <li>From the bottom bar, or from the image of a legend entry: an object with that look.</li>
+  <li>A double click on empty space places a Generic object. The text is ready to be typed.</li>
+  <li>With a placement tool the object's ghost follows the mouse, where the click will put it. After placing the tool turns off; <kbd>Ctrl</kbd> keeps it.</li>
+</ul>
+
+<h2>The bottom bar</h2>
+<table>
+  <tr><th>Tool</th><th>How it works</th></tr>
+  <tr><td>Latest styles <kbd>O</kbd></td><td>Up to five buttons with the last looks you placed (type, color, font, icon and shape), the most recent on the left: the bar grows to the left. <kbd>O</kbd> picks the most recent.</td></tr>
+  <tr><td><span class="ico" data-bi="bounding-box-circles"></span>Group <kbd>G</kbd></td><td>Drag an area: a dialog asks for name, color and padding, and the group takes the objects (and groups) fully inside.</td></tr>
+</table>
+
+<h2>Objects</h2>
+<ul>
+  <li>A box on the grid with an optional icon on the left and the text on the right; only its width changes (at least 3 cells), the height follows the text.</li>
+  <li>Hover: <span class="ico" data-bi="arrows-move"></span>edit (text, move, width; a double click too), <span class="ico" data-bi="pencil"></span>properties (text, type, font size, shape, icon, color, with a preview), <span class="ico" data-bi="link-45deg"></span>Links, <span class="ico" data-bi="trash3"></span>delete with its links.</li>
+  <li>The type (Database, Queue, API, Web site…) gives the default icon, shape and color: orange for services, blue for the application.</li>
+</ul>
+
+<h2>Links</h2>
+<ul>
+  <li>Hover over an object or a group: four dots on its sides. Drag one onto another object or group. An object inside a group wins over the group; to reach the group that holds the starting object, drop on its name tab.</li>
+  <li>The dialog: a description (at the center of the link), the arrows at the start and at the end, <b>Badge</b> (the description in a badge of the link's color), the color and the line style.</li>
+  <li>Hover over a link: edit (a double click too) and delete.</li>
+</ul>
+
+<h2>Groups</h2>
+<p>A dashed rectangle around objects and groups, with its name on a tab, which follows them. Hover: edit (name, color, padding), move or copy, delete: <b>Delete all</b> takes what it holds with it, <b>Only the group</b> leaves it. A double click on the name selects the whole rectangle: <span class="ico" data-bi="arrows-move"></span>moves it, <span class="ico" data-bi="copy"></span>copies it with its objects and links.</p>
+
+<h2>Mouse and keys</h2>
+<table>
+  <tr><th>Action</th><th>What it does</th></tr>
+  <tr><td>Drag with the left button on empty space</td><td>With no tool picked, draws the Select area directly (the tool turns on only if the area holds something).</td></tr>
+  <tr><td>Double click on empty space</td><td>A Generic object there, ready to type.</td></tr>
+  <tr><td>Double click on an object, a link or a group's name</td><td>Edits it (the group: selects the whole rectangle to move or copy it).</td></tr>
+  <tr><td><kbd>Ctrl</kbd> while placing</td><td>Keeps the placement tool picked.</td></tr>
+  <tr><td>Pin <span class="ico" data-bi="pin-fill"></span></td><td>An object, link or group with Links has a small dot with a pin at its top right.</td></tr>
+  <tr><td>Zoom</td><td>100% is a cell of 32 px; it goes from 25% to 400%. A click on the number shows the usual sizes.</td></tr>
+  <tr><td>Keys</td><td><kbd>O</kbd> the latest style, <kbd>G</kbd> group, <kbd>S</kbd> Select and move.</td></tr>
+</table>
+
+<h2>The right column</h2>
+<h3>Legend</h3>
+<ul>
+  <li>One entry per look (color, font size, icon, shape), named <code>service-N</code> or <code>application-N</code>: objects of the same entry are "of the same kind". A click on the name edits the entry, and all its objects change.</li>
+  <li>A click on the image picks the tool that places objects with that look (or drag it onto the grid). Hovering over an entry highlights its objects; <span class="ico" data-bi="trash3"></span>deletes it (and its objects, after a question).</li>
+</ul>
+<h3>Stencil</h3>
+<p>The object types in two sections, <b>Services</b> and <b>Application</b>, to drag onto the grid.</p>
+<h3>Links of an element</h3>
+<p>The <b>Links</b> button of an object, link or group shows in this column the documents linked to it (← Legend to go back): name, file, <b>open</b>, <b>remove</b>, and a drop-down with the schemes of the folder to add one. A file that can't be found is marked in red.</p>
+<h3>Description and AI</h3>
+<p><b>Description</b>: what the architecture is and what Claude should do with it, with the links to other files below. <b>AI</b>: the notes Claude keeps on the scheme, read only. More on the <a data-help="home">Home</a> page.</p>

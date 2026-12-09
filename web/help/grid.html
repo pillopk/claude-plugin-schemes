@@ -1,0 +1,49 @@
+<h1>Grid</h1>
+<p class="lead">A grid of colored cells, icons, rectangles, lines and texts: a floor plan, a map, a board, anything easier to draw than to describe. The parts every scheme shares are on the <a data-help="home">Home</a> page.</p>
+
+<h2>The toolbar at the top left</h2>
+<table>
+  <tr><th>Button</th><th>What it does</th></tr>
+  <tr><td><span class="ico" data-bi="floppy"></span>Save <kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Asks to confirm the name, then writes the file. If a file with that name exists, it asks whether to overwrite it.</td></tr>
+  <tr><td><span class="ico" data-bi="file-earmark-image"></span>Export image <kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>An image of the scheme, downloaded by the browser: the name, the format (<b>PNG</b>, or <b>SVG</b>, sharp at any size), the background (<b>Transparent</b>, <b>White</b> or <b>Black</b>) and the pixels of a cell. A checkbox, off at first, adds the names of rectangles and lines; texts are always there. The editor's grid is never in the image.</td></tr>
+  <tr><td><span class="ico" data-bi="journal-arrow-down"></span>Import legend</td><td>Takes the legend of another scheme of the folder (its colors and icons, with their descriptions), not its content.</td></tr>
+  <tr><td><span class="ico" data-bi="arrows-move"></span>Select and move <kbd>S</kbd></td><td>Drag an area on the grid. In its center two icons: <span class="ico" data-bi="arrows-move"></span>moves the area with everything fully inside it (cells, icons, rectangles, lines, texts), <span class="ico" data-bi="copy"></span>drags a copy of it; moved cells replace those where they land, as in a spreadsheet. The red bin deletes the content, after a question. A right click removes the area, a second one turns the tool off.</td></tr>
+</table>
+
+
+<h2>The bottom bar</h2>
+<table>
+  <tr><th>Tool</th><th>How it works</th></tr>
+  <tr><td><span class="ico">■</span>Color <kbd>C</kbd></td><td>Picks a color (the panel: picker, hexadecimal code, the colors of the scheme, the preset colors), then a click or a drag colors cells. <kbd>Ctrl</kbd>+drag: an empty rectangle; <kbd>Shift</kbd>+drag: a filled one; <kbd>Alt</kbd>: erases.</td></tr>
+  <tr><td><span class="ico" data-bi="star"></span>Icon <kbd>I</kbd></td><td>Picks a Bootstrap icon (search by name), then you paint with it like with the color. A cell has at most one color and one icon.</td></tr>
+  <tr><td><span class="ico" data-bi="bounding-box"></span>Rectangle <kbd>R</kbd></td><td>Drag between two crossings of the grid lines: the border sits on the lines. While drawing you see its size and its name (<code>rect-1</code>…).</td></tr>
+  <tr><td><span class="ico" data-bi="slash-lg"></span>Line <kbd>L</kbd></td><td>Like the rectangle, along a grid line: horizontal or vertical only.</td></tr>
+  <tr><td><span class="ico" data-bi="fonts"></span>Text <kbd>T</kbd></td><td>A click on a cell makes a text box 4 cells wide; its height follows the text.</td></tr>
+</table>
+<p>With a tool picked, the row and the column of the cell under the mouse are a little lighter, to help aligning.</p>
+
+<h2>Mouse and keys</h2>
+<table>
+  <tr><th>Action</th><th>What it does</th></tr>
+  <tr><td><kbd>Ctrl</kbd>+click or drag, no tool</td><td>The eraser: empties the cells (color and icon) it passes over.</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+drag, no tool</td><td>Empties every cell of a rectangle (red preview with its size).</td></tr>
+  <tr><td>Hover over a rectangle or a line</td><td>Its size, <span class="ico" data-bi="arrows-move"></span>edit and <span class="ico" data-bi="trash3"></span>delete; on a line also <span class="ico" data-bi="pencil"></span>: its description, color and line style (solid, dashed, dotted, dash-dot).</td></tr>
+  <tr><td>Editing a rectangle or line</td><td>Handles to resize, the icon in the center to move it. A right click, <kbd>Enter</kbd> or <kbd>Esc</kbd> ends the editing keeping the changes (<kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes them).</td></tr>
+  <tr><td>Editing a text</td><td>The icon to move it and, on the right edge, the handle for the width (at least 3 cells). On the four corners, empty circles: drag one onto a cell to draw an arrow from that corner to the cell; drag its dot to move it, drop it on the box (or use its bin) to remove it. One arrow per corner.</td></tr>
+  <tr><td>Drag with the left button on empty space</td><td>With no tool picked, draws the Select area directly (the tool turns on only if the area holds something).</td></tr>
+  <tr><td>Zoom</td><td>100% is a cell of 32 px; it goes from 25% to 400%. A click on the number shows the usual sizes.</td></tr>
+  <tr><td>Keys</td><td><kbd>C</kbd> color, <kbd>I</kbd> icon, <kbd>R</kbd> rectangle, <kbd>L</kbd> line, <kbd>T</kbd> text, <kbd>S</kbd> Select and move. The tools stay picked after drawing.</td></tr>
+</table>
+
+<h2>The right column: Legend</h2>
+<ul>
+  <li>Colors, icons, rectangles, lines and texts, in this order, each with a description you can write: it is what that color or shape means, and Claude reads it.</li>
+  <li>A click on a color or an icon picks that tool again.</li>
+  <li>Rectangles and lines with the same color and description (and line style) are one entry. A click on its shape opens the color panel: the color of the whole entry, and <b>+</b> to draw more "like these".</li>
+  <li>The four arrows (move and resize on the grid) are there for entries with one element only.</li>
+  <li>A text's description is the text itself, editable here or on the canvas.</li>
+  <li><span class="ico" data-bi="trash3"></span>deletes the entry and everything it has on the grid, after a question.</li>
+</ul>
+
+<h2>Description and AI</h2>
+<p><b>Description</b>: what the scheme is and what Claude should do with it, with the links to other files below. <b>AI</b>: the notes Claude keeps on the scheme, read only. More on the <a data-help="home">Home</a> page.</p>

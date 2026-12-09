@@ -1,10 +1,11 @@
 // The shell: the top bar (chat, one tab per scheme, New, Open), the Save toolbar, the tools, the
 // side column (Legend / Description), the link with the server (state, live document, events),
 // undo / redo and the keyboard.
+import { closeHelp, help, helpTab, hideHelp, initHelp, openHelp } from "./help.js";
 import { bi, loadIcons } from "./icons.js";
 import { numField } from "./numfield.js";
 import { iconBrowser, paletteEl, paletteState } from "./pickers.js";
-import { GridEditor, MAX_CELL, MIN_CELL, renderImage as renderGridImage } from "./types/grid/editor.js";
+import { GridEditor, renderImage as renderGridImage } from "./types/grid/editor.js";
 import { GridLegend } from "./types/grid/legend.js";
 import { RelationalEditor, renderImage as renderRelationalImage } from "./types/relational/editor.js";
 import { RelationalLegend } from "./types/relational/legend.js";
@@ -199,22 +200,38 @@ async function loadState() {
   if (!app.active || !app.tabs.some((t) => t.id === app.active)) app.active = s.active;
   $("#new-btn").disabled = !app.root;
   $("#open-btn").disabled = !app.root;
+  // the first time the editor opens with no scheme open, the guide is opened (and selected)
+  if (!app.started) {
+    app.started = true;
+    if (!app.tabs.length) openHelp();
+  }
   renderTabs();
   await show(app.active);
 }
 
 function showIdentity(id) {
   if (!id) return;
-  app.identity = id;
   const hue = (id.port * 67) % 360;
-  document.documentElement.style.setProperty("--chat", `hsl(${hue} 70% 62%)`);
+  const color = `hsl(${hue} 70% 62%)`;
+  document.documentElement.style.setProperty("--chat", color);
+  if (app.identity?.port !== id.port) {
+    const icon = $('link[rel="icon"]');
+    fetch("favicon.svg").then(async (response) => {
+      if (!response.ok) return;
+      const svg = (await response.text()).replace("#ffb347", color);
+      if (app.identity?.port === id.port) icon.href = "data:image/svg+xml," + encodeURIComponent(svg);
+    }).catch(() => {}); // Keep the static icon if the request fails.
+  }
+  app.identity = id;
   fill($("#who"), el("span", { class: "chat" }), el("span", { class: "label" }, id.label), el("span", { class: "port" }, `:${id.port}`));
   document.title = id.version ? `Schemes ${id.version}` : "Schemes";
 }
 
 async function show(id) {
   const empty = $("#empty");
-  if (!app.root) {
+  api.tab = id ?? null;
+  // an example of the plugin needs no project folder
+  if (!app.root && !isExample(id)) {
     setDoc(null);
     fill(empty, el("div", {}, bi("folder2-open", 28), el("strong", {}, "No project folder yet"), "Ask Claude to open Schemes (/schemes:open): it asks which folder to work in."));
     empty.hidden = false;
@@ -259,17 +276,18 @@ function setDoc(ds) {
 }
 
 function renderTabs() {
-  fill($("#tabs"), app.tabs.map((t) => {
+  fill($("#tabs"), help.open ? helpTab() : null, app.tabs.map((t) => {
     const ds = app.docs.get(t.id);
     const dirty = ds?.dirty ?? t.dirty;
     const status = ds?.status === "pending" || ds?.status === "error" ? ds.status : t.stale ? "stale" : dirty ? "dirty" : "saved";
-    const tip = `${t.path ?? "never saved"}${dirty ? " — unsaved changes" : ""}${t.stale ? " — the file changed on disk" : ""}`;
+    const tip = t.example ? `An example of the plugin: you can change it, it can't be saved${dirty ? " — changed" : ""}` : `${t.path ?? "never saved"}${dirty ? " — unsaved changes" : ""}${t.stale ? " — the file changed on disk" : ""}`;
     return el("div", {
-      class: `tab${t.id === app.active ? " active" : ""}${dirty ? " is-dirty" : ""}`, role: "tab", title: tip,
+      class: `tab${t.id === app.active && !help.shown ? " active" : ""}${dirty ? " is-dirty" : ""}${t.example ? " example" : ""}`, role: "tab", title: tip,
       onclick: () => activate(t.id, true),
       onauxclick: (e) => { if (e.button === 1) closeTab(t); },
     },
     el("span", { class: `dot ${status}` }),
+    t.example ? bi("lightbulb", 12) : null,
     t.name,
     el("button", { class: "x", title: "Close", onclick: (e) => { e.stopPropagation(); closeTab(t); } }, "×"));
   }));
@@ -279,10 +297,17 @@ function renderTabs() {
 /**
  * The active tab's file changed on disk while it has unsaved changes: a bar over the canvas says so,
  * with the two ways out: the file (the changes are lost) or the changes (the next save overwrites it).
+ * An example of the plugin has its own bar instead: it can be changed, not saved.
  */
 function renderStale() {
   const t = app.tabs.find((x) => x.id === app.active);
   const bar = $("#stale-bar");
+  bar.classList.toggle("example", !!t?.example);
+  if (t?.example) {
+    fill(bar, bi("lightbulb", 14), el("span", { class: "msg" }, el("b", {}, t.name), " is an example of the plugin: change it as you like, it can't be saved."));
+    bar.hidden = false;
+    return;
+  }
   if (!t?.stale) {
     bar.hidden = true;
     return fill(bar);
@@ -310,10 +335,14 @@ function renderStale() {
   bar.hidden = false;
 }
 
+/** A tab of one of the plugin's examples: changed freely, never saved. */
+const isExample = (id) => !!app.tabs.find((t) => t.id === id)?.example;
+
 async function closeTab(t) {
   const ds = app.docs.get(t.id);
   if (ds?.syncTimer) await flushSync(ds);
-  if (ds?.dirty ?? t.dirty) {
+  // an example is never saved: closing it asks nothing
+  if (!t.example && (ds?.dirty ?? t.dirty)) {
     const ok = await confirm(`Close ${t.name}?`, "It has unsaved changes: they will be lost.", "Close without saving");
     if (!ok) return;
   }
@@ -321,8 +350,9 @@ async function closeTab(t) {
 }
 
 async function activate(id, tell) {
-  if (id === app.active && editor.ds?.id === id) return;
+  if (id === app.active && editor.ds?.id === id && !help.shown) return;
   app.active = id;
+  hideHelp();
   renderTabs();
   if (tell) api.post("/api/activate", { tab: id });
   await show(id);
@@ -343,6 +373,7 @@ async function newScheme(type) {
   const r = await api.post("/api/new", { type });
   if (r.status !== 200) return toast(r.error ?? "Can't create the scheme", true);
   app.active = r.tab;
+  hideHelp();
   await loadState();
 }
 
@@ -399,7 +430,10 @@ $("#open-btn").addEventListener("click", (e) => {
   e.stopPropagation();
   fileMenu($("#open-menu"), "", null, (f) => api.post("/api/open", { file: f }).then((res) => {
     if (res.error) toast(res.error, true);
-    else app.active = res.tab;
+    else {
+      app.active = res.tab;
+      hideHelp();
+    }
   }));
 });
 
@@ -439,6 +473,7 @@ document.addEventListener("pointerdown", () => closeMenus());
 async function save() {
   const ds = editor.ds;
   if (!ds) return;
+  if (isExample(ds.id)) return toast("Examples can't be saved: start a scheme of your own with + New");
   if (ds.syncTimer) await flushSync(ds);
   const input = el("input", { type: "text", value: ds.doc.name, spellcheck: "false", autocomplete: "off" });
   const where = el("div", { class: "where" });
@@ -667,7 +702,9 @@ function renderTools() {
     onclick: (e) => { e.stopPropagation(); onclick(); },
   }, bi(icon, 15));
   fill($("#file-bar"), el("div", { class: "group" },
-    fileButton("Save (Ctrl+S)", "floppy", () => { closeMenus(); save(); }),
+    editor.ds && isExample(editor.ds.id)
+      ? el("button", { type: "button", title: "Examples can't be saved", disabled: true }, bi("floppy", 15))
+      : fileButton("Save (Ctrl+S)", "floppy", () => { closeMenus(); save(); }),
     fileButton("Export image: PNG or SVG (Ctrl+E)", "file-earmark-image", () => { closeMenus(); exportImage(); }),
     editor.legendImport === false ? null : fileButton("Import the legend of another scheme (its colors and icons, with their descriptions)", "journal-arrow-down", () => importLegend())),
   // the select and move tool, the same in every kind of scheme
@@ -677,20 +714,20 @@ function renderTools() {
   fill($("#tool-bar"), tools?.length ? el("div", { class: "group" }, tools) : null);
   // a bar whose buttons grow in number keeps its right end still: it grows to the left
   $("#tool-bar").classList.toggle("grow-left", !!(has && editor.toolBarGrowsLeft));
-  // the fits, apart, left of the zoom: only the height or only the width (editors with `fitAxis`), and all of it
+  // the zoom bar is the same in every scheme: the fits, apart, left of the zoom: only the height, only
+  // the width, all of it (every editor has `fitAxis` and `fit`)
   const fits = has ? el("div", { class: "group" },
-    editor.fitAxis ? el("button", { type: "button", title: "Fit the height: all of it from top to bottom", onclick: () => editor.fitAxis("y") }, bi("arrows-vertical", 14)) : null,
-    editor.fitAxis ? el("button", { type: "button", title: "Fit the width: all of it from left to right", onclick: () => editor.fitAxis("x") }, bi("arrows", 14)) : null,
-    el("button", { type: "button", title: "Fit the content (F)", onclick: () => editor.fit() }, bi("arrows-fullscreen", 13))) : null;
+    el("button", { type: "button", title: "Fit the height: all of it from top to bottom", onclick: () => editor.fitAxis("y") }, bi("arrows-vertical", 14)),
+    el("button", { type: "button", title: "Fit the width: all of it from left to right", onclick: () => editor.fitAxis("x") }, bi("arrows", 14)),
+    el("button", { type: "button", title: "Fit all of it (F)", onclick: () => editor.fit() }, bi("arrows-fullscreen", 13))) : null;
   fill($("#zoom-bar"), fits, has ? el("div", { class: "group" },
     el("button", { type: "button", title: "Zoom out (-)", onclick: () => editor.zoomBy(0.8) }, bi("dash-lg", 14)),
     el("button", {
-      type: "button", class: `zoom-val${editor.zoomPresets ? " has-menu" : ""}`,
-      title: editor.zoomPresets ? `${editor.zoomTitle ?? "Zoom"} · click: choose · double click: 100%` : editor.zoomTitle ?? `Cell size (${MIN_CELL}-${MAX_CELL} px)`,
-      onpointerdown: (e) => { if (editor.zoomPresets) e.stopPropagation(); }, // the button toggles its own menu
-      onclick: (e) => { e.stopPropagation(); if (editor.zoomPresets) zoomMenu(); },
+      type: "button", class: "zoom-val has-menu",
+      title: `${editor.zoomTitle} · click: the usual sizes · double click: 100%`,
+      onpointerdown: (e) => e.stopPropagation(), // the button toggles its own menu
+      onclick: (e) => { e.stopPropagation(); zoomMenu(); },
       ondblclick: () => {
-        if (!editor.zoomPresets) return;
         closeMenus();
         editor.zoomTo(1);
       },
@@ -721,12 +758,12 @@ function fontBar() {
   return el("div", { class: "group" }, el("span", { class: "font-label", title }, bi("fonts", 16)), field.wrap);
 }
 
-/** The drop-up of the zoom value (editors with `zoomPresets()`): the zooms to pick, the current one marked (the fits are their own buttons). */
+/** The drop-up of the zoom value (every editor's `zoomPresets()`): the zooms to pick, the current one marked (the fits are their own buttons). */
 function zoomMenu() {
   const menu = $("#zoom-menu");
   if (!menu.hidden) return closeMenus();
   closeMenus();
-  const now = editor.ds?.view?.scale;
+  const now = editor.ds ? editor.zoomScale() : null;
   const pick = (fn) => () => {
     closeMenus();
     fn();
@@ -754,8 +791,7 @@ function gridTools() {
 
 /** The zoom as the toolbar shows it: the size of a cell, or the editor's own (a percent). */
 function zoomText(ed) {
-  if (ed.zoomLabel) return ed.ds ? ed.zoomLabel() : "";
-  return `${ed.ds?.view?.cell ?? 32}px`;
+  return ed.ds ? ed.zoomLabel() : "";
 }
 
 /** The shell follows every editor: the zoom value at each frame, the hint and the legend when an edit starts or ends. */
@@ -1119,6 +1155,11 @@ async function onRender(req) {
 
 document.addEventListener("keydown", (e) => {
   if (!$("#modal").hidden) return;
+  if (help.shown) {
+    // the guide is not a scheme: the editor's keys do nothing (nor the browser's save page)
+    if (mod(e) && (e.code === "KeyS" || e.code === "KeyE")) e.preventDefault();
+    return;
+  }
   if (mod(e) && e.code === "KeyS") {
     e.preventDefault();
     save();
@@ -1169,8 +1210,57 @@ window.addEventListener("pagehide", () => {
 
 const events = new EventSource("/api/events");
 events.addEventListener("state", () => loadState());
+
+// The connection to the server: lost (Claude Code closed or restarted the plugin, the computer slept),
+// the stream comes back by itself; then all is read again, as the events in between are lost.
+const conn = { boot: null, chat: null, lost: false, timer: null, since: 0 };
+events.addEventListener("error", () => {
+  if (conn.lost) return;
+  conn.lost = true;
+  conn.since = Date.now();
+  clearInterval(conn.timer);
+  // a reconnection within a moment shows nothing; a longer one says so, and after a while what to do
+  conn.timer = setInterval(renderConn, 1000);
+});
+events.addEventListener("open", async () => {
+  const was = conn.lost;
+  conn.lost = false;
+  clearInterval(conn.timer);
+  renderConn();
+  const who = await api.get("/api/whoami");
+  if (who.error) return;
+  const restarted = conn.boot !== null && who.boot !== conn.boot;
+  const other = conn.chat !== null && who.chat !== conn.chat;
+  conn.boot = who.boot;
+  conn.chat = who.chat;
+  if (!was) return;
+  if (restarted) {
+    // another server process: its tabs and versions are its own, nothing of ours is kept
+    for (const ds of app.docs.values()) clearTimeout(ds.syncTimer);
+    app.docs.clear();
+    if (other) toast(`This address now belongs to another chat ("${who.label}"): ask Claude for this chat's editor (/schemes:open)`, true);
+  }
+  await loadState();
+  if (!restarted) for (const ds of [...app.docs.values()]) await reloadDoc(ds);
+});
+
+function renderConn() {
+  const bar = $("#conn-bar");
+  const s = (Date.now() - conn.since) / 1000;
+  if (!conn.lost || s < 2) {
+    bar.hidden = true;
+    return fill(bar);
+  }
+  fill(bar,
+    bi("plug", 14),
+    el("span", {}, s < 15
+      ? "Not connected to the Schemes server: reconnecting…"
+      : "Not connected to the Schemes server. It stops when its Claude Code chat closes: ask Claude to open the editor again (/schemes:open)."));
+  bar.hidden = false;
+}
 events.addEventListener("focus", (e) => {
   app.active = JSON.parse(e.data).tab;
+  hideHelp();
   loadState();
 });
 events.addEventListener("doc", (e) => {
@@ -1184,6 +1274,19 @@ events.addEventListener("doc", (e) => {
   if (version > ds.version) reloadDoc(ds);
 });
 events.addEventListener("render", (e) => onRender(JSON.parse(e.data)));
+
+initHelp({
+  onChange: () => { closeMenus(); renderTabs(); },
+  // the server opens it (or brings it forward) and sends focus, which shows it and hides the guide
+  onExample: async (name) => {
+    const r = await api.post("/api/open-example", { name });
+    if (r.status !== 200) toast(r.error ?? "Can't open the example", true);
+  },
+});
+$("#docs-btn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  openHelp();
+});
 
 renderTools();
 loadState();

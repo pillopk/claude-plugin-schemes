@@ -1,5 +1,6 @@
 // The grid scheme's canvas: infinite grid, zoom 8-128 px per cell, the tools (color, icon,
 // rectangle, line, text), editing with handles, and the image for Claude.
+import { fitCells, percentZoom } from "../../fitview.js";
 import { bi, iconCursor, iconImage, iconsReady, onIconLoaded } from "../../icons.js";
 import { inkOn, newImage } from "../../image.js";
 import { deleteHandle } from "../../select.js";
@@ -463,18 +464,16 @@ export class GridEditor {
 
   // ------------------------------------------------------------ view
 
-  fit(b = this.schema && bounds(this.schema), rect = this.stage.getBoundingClientRect()) {
+  /** The whole scheme in view; `axis` "x" or "y": only its width or only its height (`fitCells`). */
+  fit(b = this.schema && bounds(this.schema), rect = this.stage.getBoundingClientRect(), axis = null) {
     if (!this.ds) return;
-    const v = this.ds.view;
-    if (!b) {
-      Object.assign(v, { ox: 64, oy: 96, cell: 32 });
-    } else {
-      const cell = clamp(Math.floor(Math.min((rect.width - 80) / b.w, (rect.height - 140) / b.h)), MIN_CELL, MAX_CELL);
-      v.cell = cell;
-      v.ox = Math.round(rect.width / 2 - (b.x + b.w / 2) * cell);
-      v.oy = Math.round(rect.height / 2 - (b.y + b.h / 2) * cell);
-    }
+    Object.assign(this.ds.view, fitCells(this.ds.view, b, rect, { axis, min: MIN_CELL, max: MAX_CELL }));
     this.render();
+  }
+
+  /** Only the height ("y") or only the width ("x") of the scheme fits the canvas. */
+  fitAxis(axis) {
+    this.fit(undefined, undefined, axis);
   }
 
   zoomAt(sx, sy, cell) {
@@ -1154,7 +1153,7 @@ export class GridEditor {
     this.syncTexts();
     this.drawOverlay(preview);
     const c = this.ds.view.cell;
-    this.coords.textContent = pointerCell ? `x ${pointerCell[0]}, y ${pointerCell[1]} · ${c}px` : `${c}px`;
+    this.coords.textContent = pointerCell ? `x ${pointerCell[0]}, y ${pointerCell[1]} · ${this.zoomLabel()}` : this.zoomLabel();
   }
 
   /**
@@ -1363,3 +1362,6 @@ export class GridEditor {
     }
   }
 }
+
+// the zoom bar's zoom, in percent like every scheme's
+percentZoom(GridEditor);

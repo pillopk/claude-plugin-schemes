@@ -1,0 +1,73 @@
+<h1>Flowchart</h1>
+<p class="lead">A flow of blocks connected by arrows: start, process, decision, loop, subprocess and end, with notes and groups. The parts every scheme shares are on the <a data-help="home">Home</a> page.</p>
+
+<h2>The toolbar at the top left</h2>
+<table>
+  <tr><th>Button</th><th>What it does</th></tr>
+  <tr><td><span class="ico" data-bi="floppy"></span>Save <kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Asks to confirm the name, then writes the file. If a file with that name exists, it asks whether to overwrite it.</td></tr>
+  <tr><td><span class="ico" data-bi="file-earmark-image"></span>Export image <kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>An image of the scheme, downloaded by the browser: the name, the format (<b>PNG</b>, or <b>SVG</b>, sharp at any size), the background (<b>Transparent</b>, <b>White</b> or <b>Black</b>) and the pixels of a cell. The editor's grid is never in the image.</td></tr>
+  <tr><td><span class="ico" data-bi="journal-arrow-down"></span>Import legend</td><td>Takes the legend of another scheme of the folder (its colors and icons, with their descriptions), not its content.</td></tr>
+  <tr><td><span class="ico" data-bi="arrows-move"></span>Select and move <kbd>S</kbd></td><td>Drag an area on the grid. The icon in its center moves the blocks fully inside it, with their arrows and groups; the red bin deletes them, after a question. A right click removes the area, a second one turns the tool off.</td></tr>
+</table>
+
+
+<h2>Placing blocks</h2>
+<ul>
+  <li>Drag a block from the <b>legend</b> onto the grid: under the mouse is its ghost, on the grid the place where it lands.</li>
+  <li>Or pick it (a click in the legend, or the keys <kbd>1</kbd> to <kbd>7</kbd>: Start, Process, Decision, Loop, Subprocess, End, Note), then click on the grid.</li>
+  <li>A double click on empty space places a Process.</li>
+</ul>
+
+<h2>The bottom bar</h2>
+<table>
+  <tr><th>Tool</th><th>How it works</th></tr>
+  <tr><td>Latest styles <kbd>O</kbd></td><td>Up to five buttons with the last block styles you placed (kind, color, fill), the most recent on the left: the bar grows to the left. <kbd>O</kbd> picks the most recent. With a placement tool the block's ghost follows the mouse; after placing the tool turns off, <kbd>Ctrl</kbd> keeps it.</td></tr>
+  <tr><td><span class="ico" data-bi="bounding-box-circles"></span>Group <kbd>G</kbd></td><td>Drag an area: a dialog asks for name, color and padding, and the group takes the blocks (and groups) fully inside.</td></tr>
+</table>
+
+<h2>Text size, at the top right</h2>
+<p>A number field with <b>−</b> and <b>+</b> for the size of the scheme's texts, 8 to 32 px (13 by default): the size of the blocks' text; the other texts follow in proportion, and so do the exported images. You see it while it changes, and it is one undo step. Bigger texts make the blocks taller: move what ends up underneath. It is saved with the scheme.</p>
+
+<h2>Mouse and keys</h2>
+<table>
+  <tr><th>Action</th><th>What it does</th></tr>
+  <tr><td>Drag with the left button on empty space</td><td>With no tool picked, draws the Select area directly (the tool turns on only if the area holds something).</td></tr>
+  <tr><td>Double click on empty space</td><td>A Process block there.</td></tr>
+  <tr><td>Double click on a block or an arrow</td><td>Edits it.</td></tr>
+  <tr><td><kbd>Ctrl</kbd> while placing</td><td>Keeps the placement tool picked.</td></tr>
+  <tr><td>Pin <span class="ico" data-bi="pin-fill"></span></td><td>A subprocess linked to another scheme has a small dot with a pin at its top right.</td></tr>
+  <tr><td>Zoom</td><td>100% is a cell of 32 px; it goes from 25% to 400%. A click on the number shows the usual sizes.</td></tr>
+  <tr><td>Keys</td><td><kbd>1</kbd>…<kbd>7</kbd> the kinds of block, <kbd>O</kbd> the latest style, <kbd>G</kbd> group, <kbd>S</kbd> Select and move.</td></tr>
+</table>
+
+<h2>Blocks</h2>
+<table>
+  <tr><th>Block</th><th>Connectors</th></tr>
+  <tr><td>Start, End</td><td>Start has only an output, at the bottom; End only an input, at the top.</td></tr>
+  <tr><td>Process</td><td>An input at the top, an output at the bottom.</td></tr>
+  <tr><td>Decision</td><td>An input, and one or more outputs with a label (Yes and No at first) along the bottom.</td></tr>
+  <tr><td>Loop</td><td><i>in</i> at the top, <i>out</i> at the bottom (the end of the loop), <i>loop</i> on a side (the body); ⇄ on hover moves it to the other side.</td></tr>
+  <tr><td>Subprocess</td><td>An input and an output. <span class="ico" data-bi="link-45deg"></span>on hover links it to another scheme (the same list as + Open): its name appears under the text, a click opens it; red if the file is gone.</td></tr>
+  <tr><td>Note</td><td>A comment outside the flow, no connectors. On hover, circles on its sides: drag one onto a cell to draw an arrow there.</td></tr>
+</table>
+<ul>
+  <li>Hover over a block: <span class="ico" data-bi="arrows-move"></span>edit (text, move, width), color (with <b>Fill the background</b>; for blocks of the same kind it asks whether to change them all), <b>outputs</b> (decisions: add, remove, reorder by dragging the number), <span class="ico" data-bi="trash3"></span>delete with its arrows. A double click edits.</li>
+</ul>
+
+<h2>Arrows</h2>
+<ul>
+  <li>On hover the block's connectors appear: drag an output onto another block and the arrow enters its input. An output has one arrow, dragging it again moves it; an input takes many.</li>
+  <li>Hover over an arrow: <span class="ico" data-bi="pencil"></span>(or a double click) its text, color and line style, and <span class="ico" data-bi="trash3"></span>delete.</li>
+</ul>
+
+<h2>Groups</h2>
+<p>A dashed rectangle with its name on a tab, which follows its blocks. Hover: edit, move the whole group (a double click on its name too) and delete: <b>Delete all</b> takes what it holds with it, <b>Only the group</b> leaves it. Groups can hold groups.</p>
+
+<h2>The right column</h2>
+<h3>Legend</h3>
+<ul>
+  <li>First the kinds of block, with how many there are: drag one onto the grid, or click it to pick it.</li>
+  <li>Then the colors of the blocks, each with a description you write; a click on a color changes the color of all its blocks.</li>
+</ul>
+<h3>Description and AI</h3>
+<p><b>Description</b>: what the flow is and what Claude should do with it, with the links to other files below. <b>AI</b>: the notes Claude keeps on the scheme, read only. More on the <a data-help="home">Home</a> page.</p>

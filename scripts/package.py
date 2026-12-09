@@ -19,7 +19,7 @@ from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parent.parent
 FILES = [".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", "package.json", "docs/format.md"]
-TREES = ["server", "web", "skills", "commands"]
+TREES = ["server", "web", "skills", "commands", "examples"]
 
 INSTALL = """# Schemes {version}
 
@@ -28,7 +28,7 @@ Claude Code plugin for drawing graphic schemes that explain to Claude what to do
 and by Claude via MCP. Five types: the grid scheme (colored cells, icons, rectangles, lines and
 texts), the relational scheme (entities with properties, notes and links), the flowchart (start,
 process, decision and end blocks connected by arrows), the wireframe (the layout of a screen in
-columns and rows, with regions, repeaters, media and texts with their styles) and the software scheme
+columns and rows, with regions, repeaters, media and texts with their styles) and the architecture scheme
 (the architecture of an application: services and application parts with icon and shape, connected
 by links and grouped), with legend and description.
 
@@ -78,7 +78,9 @@ def main() -> None:
             (target / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(PLUGIN / rel, target / rel)
         for tree in TREES:
-            shutil.copytree(PLUGIN / tree, target / tree, ignore=shutil.ignore_patterns("node_modules", "*.schema", ".*"))
+            # stray .schema files are left out, but the examples are the plugin's (the Docs tab's Examples page)
+            skip = ("node_modules", ".*") if tree == "examples" else ("node_modules", "*.schema", ".*")
+            shutil.copytree(PLUGIN / tree, target / tree, ignore=shutil.ignore_patterns(*skip))
         (target / "README.md").write_text(INSTALL.format(version=version), encoding="utf-8")
         files = sorted(p for p in target.rglob("*") if p.is_file())
         dest.mkdir(parents=True, exist_ok=True)

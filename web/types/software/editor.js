@@ -3,6 +3,7 @@
 // name in the middle, and groups (a rectangle around some objects that follows them). An object is a
 // DOM element laid out at a 32 px cell and scaled with the zoom; only its box is snapped to the grid
 // (x, y, w; h follows the text). Links are drawn in SVG under the objects, groups under the links.
+import { fitCells, percentZoom } from "../../fitview.js";
 import { bi, iconImage, iconsReady, onIconLoaded } from "../../icons.js";
 import { growBounds, inkOn, measureContext, newImage, padBox, pageColor, path2d, pathBox } from "../../image.js";
 import { numField } from "../../numfield.js";
@@ -352,18 +353,16 @@ export class SoftwareEditor {
 
   // ------------------------------------------------------------ view
 
-  fit(b = this.schema && bounds(this.schema)) {
+  /** The whole scheme in view (a cell 48 px at most); `axis` "x" or "y": only its width or only its height (`fitCells`). */
+  fit(b = this.schema && bounds(this.schema), axis = null) {
     if (!this.ds) return;
-    const rect = this.stage.getBoundingClientRect();
-    const v = this.ds.view;
-    if (!b) Object.assign(v, { ox: 64, oy: 96, cell: 32 });
-    else {
-      const cell = clamp(Math.floor(Math.min((rect.width - 80) / b.w, (rect.height - 140) / b.h)), MIN_CELL, MAX_CELL);
-      v.cell = Math.min(cell, 48);
-      v.ox = Math.round(rect.width / 2 - (b.x + b.w / 2) * v.cell);
-      v.oy = Math.round(rect.height / 2 - (b.y + b.h / 2) * v.cell);
-    }
+    Object.assign(this.ds.view, fitCells(this.ds.view, b, this.stage.getBoundingClientRect(), { axis, min: MIN_CELL, max: MAX_CELL, cap: 48 }));
     this.render();
+  }
+
+  /** Only the height ("y") or only the width ("x") of the scheme fits the canvas. */
+  fitAxis(axis) {
+    this.fit(undefined, axis);
   }
 
   zoomAt(sx, sy, cell) {
@@ -1272,7 +1271,7 @@ export class SoftwareEditor {
       }
     }
     const c = this.cellAt(this.pointer);
-    this.coords.textContent = `x ${c[0]}, y ${c[1]} · ${this.ds.view.cell}px`;
+    this.coords.textContent = `x ${c[0]}, y ${c[1]} · ${this.zoomLabel()}`;
     this.reportSelection();
   }
 
@@ -1460,7 +1459,7 @@ export class SoftwareEditor {
     this.syncGroups();
     this.drawLinks();
     this.drawOverlay();
-    if (!this.pointer) this.coords.textContent = `${this.ds.view.cell}px`;
+    if (!this.pointer) this.coords.textContent = `${this.zoomLabel()}`;
   }
 
   signature(n) {
@@ -1991,3 +1990,5 @@ export async function renderImage(schema, { cell: fixed, format = "png", backgro
   return img.done();
 }
 
+// the zoom bar's zoom, in percent like every scheme's
+percentZoom(SoftwareEditor);

@@ -1,0 +1,84 @@
+<h1>Schemes</h1>
+<p class="lead">You draw a scheme here, write what its parts mean, and ask Claude to look at it. This page explains the parts of the editor that every scheme shares. Each kind of scheme has its own page, with its tools and its legend: they are listed on the right. To see what each kind can do, open the <a data-help="examples">examples</a>.</p>
+
+<h2>The top bar</h2>
+<table>
+  <tr><th>Part</th><th>What it does</th></tr>
+  <tr><td>Chat name</td><td>On the left: the Claude chat this editor belongs to, with its color and port. Each chat has its own editor, and its own color in the tabs and in the browser tab's icon.</td></tr>
+  <tr><td>Tabs</td><td>One tab per open scheme. A click shows it; <b>×</b> or a middle click closes it (with a question if it has unsaved changes). The dot says how it is:
+    <ul>
+      <li>cyan: saved;</li>
+      <li>amber, and the name in italics: unsaved changes;</li>
+      <li>red: its file changed on disk while it had unsaved changes (see the bars over the canvas below).</li>
+    </ul>
+    A new scheme stays unsaved until you save it. A <span class="ico" data-bi="lightbulb"></span> before the name marks one of the plugin's <a data-help="examples">examples</a>: you can change it, <b>it can't be saved</b>, and closing it asks nothing. The <b>Docs</b> tab is this guide: it is only in this page, Claude doesn't see it.</td></tr>
+  <tr><td><span class="ico">Docs</span></td><td>Opens this guide in its tab, or brings the tab forward if it is open.</td></tr>
+  <tr><td><span class="ico">+ New</span></td><td>A new scheme: the menu lists the kinds (Flowchart, Architecture, Relational, Wireframe, Grid). It is named after its kind and a number that grows across all kinds (<code>relational-1</code>, then <code>architecture-2</code>, then <code>wireframe-3</code>), and it is written to the project folder only when you save it.</td></tr>
+  <tr><td><span class="ico">+ Open</span></td><td>The <code>.schema</code> files of the project folder (and its subfolders), each with its kind on the right (<code>?</code> if it can't be read). Type to filter, Enter opens the first, Esc closes the menu. A scheme already open is brought forward.</td></tr>
+</table>
+<p>+ New and + Open are off until Claude has chosen the project folder: ask Claude to open Schemes (<code>/schemes:open</code>).</p>
+
+<h2>The toolbar at the top left</h2>
+<p>The file commands of the scheme, like saving it or exporting an image: they depend on the kind of scheme, see its page. The buttons show only an icon: hover over one for its name.</p>
+
+<h2>The bottom bar</h2>
+<p>The tools to draw: they change with the kind of scheme, see its page. A click on a tool picks it, a second click puts it down.</p>
+
+<h2>Zoom, at the bottom right</h2>
+<p>The same in every scheme. Fitting one side centers the scheme along it; along the other it is centered if it fits, otherwise the view stays where it was.</p>
+<table>
+  <tr><th>Button</th><th>What it does</th></tr>
+  <tr><td><span class="ico" data-bi="arrows-vertical"></span>Fit the height</td><td>The whole scheme from top to bottom in view.</td></tr>
+  <tr><td><span class="ico" data-bi="arrows"></span>Fit the width</td><td>The whole scheme from left to right in view.</td></tr>
+  <tr><td><span class="ico" data-bi="arrows-fullscreen"></span>Fit all <kbd>F</kbd></td><td>The whole scheme in view.</td></tr>
+  <tr><td><span class="ico" data-bi="dash-lg"></span><span class="ico">100%</span><span class="ico" data-bi="plus-lg"></span></td><td>Zoom out <kbd>-</kbd>, the zoom, zoom in <kbd>+</kbd>. The zoom is a percentage: <b>a click on the number opens the usual sizes</b> (25%, 50%, 75%, 100%, 150%, 200%, 400%) to pick one, a <b>double click</b> goes back to 100%. What 100% is depends on the kind of scheme: see its page.</td></tr>
+</table>
+
+<h2>The canvas and the mouse</h2>
+<table>
+  <tr><th>Mouse</th><th>What it does</th></tr>
+  <tr><td>Wheel</td><td>Zooms, around the mouse.</td></tr>
+  <tr><td>Drag with the right or middle button</td><td>Moves the view (pan).</td></tr>
+  <tr><td>Right click</td><td>Cancels what is in progress: a drag, the editing of an element, the tool.</td></tr>
+  <tr><td>Hover over an element</td><td>Small buttons at its top right, to edit it and to delete it (<span class="ico" data-bi="trash3"></span>, always the last).</td></tr>
+</table>
+<p>What else the mouse does depends on the kind of scheme: see its page.</p>
+
+<h2>Keyboard</h2>
+<table>
+  <tr><th>Keys</th><th>What they do</th></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Save.</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>Export image.</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Undo.</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Y</kbd> or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td><td>Redo.</td></tr>
+  <tr><td><kbd>Esc</kbd></td><td>Closes a menu or a dialog, or ends the editing of an element.</td></tr>
+  <tr><td><kbd>Enter</kbd></td><td>Confirms a dialog; ends the editing of an element keeping the changes.</td></tr>
+  <tr><td><kbd>Delete</kbd></td><td>Deletes the element being edited.</td></tr>
+  <tr><td><kbd>F</kbd></td><td>Fit all.</td></tr>
+  <tr><td><kbd>+</kbd> <kbd>-</kbd></td><td>Zoom in, zoom out.</td></tr>
+</table>
+<p>Each kind of scheme has its own keys too: see its page. The keys do nothing while you type in a field, and while this guide is shown.</p>
+
+<h2>Dialogs</h2>
+<ul>
+  <li><b>Enter</b> confirms, <b>Esc</b> cancels; a <b>right click</b> anywhere also closes a dialog like Cancel, without touching the canvas underneath.</li>
+  <li>Some dialogs open next to the canvas, not over it, and show the change while you make it: Cancel puts everything back.</li>
+  <li><b>Number fields</b>: only numbers, with <b>−</b> and <b>+</b> at the sides. A click changes by one step, holding it repeats; the up and down arrow keys work too (<kbd>Shift</kbd>: ten steps). A value out of range is brought back when you leave the field; at a limit its button turns off.</li>
+  <li><b>Colors</b>: a picker, the hexadecimal code, the colors already used in the scheme, and a drop-down of preset colors, like a spreadsheet's.</li>
+  <li><b>Icons</b>: the Bootstrap icons, searched by name.</li>
+</ul>
+
+<h2>Bars over the canvas</h2>
+<table>
+  <tr><th>Bar</th><th>What it means</th></tr>
+  <tr><td><span class="ico" data-bi="exclamation-triangle-fill"></span>Changed on disk</td><td>The scheme's file changed on disk while the tab has unsaved changes. <b>Reload from disk</b> drops your changes and shows the file; <b>Keep mine</b> keeps them, and the next save overwrites the file.</td></tr>
+  <tr><td><span class="ico" data-bi="lightbulb"></span>Example</td><td>The scheme is one of the plugin's <a data-help="examples">examples</a>, opened from the plugin's folder: change it as you like, it can't be saved.</td></tr>
+  <tr><td><span class="ico" data-bi="plug"></span>Not connected</td><td>The page lost the Schemes server: it reconnects by itself and reads everything again. The server stops when its Claude Code chat closes: if the bar stays, ask Claude to open the editor again.</td></tr>
+</table>
+
+<h2>The right column</h2>
+<p>Its first tab, the legend, changes with the kind of scheme: see its page. Two tabs are in every scheme:</p>
+<h3>Description</h3>
+<p>Free text about the scheme: what it shows, what Claude should do with it. It is often where the request to Claude is. The box grows with the text. Below it, <b>Links</b>: the scheme's links to other files of the project folder. Each has a name you can change, the file, <b>open</b> (in its tab, brought forward if it is open) and <b>remove</b>; the drop-down below adds one. A file that can no longer be found is marked in red.</p>
+<h3>AI</h3>
+<p>The notes Claude writes for itself about the scheme: what it represents, the decisions taken with you, where it ties to the code. You can read them here but not change them. When there are some, the AI label is lit.</p>

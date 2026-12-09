@@ -26,13 +26,21 @@ export function fill(parent, ...children) {
   return parent;
 }
 
+/**
+ * The server's API. `api.tab` is the scheme shown (set by app.js): every request names it, so the
+ * links of an example of the plugin are read from the examples folder, not from the project folder.
+ */
 export const api = {
+  tab: null,
+  headers(more = {}) {
+    return api.tab ? { ...more, "x-schemes-tab": api.tab } : more;
+  },
   async get(path) {
-    const r = await fetch(path, { cache: "no-store" });
+    const r = await fetch(path, { cache: "no-store", headers: api.headers() });
     return r.json();
   },
   async post(path, data) {
-    const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) });
+    const r = await fetch(path, { method: "POST", headers: api.headers({ "content-type": "application/json" }), body: JSON.stringify(data) });
     const body = await r.json().catch(() => ({}));
     return { status: r.status, ...body };
   },

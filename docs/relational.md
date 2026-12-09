@@ -1,6 +1,6 @@
 # Relational
 
-[← Schemes](../README.md) · [Grid](grid.md) · [Relational](relational.md) · [Flowchart](flowchart.md) · [Wireframe](wireframe.md) · [Software](software.md)
+[← Schemes](../README.md) · [Grid](grid.md) · [Relational](relational.md) · [Flowchart](flowchart.md) · [Wireframe](wireframe.md) · [Architecture](architecture.md)
 
 Entities with a title, properties and a note, placed on a grid and connected by links: a data model, the tables of a database. Type in the file: `relational`.
 

@@ -1,6 +1,6 @@
 # Grid scheme
 
-[← Schemes](../README.md) · [Grid](grid.md) · [Relational](relational.md) · [Flowchart](flowchart.md) · [Wireframe](wireframe.md) · [Software](software.md)
+[← Schemes](../README.md) · [Grid](grid.md) · [Relational](relational.md) · [Flowchart](flowchart.md) · [Wireframe](wireframe.md) · [Architecture](architecture.md)
 
 A grid of colored cells, icons, rectangles, lines and texts: a floor plan, a map, a board, anything that is easier to draw than to describe. Type in the file: `grid`.
 

@@ -52,6 +52,10 @@ input, select, textarea { font: inherit; color: var(--text-bright); }
 #new-btn, #open-btn { height: 100%; padding: 0 14px; color: var(--text); border-left: 1px solid var(--line); white-space: nowrap; }
 #new-btn:hover:not(:disabled), #open-btn:hover:not(:disabled) { color: var(--text-bright); background: var(--surface-2); }
 #new-wrap, #open-wrap { position: relative; }
+#docs-btn { height: 100%; padding: 0 14px; color: var(--text); border-left: 1px solid var(--line); white-space: nowrap; }
+#docs-btn:hover { color: var(--text-bright); background: var(--surface-2); }
+.tab.help-tab { font-family: var(--sans); }
+.tab.help-tab .bi { color: var(--cyan); }
 .menu { position: absolute; right: 0; top: 100%; z-index: 40; width: 420px; max-width: calc(100vw - 20px); max-height: 70vh; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line-2); box-shadow: 0 8px 24px #0008; }
 #new-menu { width: 220px; }
 #import-menu { left: 10px; right: auto; top: 50px; }
@@ -79,7 +83,7 @@ input, select, textarea { font: inherit; color: var(--text-bright); }
 .menu .empty { padding: 8px 12px; color: var(--text-dim); }
 
 /* ---- layout ---- */
-#main { display: flex; height: calc(100% - 34px); }
+#main { position: relative; display: flex; height: calc(100% - 34px); }
 #stage { position: relative; flex: 1; min-width: 0; overflow: hidden; background: #15191c; outline: none; touch-action: none; }
 #stage .grid-canvas { position: absolute; left: 0; top: 0; }
 #stage[data-tool="color"], #stage[data-tool="icon"] { cursor: cell; }
@@ -272,6 +276,9 @@ input, select, textarea { font: inherit; color: var(--text-bright); }
 /* the active tab's file changed on disk under its unsaved changes: reload it or keep them */
 #stale-bar { position: absolute; top: 48px; left: 50%; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 40px); padding: 6px 6px 6px 12px; border-radius: 6px; background: #2a1416f2; border: 1px solid var(--red); box-shadow: 0 4px 14px #0008; color: var(--text-bright); font-size: 12px; }
 #stale-bar[hidden] { display: none; }
+#conn-bar { position: absolute; top: 48px; left: 50%; transform: translateX(-50%); z-index: 41; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 40px); padding: 8px 12px; border-radius: 6px; background: #2b2412f2; border: 1px solid #e0a43a; box-shadow: 0 4px 14px #0008; color: var(--text-bright); font-size: 12px; }
+#conn-bar[hidden] { display: none; }
+#conn-bar > .bi { color: #e0a43a; flex: none; }
 #stale-bar > .bi { color: var(--red); flex: none; }
 #stale-bar .msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #stale-bar .msg b { font-family: var(--mono); font-weight: 600; }
@@ -761,3 +768,42 @@ input, select, textarea { font: inherit; color: var(--text-bright); }
 .overlay .actions.if-eye { transform: translate(-100%, -50%); padding: 0; }
 .overlay .actions.if-eye button { width: 24px; height: 24px; border-radius: 4px; }
 .overlay .actions.if-eye button.on { background: var(--sel); border-color: var(--sel); color: #fff; }
+
+/* ---- the Docs tab: the guide over the canvas and the right column (they stay laid out underneath) ---- */
+#help { position: absolute; inset: 0; z-index: 30; display: flex; background: var(--bg); }
+#help-page { flex: 1; min-width: 0; overflow: auto; padding: 28px 48px 64px; user-select: text; -webkit-user-select: text; font-size: 14px; line-height: 1.6; color: var(--text); }
+#help-page > * { max-width: 920px; }
+#help-page h1 { margin: 0 0 6px; color: var(--text-bright); font-size: 24px; font-weight: 600; }
+#help-page .lead { margin: 0 0 20px; color: var(--text); font-size: 15px; }
+#help-page h2 { margin: 34px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); color: var(--text-bright); font-size: 17px; font-weight: 600; }
+#help-page h3 { margin: 22px 0 8px; color: var(--text-bright); font-size: 14px; font-weight: 600; }
+#help-page p { margin: 8px 0; }
+#help-page ul { margin: 8px 0; padding-left: 22px; }
+#help-page li { margin: 4px 0; }
+#help-page b, #help-page strong { color: var(--text-bright); font-weight: 600; }
+#help-page a { color: var(--cyan); text-decoration: none; cursor: pointer; }
+#help-page a:hover { text-decoration: underline; }
+#help-page table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 13px; }
+#help-page th { text-align: left; padding: 6px 10px; color: var(--text-dim); font-weight: 600; font-size: 12px; border-bottom: 1px solid var(--line-2); }
+#help-page td { padding: 7px 10px; vertical-align: top; border-bottom: 1px solid var(--line); }
+#help-page td:first-child { width: 30%; color: var(--text-bright); }
+#help-page td .bi { margin-right: 6px; color: var(--text-bright); vertical-align: -2px; }
+#help-page .bi { display: inline-flex; vertical-align: -2px; }
+#help-page .ico { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 22px; padding: 0 5px; margin-right: 6px; border: 1px solid var(--line-2); border-radius: 4px; background: var(--surface); color: var(--text-bright); vertical-align: middle; font-size: 12px; }
+#help-page kbd { display: inline-block; min-width: 18px; padding: 0 5px; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 4px; background: var(--surface); color: var(--text-bright); font: 12px/18px var(--mono); text-align: center; }
+#help-page .note { margin: 12px 0; padding: 10px 14px; border-left: 3px solid var(--cyan); background: var(--surface); border-radius: 0 4px 4px 0; }
+#help-page code { font: 12px var(--mono); color: var(--text-bright); background: var(--surface); padding: 1px 4px; border-radius: 3px; }
+#help-nav { width: 220px; flex: none; padding: 18px 10px; background: var(--surface); border-left: 1px solid var(--line); overflow: auto; }
+#help-nav .help-nav-title { padding: 0 10px 10px; color: var(--text-dim); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+#help-nav a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 4px; color: var(--text); text-decoration: none; font-size: 13px; }
+#help-nav a:hover { background: var(--surface-2); color: var(--text-bright); }
+#help-nav a .bi { color: var(--text-dim); }
+#help-nav a.home { margin-bottom: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--line); border-radius: 4px 4px 0 0; }
+/* an example of the plugin (the Examples page of the Docs tab): its tab's mark and its bar over the canvas */
+.tab.example > .bi { color: var(--amber); flex: none; }
+#stale-bar.example { background: #2a2314f2; border-color: var(--amber); }
+#stale-bar.example > .bi { color: var(--amber); }
+#help-page .ex-open { display: inline-flex; align-items: center; gap: 6px; height: 24px; margin-right: 10px; padding: 0 9px; border: 1px solid var(--line-2); border-radius: 4px; background: var(--surface-2); color: var(--text-bright); font-size: 12px; cursor: pointer; vertical-align: middle; }
+#help-page .ex-open:hover { background: var(--line); border-color: var(--cyan); }
+#help-page .ex-open .bi { color: var(--cyan); }
+#help-page .note > .bi { color: var(--amber); }

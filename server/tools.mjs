@@ -41,29 +41,29 @@ ${Object.values(TYPES).filter((t) => t.OPS_HELP).map((t) => t.OPS_HELP).join("\n
 ${DOCS_HELP}`;
 
 /** A reader of the project's schemes for the section rows of an interface: { key (the absolute path), doc }. */
-function sectionReader(session) {
+function sectionReader(session, base) {
   return (f) => {
-    if (!session.linked(f)) throw new Error(`file non raggiungibile: ${f}`);
-    const x = session.readScheme(f);
+    if (!session.linked(f, base)) throw new Error(`file non raggiungibile: ${f}`);
+    const x = session.readScheme(f, base);
     return { key: x.file, doc: x.doc };
   };
 }
 
-/** Does a path written in a scheme (relative to the project folder, or absolute) lead to a .schema file? Network paths: no. */
-function fileThere(session, file) {
-  return !!session.linked(file);
+/** Does a path written in a scheme (relative to `base`, the tab's folder of links, or absolute) lead to a .schema file? Network paths: no. */
+function fileThere(session, file, base) {
+  return !!session.linked(file, base);
 }
 
 export function tools(session, web) {
   const url = () => web.url;
   const noViewer = () => (session.viewers === 0 ? `\nNessun editor connesso: apri ${url()} nel browser.` : "");
-  const tabLine = (t) => `${t.id === session.active ? "* " : "  "}${t.doc.name} [${t.id}] ${t.doc.type} — ${t.file ? session.display(t.file) : "mai salvato"}${t.dirty ? " (modifiche non salvate)" : ""}${t.stale ? " — il file è cambiato su disco: l'utente sceglie nell'editor se ricaricarlo o tenere le modifiche" : ""}`;
+  const tabLine = (t) => `${t.id === session.active ? "* " : "  "}${t.doc.name} [${t.id}] ${t.doc.type} — ${t.file ? session.display(t.file) : "mai salvato"}${t.example ? " (esempio del plugin: modificabile, non si salva)" : ""}${t.dirty ? " (modifiche non salvate)" : ""}${t.stale ? " — il file è cambiato su disco: l'utente sceglie nell'editor se ricaricarlo o tenere le modifiche" : ""}`;
 
   return [
     {
       name: "schemes_project",
       description:
-        "La cartella del progetto in cui stanno gli schemi (.schema): va chiesta all'utente all'inizio (di solito una cartella 'schemes'; proponi l'ultima usata, che questo tool riporta senza argomenti). " +
+        "La cartella del progetto in cui stanno gli schemi (.schema). Chiamalo prima senza argomenti: se la chat ne ha già una attiva (ritrovata dalla volta precedente) usala senza chiedere; solo se manca chiedila all'utente (di solito una cartella 'schemes'; proponi l'ultima usata, che questo tool riporta). " +
         "Senza `folder`: dice la cartella attiva e l'ultima usata. Con `folder` (assoluta, relativa alla cartella di lavoro, o con ~) la attiva; create=true la crea se manca (chiedi prima all'utente). " +
         "label = nome breve di questa chat, mostrato nella barra in alto se l'app non fornisce il titolo.",
       inputSchema: {
@@ -110,14 +110,14 @@ export function tools(session, web) {
       name: "schemes_open",
       description:
         "Apre uno schema esistente (file .schema: nome, percorso relativo alla cartella del progetto, o assoluto) in una scheda dell'editor. " +
-        "Con new=true ne crea uno nuovo non salvato (nome: il tipo e un numero, es. relational-1, wireframe-2; o `name`) del tipo `type` (\"grid\" di default, \"relational\", \"flow\", \"wireframe\" o \"software\"; \"interface\" è lo stesso wireframe, il tipo scritto nei file).",
+        "Con new=true ne crea uno nuovo non salvato (nome: il tipo e un numero, unico per tutti i tipi, es. relational-1, wireframe-2; o `name`) del tipo `type` (\"grid\" di default, \"relational\", \"flow\", \"wireframe\" o \"architecture\"; \"interface\" è lo stesso wireframe e \"software\" la stessa architecture, i tipi scritti nei file).",
       inputSchema: {
         type: "object",
         properties: {
           file: { type: "string", description: "file da aprire" },
           new: { type: "boolean", description: "crea un nuovo schema invece di aprire un file" },
           name: { type: "string", description: "con new: il nome (default il tipo e un numero: relational-1, flow-2…)" },
-          type: { type: "string", enum: [...Object.keys(TYPES), ...Object.keys(TYPE_ALIASES)], description: "con new: il tipo di schema (grid = griglia di celle; relational = entity con proprietà; flow = diagramma di flusso; wireframe (nei file interface) = layout di una schermata in colonne e righe; software = architettura di un'applicazione: oggetti con icona e forma collegati da link, gruppi)" },
+          type: { type: "string", enum: [...Object.keys(TYPES), ...Object.keys(TYPE_ALIASES)], description: "con new: il tipo di schema (grid = griglia di celle; relational = entity con proprietà; flow = diagramma di flusso; wireframe (nei file interface) = layout di una schermata in colonne e righe; architecture (nei file software) = architettura di un'applicazione: oggetti con icona e forma collegati da link, gruppi)" },
           background_tab: { type: "boolean", description: "apre la scheda senza renderla attiva" },
         },
       },
@@ -153,13 +153,13 @@ export function tools(session, web) {
         const docs = t.doc.schema.docs ?? [];
         if (docs.length) {
           parts.push("", "DOCUMENTI COLLEGATI ALLO SCHEMA (aprili con schemes_open):");
-          for (const d of docs) parts.push(`  ${d.label}: ${JSON.stringify(d.file)}${fileThere(session, d.file) ? "" : " — NON RAGGIUNGIBILE"}`);
+          for (const d of docs) parts.push(`  ${d.label}: ${JSON.stringify(d.file)}${fileThere(session, d.file, session.baseOf(t)) ? "" : " — NON RAGGIUNGIBILE"}`);
         }
         // a flowchart's subprocesses linked to schemes that can't be reached
-        const missing = (t.doc.schema.blocks ?? []).filter((b) => b.file && !fileThere(session, b.file));
+        const missing = (t.doc.schema.blocks ?? []).filter((b) => b.file && !fileThere(session, b.file, session.baseOf(t)));
         if (missing.length) parts.push("", `ATTENZIONE: file collegati non raggiungibili: ${missing.map((b) => `${b.id} → ${JSON.stringify(b.file)}`).join(", ")}.`);
         // an interface's section rows whose scheme can't be reached (their height is the last one read)
-        const lost = t.doc.type === "interface" ? sectionFiles(t.doc.schema).filter((f) => !fileThere(session, f)) : [];
+        const lost = t.doc.type === "interface" ? sectionFiles(t.doc.schema).filter((f) => !fileThere(session, f, session.baseOf(t))) : [];
         if (lost.length) parts.push("", `ATTENZIONE: sezioni (resta l'ultima altezza letta): ${lost.map((f) => `${JSON.stringify(f)} — NON RAGGIUNGIBILE`).join(", ")}.`);
         parts.push("", t.doc.ai ? `NOTE AI (tue, con schemes_ai; l'utente le vede ma non le modifica):
 ${t.doc.ai}` : "NOTE AI: (vuote; schemes_ai per scriverle)");
@@ -199,7 +199,7 @@ ${t.doc.ai}` : "NOTE AI: (vuote; schemes_ai per scriverle)");
           // this edit that can't be read (or makes a cycle) refuses the edit; the others only warn
           if (tab.doc.type === "interface") {
             const named = new Set(rest.filter((o) => o?.op === "section" && o.file).map((o) => String(o.file).trim()));
-            const { errors } = resolveSections(r.schema, sectionReader(session), tab.file ?? null);
+            const { errors } = resolveSections(r.schema, sectionReader(session, session.baseOf(tab)), tab.file ?? null);
             for (const [f, msg] of errors) {
               if (named.has(f)) throw new Error(msg);
               r.results.push(`attenzione: ${f}: ${msg} (altezza lasciata com'è)`);

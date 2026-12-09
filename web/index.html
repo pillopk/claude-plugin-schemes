@@ -4,12 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Schemes</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header id="bar">
     <div id="who" title="The Claude chat this editor belongs to: each chat has its own"></div>
     <nav id="tabs" aria-label="Open schemes"></nav>
+    <button id="docs-btn" type="button" title="The guide to the editor: toolbars, buttons, mouse and keys, and each kind of scheme">Docs</button>
     <div id="new-wrap">
       <button id="new-btn" type="button" title="Create a new scheme (saved in the project folder when you save it)">+ New</button>
       <div id="new-menu" class="menu" hidden></div>
@@ -30,8 +32,13 @@
       <div id="zoom-menu" class="menu" role="menu" hidden></div>
       <div id="hint"></div>
       <div id="stale-bar" role="alert" hidden></div>
+      <div id="conn-bar" role="status" hidden></div>
       <div id="popover" class="popover" hidden></div>
       <div id="empty" hidden></div>
+    </section>
+    <section id="help" aria-label="Docs" hidden>
+      <article id="help-page"></article>
+      <nav id="help-nav" aria-label="Guide pages"></nav>
     </section>
     <aside id="side" aria-label="Scheme data">
       <div id="side-tabs" role="tablist">

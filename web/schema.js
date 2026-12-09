@@ -14,11 +14,11 @@ export const EXT = ".schema";
  */
 export const TYPES = { [flow.TYPE]: flow, [software.TYPE]: software, [relational.TYPE]: relational, [iface.TYPE]: iface, [grid.TYPE]: grid };
 /** Other names of a type: the Interface scheme is called Wireframe (its files keep the type "interface"). */
-export const TYPE_ALIASES = { wireframe: iface.TYPE };
+export const TYPE_ALIASES = { wireframe: iface.TYPE, architecture: software.TYPE };
 
 export function typeOf(name) {
   const t = TYPES[TYPE_ALIASES[name] ?? name];
-  if (!t) throw new Error(`tipo di schema sconosciuto: ${name} (tipi: ${Object.keys(TYPES).join(", ")}; wireframe = interface)`);
+  if (!t) throw new Error(`tipo di schema sconosciuto: ${name} (tipi: ${Object.keys(TYPES).join(", ")}; wireframe = interface, architecture = software)`);
   return t;
 }
 

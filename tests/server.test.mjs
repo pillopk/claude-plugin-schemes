@@ -25,7 +25,7 @@ test("the project folder is required, then new / save / overwrite", () => {
   const b = s.newTab();
   assert.equal(a.doc.name, "grid-1");
   assert.equal(b.doc.name, "grid-2");
-  assert.equal(s.newTab("relational").doc.name, "relational-1", "named after its type");
+  assert.equal(s.newTab("relational").doc.name, "relational-3", "named after its type, the number shared by all types");
   s.closeTab(s.tabs.at(-1).id);
   assert.ok(a.dirty);
   s.save(a.id);
@@ -309,11 +309,93 @@ test("the Interface scheme is called Wireframe: its title, the names of new ones
   assert.equal(t.doc.name, "wireframe-1");
   assert.equal(s.newTab("interface").doc.name, "wireframe-2");
   const st = new WebServer(s).state();
-  assert.deepEqual(st.types.map((x) => x.title), ["Flowchart", "Software", "Relational", "Wireframe", "Grid"]);
+  assert.deepEqual(st.types.map((x) => x.title), ["Flowchart", "Architecture", "Relational", "Wireframe", "Grid"]);
   const defs = tools(s, { url: "http://127.0.0.1:1/" });
   const run = (name, args = {}) => defs.find((d) => d.name === name).run(args);
   assert.match(run("schemes_read"), /tipo Wireframe \(interface\)/);
   run("schemes_open", { new: true, type: "wireframe", name: "home" });
   assert.equal(s.pick().doc.type, "interface");
+  s.close();
+});
+
+test("the Software scheme is called Architecture: its title, the names of new ones, the type architecture", () => {
+  const s = make();
+  s.setProject(join(dir, "p-architecture"), { create: true });
+  const t = s.newTab("architecture");
+  assert.equal(t.doc.type, "software", "the files keep their type");
+  assert.equal(t.doc.name, "architecture-1");
+  assert.equal(s.newTab("software").doc.name, "architecture-2");
+  const defs = tools(s, { url: "http://127.0.0.1:1/" });
+  const run = (name, args = {}) => defs.find((d) => d.name === name).run(args);
+  assert.match(run("schemes_read"), /tipo Architecture \(software\)/);
+  run("schemes_open", { new: true, type: "architecture", name: "shop" });
+  assert.equal(s.pick().doc.type, "software");
+  const open = defs.find((d) => d.name === "schemes_open");
+  assert.ok(open.inputSchema.properties.type.enum.includes("architecture"));
+  s.close();
+});
+
+test("new schemes share one growing number across types: relational-1, architecture-2, wireframe-3", () => {
+  const s = make();
+  const root = join(dir, "p-numbers");
+  s.setProject(root, { create: true });
+  assert.equal(s.newTab("relational").doc.name, "relational-1");
+  assert.equal(s.newTab("architecture").doc.name, "architecture-2");
+  assert.equal(s.newTab("wireframe").doc.name, "wireframe-3");
+  writeFileSync(join(root, "flow-7.schema"), "{}");
+  assert.equal(s.newTab("flow").doc.name, "flow-8", "after the highest number in the folder too, of any type");
+  s.closeTab(s.tabs.at(-1).id);
+  assert.equal(s.newTab("grid").doc.name, "grid-8", "a closed unsaved one leaves its number free");
+  writeFileSync(join(root, "notes-40.schema"), "{}");
+  assert.equal(s.newTab("grid").doc.name, "grid-9", "names not made by + New don't count");
+  s.close();
+});
+
+test("http: every response forbids framing and sniffing (clickjacking)", async () => {
+  const { SECURITY_HEADERS } = await import("../server/http.mjs");
+  const s = make();
+  const web = new WebServer(s);
+  const port = await web.start(48735);
+  const base = `http://127.0.0.1:${port}`;
+  const page = await fetch(`${base}/`);
+  const api = await fetch(`${base}/api/state`);
+  const refused = await fetch(`${base}/api/new`, { method: "POST", headers: { "content-type": "application/json", origin: "https://evil.example" }, body: "{}" });
+  assert.equal(refused.status, 403);
+  for (const r of [page, api, refused]) {
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) assert.equal(r.headers.get(k), v, `${k} on ${r.url}`);
+  }
+  assert.match(page.headers.get("content-security-policy"), /frame-ancestors 'none'/);
+  await web.stop();
+  s.close();
+});
+
+test("paths: a link in the project folder can't lead out of it, nor a device name or a stream", async () => {
+  const { inside } = await import("../server/session.mjs");
+  const { mkdirSync, symlinkSync } = await import("node:fs");
+  const root = join(dir, "inside-root");
+  const out = join(dir, "inside-out");
+  mkdirSync(join(root, "sub"), { recursive: true });
+  mkdirSync(out, { recursive: true });
+  writeFileSync(join(out, "secret.schema"), "{}");
+  symlinkSync(out, join(root, "link"), "junction"); // a junction: no privilege needed on Windows
+  assert.equal(inside(root, join(root, "a.schema")), true, "a file not there yet, in the folder");
+  assert.equal(inside(root, join(root, "sub", "b.schema")), true);
+  assert.equal(inside(root, join(root, "..", "inside-out", "secret.schema")), false);
+  assert.equal(inside(root, join(root, "link", "secret.schema")), false, "through the junction: outside for real");
+  assert.equal(inside(root, join(root, "link", "new.schema")), false);
+  for (const name of ["CON", "con.schema", "NUL.txt", "COM1.schema", "lpt9", "a.schema:stream"]) {
+    assert.equal(inside(root, join(root, name)), false, name);
+  }
+  assert.equal(inside(root, root), false, "the folder itself is not a file in it");
+
+  // the editor's Open menu goes through it
+  const s = make();
+  s.setProject(root);
+  const web = new WebServer(s);
+  const port = await web.start(48737);
+  const open = (file) => fetch(`http://127.0.0.1:${port}/api/open`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ file }) }).then((r) => r.status);
+  assert.equal(await open("link/secret.schema"), 400);
+  assert.equal(await open("CON.schema"), 400);
+  await web.stop();
   s.close();
 });

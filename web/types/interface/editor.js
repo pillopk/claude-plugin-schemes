@@ -12,6 +12,7 @@
 // flow page the left bar holds rows in px, each with its own height: its bottom edge is dragged, a
 // click on its size sets it, "+" below adds a row; right of the bar a scrollbar as tall as the screen
 // is dragged along the page, its two ends marked by dashed lines across it: the part seen at once.
+import { zoomPresets } from "../../fitview.js";
 import { bi, iconCursor, iconImage, iconsReady, onIconLoaded } from "../../icons.js";
 import { newImage } from "../../image.js";
 import { numField } from "../../numfield.js";
@@ -1152,7 +1153,12 @@ export class InterfaceEditor {
 
   /** The zooms of the drop-up on the zoom value (100%: the screen at its real size). */
   zoomPresets() {
-    return [0.25, 0.5, 0.75, 1, 1.5, 2, 4].map((v) => ({ value: v, label: `${v * 100}%` }));
+    return zoomPresets();
+  }
+
+  /** The zoom: 1 = the screen at its real size. */
+  zoomScale() {
+    return this.ds?.view?.scale ?? 1;
   }
 
   /** A zoom, around the center of the canvas, smoothly. */
