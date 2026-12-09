@@ -9,6 +9,7 @@ import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path
 import { aiText, EXT, newFile, normalizeFile, sameButMeasured, serializeFile, TYPES, typeOf, validName } from "../web/schema.js";
 import { fileURLToPath } from "node:url";
 import { appChatTitle } from "./chatname.mjs";
+import { makeDir, removePath, renamePath } from "./files.mjs";
 
 export const slash = (p) => p.replace(/\\/g, "/");
 
@@ -461,6 +462,55 @@ export class Session extends EventEmitter {
     this.remember();
     this.emit("state");
     return tab;
+  }
+
+  // ------------------------------------------------------------ files (the Open dialog)
+
+  /** A new folder in the project folder (`dir` empty) or in one of its folders. */
+  makeDir(dir, name) {
+    const path = makeDir(this.requireRoot(), dir, name);
+    this.emit("state");
+    return path;
+  }
+
+  /**
+   * Renames a .schema file or a folder of the project; the open tabs in it follow, with their unsaved
+   * changes. A renamed file's scheme takes the new name (in the file and in its tab).
+   */
+  renamePath(path, name) {
+    const root = this.requireRoot();
+    const { from, to, type, text } = renamePath(root, path, name);
+    const f = slash(from);
+    const t = slash(to);
+    if (f !== t) {
+      for (const tab of this.tabs) {
+        if (!tab.file || tab.example || !(tab.file === f || tab.file.startsWith(`${f}/`))) continue;
+        unwatchFile(tab.file);
+        tab.file = tab.file === f ? t : `${t}${tab.file.slice(f.length)}`;
+        if (type === "file") {
+          tab.doc = { ...tab.doc, name: t.split("/").pop().slice(0, -EXT.length) };
+          if (text !== undefined) tab.text = text;
+        }
+        this.watch(tab);
+      }
+      this.remember();
+    }
+    this.emit("state");
+    return { from: slash(relative(root, from)), to: slash(relative(root, to)) };
+  }
+
+  /** Deletes a .schema file or a folder of the project with what is in it; the tabs in it close. */
+  removePath(path) {
+    const root = this.requireRoot();
+    const gone = slash(removePath(root, path));
+    for (const tab of this.tabs.filter((x) => x.file && !x.example && (x.file === gone || x.file.startsWith(`${gone}/`)))) {
+      unwatchFile(tab.file);
+      this.tabs = this.tabs.filter((x) => x !== tab);
+      if (this.active === tab.id) this.active = this.tabs[0]?.id;
+    }
+    this.remember();
+    this.emit("state");
+    return slash(relative(root, gone));
   }
 
   activate(ref) {

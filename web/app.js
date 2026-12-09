@@ -4,6 +4,7 @@
 import { closeHelp, help, helpTab, hideHelp, initHelp, openHelp } from "./help.js";
 import { bi, loadIcons } from "./icons.js";
 import { numField } from "./numfield.js";
+import { initOpen } from "./open.js";
 import { iconBrowser, paletteEl, paletteState } from "./pickers.js";
 import { GridEditor, renderImage as renderGridImage } from "./types/grid/editor.js";
 import { GridLegend } from "./types/grid/legend.js";
@@ -387,7 +388,7 @@ $("#new-btn").addEventListener("click", (e) => {
   menu.hidden = false;
 });
 
-/** The menu of the project's .schema files (Open, Import legend): a filter and a list; `pick(file)` on choice. */
+/** The menu of the project's .schema files (Import legend, a link to another scheme): a filter and a list; `pick(file)` on choice. */
 async function fileMenu(menu, query, title, pick) {
   if (!menu.hidden) return closeMenus();
   closeMenus();
@@ -426,15 +427,18 @@ async function fileMenu(menu, query, title, pick) {
   input.focus();
 }
 
+// + Open: the dialog with the tree of the project folder (web/open.js)
+const openDialog = initOpen({
+  types: () => app.types,
+  onOpened: (tab) => {
+    app.active = tab;
+    hideHelp();
+  },
+});
 $("#open-btn").addEventListener("click", (e) => {
   e.stopPropagation();
-  fileMenu($("#open-menu"), "", null, (f) => api.post("/api/open", { file: f }).then((res) => {
-    if (res.error) toast(res.error, true);
-    else {
-      app.active = res.tab;
-      hideHelp();
-    }
-  }));
+  closeMenus();
+  openDialog.open();
 });
 
 /**
@@ -1154,7 +1158,7 @@ async function onRender(req) {
 // ---------------------------------------------------------------- keyboard
 
 document.addEventListener("keydown", (e) => {
-  if (!$("#modal").hidden) return;
+  if (!$("#modal").hidden || openDialog.isOpen()) return;
   if (help.shown) {
     // the guide is not a scheme: the editor's keys do nothing (nor the browser's save page)
     if (mod(e) && (e.code === "KeyS" || e.code === "KeyE")) e.preventDefault();
@@ -1209,7 +1213,10 @@ window.addEventListener("pagehide", () => {
 // ---------------------------------------------------------------- events
 
 const events = new EventSource("/api/events");
-events.addEventListener("state", () => loadState());
+events.addEventListener("state", () => {
+  loadState();
+  openDialog.onState();
+});
 
 // The connection to the server: lost (Claude Code closed or restarted the plugin, the computer slept),
 // the stream comes back by itself; then all is read again, as the events in between are lost.

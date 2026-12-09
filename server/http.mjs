@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { dirname, extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TYPES } from "../web/schema.js";
+import { info, tree } from "./files.mjs";
 import { inside } from "./session.mjs";
 import { VERSION } from "./version.mjs";
 
@@ -230,6 +231,22 @@ export class WebServer {
       };
       return json(res, 200, { root: s.root ? s.root.replace(/\\/g, "/") : null, files: s.files().filter((f) => !skip.has(f)).map((f) => ({ file: f, name: s.display(f), type: typeOfFile(f) })) });
     }
+    // the Open dialog: folders and .schema files of the project folder, and the open tabs (with unsaved changes or not)
+    if (req.method === "GET" && path === "/api/tree") {
+      if (!s.root) return json(res, 409, { error: "nessuna cartella di progetto" });
+      const root = s.root.replace(/\\/g, "/");
+      const open = s.tabs.filter((t) => t.file && !t.example && inside(s.root, t.file)).map((t) => ({ tab: t.id, path: s.display(t.file), dirty: !!t.dirty, stale: !!t.stale }));
+      return json(res, 200, { root, name: root.split("/").pop() || root, tree: tree(s.root), open });
+    }
+    // what a rename or a delete would touch, for the dialog's confirmation
+    if (req.method === "GET" && path === "/api/fs/info") {
+      if (!s.root) return json(res, 409, { error: "nessuna cartella di progetto" });
+      try {
+        return json(res, 200, info(s.root, String(url.searchParams.get("path") ?? "")));
+      } catch (e) {
+        return json(res, e.status ?? 400, { error: e.message });
+      }
+    }
     // a form linked to a relational scheme: the relational schemes of the project folder (open ones too)
     if (req.method === "GET" && path === "/api/relational") {
       const out = [];
@@ -309,6 +326,13 @@ export class WebServer {
             if (!inside(root, abs)) throw new Error("il file deve stare nella cartella del progetto");
             const tab = s.open(abs);
             return json(res, 200, { ok: true, tab: tab.id });
+          }
+          case "/api/fs": {
+            // the Open dialog's file operations, inside the project folder only
+            if (data.op === "mkdir") return json(res, 200, { ok: true, path: s.makeDir(data.dir, data.name) });
+            if (data.op === "rename") return json(res, 200, { ok: true, ...s.renamePath(data.path, data.name) });
+            if (data.op === "delete") return json(res, 200, { ok: true, path: s.removePath(data.path) });
+            throw Object.assign(new Error("op sconosciuta: mkdir, rename o delete"), { status: 400 });
           }
           case "/api/open-example": {
             // the Examples page of the Docs tab: a scheme of the plugin's examples folder, by name (never saved)
