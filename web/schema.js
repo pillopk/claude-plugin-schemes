@@ -51,7 +51,7 @@ export function normalizeFile(raw) {
     created: date(f.created),
     modified: date(f.modified ?? f.created),
   };
-  // the AI notes: a text for the AI models only (written by Claude through MCP, read-only in the editor)
+  // the AI notes: a text for the AI models only (written by the AI chat through MCP, read-only in the editor)
   const ai = aiText(f.ai);
   if (ai) out.ai = ai;
   out.schema = t.normalize(f.schema);
@@ -67,7 +67,7 @@ export function schemeDocs(v) {
 }
 
 /**
- * Claude's edit of the scheme's links to other files (an op of every type): { op: "docs", docs } sets
+ * The AI chat's edit of the scheme's links to other files (an op of every type): { op: "docs", docs } sets
  * the list (null or [] removes it), { op: "doc", file, label? } adds one, { op: "undoc", file } removes one.
  * Returns the line of result, or null when the op is not one of these.
  */
@@ -106,7 +106,7 @@ export function serializeFile(f) {
 
 /**
  * Are two schemas of a type the same but for the heights the editor measures (`MEASURED` of the type)?
- * Then the editor only corrected an estimate (a file written by hand or by Claude): nothing to save.
+ * Then the editor only corrected an estimate (a file written by hand or by the AI chat): nothing to save.
  */
 export function sameButMeasured(type, a, b) {
   const lists = typeOf(type).MEASURED ?? [];

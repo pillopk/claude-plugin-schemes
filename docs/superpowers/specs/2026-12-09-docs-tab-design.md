@@ -11,8 +11,8 @@
 **Approaches**: (1) dedicated HTML pages in `web/help/`, written for the interface (tables of buttons with their icons, keys, mouse); (2) the `docs/*.md` pages rendered in the browser. Chosen: (1), the `.md` pages also cover the file format and the MCP tools and are prose; the cost is a second text to keep aligned.
 
 **Design**:
-- The Docs tab lives in the page only: the server does not know it, Claude does not see it, it is not saved; × closes it, the button opens it again.
-- `web/help.js` owns it: state (open, shown, page), the `#help` view (page + link column) that takes the place of canvas and right column while shown, and the tab element for `renderTabs`. Scheme activation (a tab click, + New, + Open, Claude's focus) hides it.
+- The Docs tab lives in the page only: the server does not know it, the AI chat does not see it, it is not saved; × closes it, the button opens it again.
+- `web/help.js` owns it: state (open, shown, page), the `#help` view (page + link column) that takes the place of canvas and right column while shown, and the tab element for `renderTabs`. Scheme activation (a tab click, + New, + Open, the AI chat's focus) hides it.
 - Pages are HTML fragments `web/help/<page>.html` loaded with fetch; `<i data-bi="name">` becomes the Bootstrap icon, `<a data-help="page">` changes page. The list of pages (`web/help/pages.js`, no DOM) is shared with the tests.
 - While Docs is shown the editor's keys do nothing.
 - Tests: every page exists, every `data-help` link and every `data-bi` icon resolves, the server serves the pages.

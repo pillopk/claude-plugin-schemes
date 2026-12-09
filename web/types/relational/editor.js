@@ -281,7 +281,7 @@ export class RelationalEditor {
     this.changed();
   }
 
-  /** The document changed from outside (undo, Claude, legend): every box is rebuilt. */
+  /** The document changed from outside (undo, the AI chat, legend): every box is rebuilt. */
   changed() {
     if (this.ds) {
       for (const e of this.els.values()) e.sig = null;
@@ -591,7 +591,7 @@ export class RelationalEditor {
     const links = nl ? ` ${nl === 1 ? "1 link" : `${nl} links`} to it ${nl === 1 ? "goes" : "go"} too.` : "";
     const ds = this.ds;
     const ok = await this.hooks.confirm(`Delete “${e.title}”?`, (n ? `The entity and its ${n === 1 ? "property" : `${n} properties`} are removed.` : "The entity is removed.") + links, "Delete");
-    // the document may have been reloaded meanwhile (Claude, the file on disk): the entity is looked up again
+    // the document may have been reloaded meanwhile (the AI chat, the file on disk): the entity is looked up again
     const cur = ok && this.still(ds) ? findEntity(this.schema, id) : null;
     if (!cur) return;
     if (this.editing?.id === id) this.editing = null;
@@ -1596,7 +1596,7 @@ export class RelationalEditor {
     this.render();
   }
 
-  // ------------------------------------------------------------ what Claude reads
+  // ------------------------------------------------------------ what the AI chat reads
 
   reportSelection() {
     clearTimeout(this.selTimer);
@@ -2107,7 +2107,7 @@ function linksBoxes(schema, cell, f) {
 }
 
 /**
- * The scheme as an image, with one cell of margin. For Claude (no `cell`): a PNG on the editor's dark
+ * The scheme as an image, with one cell of margin. For the AI chat (no `cell`): a PNG on the editor's dark
  * grid, cell size fitted to the image, with the cell numbers on the edges. Export (`cell` px per cell):
  * PNG or SVG (`format`) of just the scheme, without the grid, on a transparent, white or black `background`.
  */
@@ -2124,7 +2124,7 @@ export async function renderImage(schema, { cell: fixed, format = "png", backgro
   const ruler = fixed ? 0 : 22;
   const W = cols * cell + ruler;
   const H = rows * cell + ruler;
-  // for Claude a PNG on the editor's dark grid; an export without the grid, on the background asked
+  // for the AI chat a PNG on the editor's dark grid; an export without the grid, on the background asked
   const img = newImage(W, H, fixed ? { format, background } : { background: BG });
   const ctx = img.ctx;
   const view = { ox: ruler + (margin - b.x) * cell, oy: ruler + (margin - b.y) * cell, cell };

@@ -8,7 +8,7 @@
     {
       "name": "schemes",
       "source": "./",
-      "description": "Graphic schemes to explain things to Claude, with a live web editor"
+      "description": "Graphic schemes to explain things to the AI chat, with a live web editor"
     }
   ]
 }

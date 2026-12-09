@@ -156,7 +156,7 @@ export function initOpen({ types, onOpened }) {
     try {
       fill(parts.tree, rows.length
         ? rows.map(row)
-        : el("div", { class: "empty" }, !data.root ? "No project folder: Claude asks for it first" : parts.filter.value.trim() ? "No file matches" : "No .schema file in the project folder yet"));
+        : el("div", { class: "empty" }, !data.root ? "No project folder: the AI chat asks for it first" : parts.filter.value.trim() ? "No file matches" : "No .schema file in the project folder yet"));
     } finally {
       rendering = false;
     }

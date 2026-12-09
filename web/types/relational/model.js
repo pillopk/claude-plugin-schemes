@@ -1042,7 +1042,7 @@ function applyOp(s, op, iconExists) {
   }
 }
 
-// ------------------------------------------------------------------ text for Claude
+// ------------------------------------------------------------------ text for the AI chat
 
 /** Bounds (in cells) of the entities, or null when there are none. */
 export function bounds(s) {

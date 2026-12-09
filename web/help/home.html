@@ -1,22 +1,22 @@
 <h1>Schemes</h1>
-<p class="lead">You draw a scheme here, write what its parts mean, and ask Claude to look at it. This page explains the parts of the editor that every scheme shares. Each kind of scheme has its own page, with its tools and its legend: they are listed on the right. To see what each kind can do, open the <a data-help="examples">examples</a>.</p>
+<p class="lead">You draw a scheme here, write what its parts mean, and ask the AI chat to look at it. This page explains the parts of the editor that every scheme shares. Each kind of scheme has its own page, with its tools and its legend: they are listed on the right. To see what each kind can do, open the <a data-help="examples">examples</a>.</p>
 
 <h2>The top bar</h2>
 <table>
   <tr><th>Part</th><th>What it does</th></tr>
-  <tr><td>Chat name</td><td>On the left: the Claude chat this editor belongs to, with its color and port. Each chat has its own editor, and its own color in the tabs and in the browser tab's icon.</td></tr>
+  <tr><td>Chat name</td><td>On the left: the AI chat this editor belongs to, with its color and port. Each chat has its own editor, and its own color in the tabs and in the browser tab's icon.</td></tr>
   <tr><td>Tabs</td><td>One tab per open scheme. A click shows it; <b>×</b> or a middle click closes it (with a question if it has unsaved changes). The dot says how it is:
     <ul>
       <li>cyan: saved;</li>
       <li>amber, and the name in italics: unsaved changes;</li>
       <li>red: its file changed on disk while it had unsaved changes (see the bars over the canvas below).</li>
     </ul>
-    A new scheme stays unsaved until you save it. A <span class="ico" data-bi="lightbulb"></span> before the name marks one of the plugin's <a data-help="examples">examples</a>: you can change it, <b>it can't be saved</b>, and closing it asks nothing. The <b>Docs</b> tab is this guide: it is only in this page, Claude doesn't see it.</td></tr>
+    A new scheme stays unsaved until you save it. A <span class="ico" data-bi="lightbulb"></span> before the name marks one of the plugin's <a data-help="examples">examples</a>: you can change it, <b>it can't be saved</b>, and closing it asks nothing. The <b>Docs</b> tab is this guide: it is only in this page, the AI chat doesn't see it.</td></tr>
   <tr><td><span class="ico">Docs</span></td><td>Opens this guide in its tab, or brings the tab forward if it is open.</td></tr>
   <tr><td><span class="ico">+ New</span></td><td>A new scheme: the menu lists the kinds (Flowchart, Architecture, Relational, Wireframe, Grid). It is named after its kind and a number that grows across all kinds (<code>relational-1</code>, then <code>architecture-2</code>, then <code>wireframe-3</code>), and it is written to the project folder only when you save it.</td></tr>
   <tr><td><span class="ico">+ Open</span></td><td>A dialog with the tree of the project folder: folders, then <code>.schema</code> files. A click on a file selects it, <b>Open</b> at the bottom right opens what is selected; a click on a folder closes or opens it; a scheme already open (its name in cyan) is brought forward. See <b>The Open dialog</b> below.</td></tr>
 </table>
-<p>+ New and + Open are off until Claude has chosen the project folder: ask Claude to open Schemes (<code>/schemes:open</code>).</p>
+<p>+ New and + Open are off until the AI chat has chosen the project folder, and meanwhile an amber band at the bottom of the page says so: ask the AI chat to open Schemes (<code>/schemes:open</code>) or tell it which folder to use. The band goes away as soon as the folder is chosen.</p>
 
 <h2>The Open dialog</h2>
 <p>+ Open shows the project folder as a tree, in the middle of the page: folders first, then the <code>.schema</code> files (other files are not shown). The filter at the top keeps the files whose path contains what you type, with their folders.</p>
@@ -89,12 +89,12 @@
   <tr><th>Bar</th><th>What it means</th></tr>
   <tr><td><span class="ico" data-bi="exclamation-triangle-fill"></span>Changed on disk</td><td>The scheme's file changed on disk while the tab has unsaved changes. <b>Reload from disk</b> drops your changes and shows the file; <b>Keep mine</b> keeps them, and the next save overwrites the file.</td></tr>
   <tr><td><span class="ico" data-bi="lightbulb"></span>Example</td><td>The scheme is one of the plugin's <a data-help="examples">examples</a>, opened from the plugin's folder: change it as you like, it can't be saved.</td></tr>
-  <tr><td><span class="ico" data-bi="plug"></span>Not connected</td><td>The page lost the Schemes server: it reconnects by itself and reads everything again. The server stops when its Claude Code chat closes: if the bar stays, ask Claude to open the editor again.</td></tr>
+  <tr><td><span class="ico" data-bi="plug"></span>Not connected</td><td>The page lost the Schemes server: it reconnects by itself and reads everything again. The server stops when its AI chat closes: if the bar stays, ask the AI chat to open the editor again.</td></tr>
 </table>
 
 <h2>The right column</h2>
 <p>Its first tab, the legend, changes with the kind of scheme: see its page. Two tabs are in every scheme:</p>
 <h3>Description</h3>
-<p>Free text about the scheme: what it shows, what Claude should do with it. It is often where the request to Claude is. The box grows with the text. Below it, <b>Links</b>: the scheme's links to other files of the project folder. Each has a name you can change, the file, <b>open</b> (in its tab, brought forward if it is open) and <b>remove</b>; the drop-down below adds one. A file that can no longer be found is marked in red.</p>
+<p>Free text about the scheme: what it shows, what the AI chat should do with it. It is often where the request to the AI chat is. The box grows with the text. Below it, <b>Links</b>: the scheme's links to other files of the project folder. Each has a name you can change, the file, <b>open</b> (in its tab, brought forward if it is open) and <b>remove</b>; the drop-down below adds one. A file that can no longer be found is marked in red.</p>
 <h3>AI</h3>
-<p>The notes Claude writes for itself about the scheme: what it represents, the decisions taken with you, where it ties to the code. You can read them here but not change them. When there are some, the AI label is lit.</p>
+<p>The notes the AI chat writes for itself about the scheme: what it represents, the decisions taken with you, where it ties to the code. You can read them here but not change them. When there are some, the AI label is lit.</p>

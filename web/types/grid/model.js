@@ -693,7 +693,7 @@ function applyOp(s, op, iconExists) {
   }
 }
 
-// ------------------------------------------------------------------ text for Claude
+// ------------------------------------------------------------------ text for the AI chat
 
 /** Bounds (in cells) of everything drawn, or null when empty. */
 export function bounds(s) {

@@ -31,7 +31,7 @@ const stage = $("#stage");
 /** What the editors tell the shell, the same for every kind of scheme. */
 const hooks = {
   onCommit: (ds) => commit(ds),
-  // a change in progress (typing, dragging): the legend follows, and the server too (Claude reads it), without an undo step
+  // a change in progress (typing, dragging): the legend follows, and the server too (the AI chat reads it), without an undo step
   onLive: (ds) => {
     legend.render();
     if (ds) scheduleSync(ds);
@@ -149,7 +149,7 @@ async function flushSync(ds) {
     ds.version = Math.max(ds.version, r.version);
     ds.status = ds.syncTimer ? "pending" : "saved";
   } else if (r.status === 409) {
-    toast("The scheme changed meanwhile (Claude?): reloaded", true);
+    toast("The scheme changed meanwhile (the AI chat?): reloaded", true);
     ds.status = "saved";
     await reloadDoc(ds, true);
   } else {
@@ -159,7 +159,7 @@ async function flushSync(ds) {
   renderTabs();
 }
 
-/** The server's document replaces ours (Claude's edit, a save, a change on disk): one more undo step. */
+/** The server's document replaces ours (the AI chat's edit, a save, a change on disk): one more undo step. */
 async function reloadDoc(ds, force = false) {
   const r = await api.get(`/api/doc?tab=${encodeURIComponent(ds.id)}`);
   if (r.error || (!force && r.version <= ds.version)) return;
@@ -201,6 +201,7 @@ async function loadState() {
   if (!app.active || !app.tabs.some((t) => t.id === app.active)) app.active = s.active;
   $("#new-btn").disabled = !app.root;
   $("#open-btn").disabled = !app.root;
+  renderProjectBar();
   // the first time the editor opens with no scheme open, the guide is opened (and selected)
   if (!app.started) {
     app.started = true;
@@ -234,13 +235,13 @@ async function show(id) {
   // an example of the plugin needs no project folder
   if (!app.root && !isExample(id)) {
     setDoc(null);
-    fill(empty, el("div", {}, bi("folder2-open", 28), el("strong", {}, "No project folder yet"), "Ask Claude to open Schemes (/schemes:open): it asks which folder to work in."));
+    fill(empty, el("div", {}, bi("folder2-open", 28), el("strong", {}, "No project folder yet"), "Ask the AI chat to open Schemes (/schemes:open): it asks which folder to work in."));
     empty.hidden = false;
     return;
   }
   if (!id) {
     setDoc(null);
-    fill(empty, el("div", {}, bi("grid-3x3", 28), el("strong", {}, "No open scheme"), "Create one with “+ New” or open one with “+ Open”, or ask Claude."));
+    fill(empty, el("div", {}, bi("grid-3x3", 28), el("strong", {}, "No open scheme"), "Create one with “+ New” or open one with “+ Open”, or ask the AI chat."));
     empty.hidden = false;
     return;
   }
@@ -592,7 +593,7 @@ async function exportImage() {
   } catch (e) {
     return toast(`Export failed: ${e.message}`, true);
   }
-  // a download, as any file the browser saves (Claude's schemes_export writes the file instead)
+  // a download, as any file the browser saves (the AI chat's schemes_export writes the file instead)
   const href = out.svg !== undefined ? URL.createObjectURL(new Blob([out.svg], { type: "image/svg+xml" })) : out.png;
   const a = el("a", { href, download: fileName() });
   document.body.append(a);
@@ -806,7 +807,7 @@ function wrapEditor(ed) {
     drawFrame();
     const z = $("#zoom-bar .zoom-val");
     if (z && ed.ds && ed === editor) z.textContent = zoomText(ed);
-    // the text size, changed by an undo or by Claude (not while it is being typed)
+    // the text size, changed by an undo or by the AI chat (not while it is being typed)
     const f = $("#font-bar .nf-input");
     if (f && ed.ds && ed === editor && document.activeElement !== f && f.value !== String(ed.fontSize)) f.value = String(ed.fontSize);
   };
@@ -1125,13 +1126,13 @@ async function checkDescDocs() {
 }
 setInterval(checkDescDocs, 4000);
 
-/** The AI notes of the scheme: Claude writes them through MCP (schemes_ai); here they can only be read. */
+/** The AI notes of the scheme: the AI chat writes them through MCP (schemes_ai); here they can only be read. */
 function showAi() {
   const box = $("#ai-notes");
   const v = editor.ds?.doc.ai ?? "";
   box.textContent = v;
   box.classList.toggle("empty", !v);
-  if (!v) box.textContent = editor.ds ? "No notes yet. Claude writes here what it needs to remember about this scheme." : "";
+  if (!v) box.textContent = editor.ds ? "No notes yet. The AI chat writes here what it needs to remember about this scheme." : "";
   $("#side-tabs .ai-tab").classList.toggle("has", !!v);
 }
 description.addEventListener("input", () => {
@@ -1143,7 +1144,7 @@ description.addEventListener("input", () => {
 description.addEventListener("change", () => editor.ds && commit(editor.ds));
 description.addEventListener("keydown", (e) => e.stopPropagation());
 
-// ---------------------------------------------------------------- Claude asks for an image
+// ---------------------------------------------------------------- The AI chat asks for an image
 
 async function onRender(req) {
   try {
@@ -1218,7 +1219,7 @@ events.addEventListener("state", () => {
   openDialog.onState();
 });
 
-// The connection to the server: lost (Claude Code closed or restarted the plugin, the computer slept),
+// The connection to the server: lost (the AI chat closed or restarted the plugin, the computer slept),
 // the stream comes back by itself; then all is read again, as the events in between are lost.
 const conn = { boot: null, chat: null, lost: false, timer: null, since: 0 };
 events.addEventListener("error", () => {
@@ -1245,11 +1246,27 @@ events.addEventListener("open", async () => {
     // another server process: its tabs and versions are its own, nothing of ours is kept
     for (const ds of app.docs.values()) clearTimeout(ds.syncTimer);
     app.docs.clear();
-    if (other) toast(`This address now belongs to another chat ("${who.label}"): ask Claude for this chat's editor (/schemes:open)`, true);
+    if (other) toast(`This address now belongs to another chat ("${who.label}"): ask the AI chat for this chat's editor (/schemes:open)`, true);
   }
   await loadState();
   if (!restarted) for (const ds of [...app.docs.values()]) await reloadDoc(ds);
 });
+
+/** The band at the bottom while the chat has no project folder: why + New and + Open are off, and what to do. */
+function renderProjectBar() {
+  const bar = $("#project-bar");
+  if (app.root) {
+    bar.hidden = true;
+    return fill(bar);
+  }
+  fill(bar,
+    bi("folder-x", 22),
+    el("div", { class: "msg" },
+      el("strong", {}, "No project folder yet: + New and + Open are off."),
+      el("span", {}, "The schemes are read from and saved to a folder the AI chat chooses: type ",
+        el("code", {}, "/schemes:open"), " in the AI chat, or tell it which folder to use (usually ", el("code", {}, "schemes"), "). The Docs and the examples work meanwhile.")));
+  bar.hidden = false;
+}
 
 function renderConn() {
   const bar = $("#conn-bar");
@@ -1262,7 +1279,7 @@ function renderConn() {
     bi("plug", 14),
     el("span", {}, s < 15
       ? "Not connected to the Schemes server: reconnecting…"
-      : "Not connected to the Schemes server. It stops when its Claude Code chat closes: ask Claude to open the editor again (/schemes:open)."));
+      : "Not connected to the Schemes server. It stops when its AI chat closes: ask the AI chat to open the editor again (/schemes:open)."));
   bar.hidden = false;
 }
 events.addEventListener("focus", (e) => {

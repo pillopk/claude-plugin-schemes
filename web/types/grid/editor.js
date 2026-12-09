@@ -1,5 +1,5 @@
 // The grid scheme's canvas: infinite grid, zoom 8-128 px per cell, the tools (color, icon,
-// rectangle, line, text), editing with handles, and the image for Claude.
+// rectangle, line, text), editing with handles, and the image for the AI chat.
 import { fitCells, percentZoom } from "../../fitview.js";
 import { bi, iconCursor, iconImage, iconsReady, onIconLoaded } from "../../icons.js";
 import { inkOn, newImage } from "../../image.js";
@@ -58,7 +58,7 @@ export function measureText(text, w, cell = REF) {
   return m;
 }
 
-/** The rows a text needs at the 32 px reference cell: the `h` written in the file, for Claude. */
+/** The rows a text needs at the 32 px reference cell: the `h` written in the file, for the AI chat. */
 export const measureRows = (text, w) => measureText(text, w, REF).rows;
 
 /** The text of a box wrapped like the textarea does, for images drawn on a canvas. */
@@ -303,7 +303,7 @@ export function drawScene(ctx, schema, idx, view, W, H, opts = {}) {
 }
 
 /**
- * The scheme as an image, with one cell of margin. For Claude (no `cell`): a PNG on the editor's dark
+ * The scheme as an image, with one cell of margin. For the AI chat (no `cell`): a PNG on the editor's dark
  * grid, the cell size fitting the image, with coordinates on the edges and the sizes of rects and lines.
  * Export (`cell` px per cell): PNG or SVG (`format`) on a transparent, white or black `background`,
  * without the grid: just the scheme and its texts, with the names of rects and lines only if `names`.
@@ -357,7 +357,7 @@ export class GridEditor {
   /**
    * stage: the element that holds the canvas. hooks: onCommit(ds) after each finished change,
    * onLive(ds) during a change (legend refresh), onTool() when tool/color/icon change,
-   * onSelection(info) for Claude, pickColor()/pickIcon() to open the pickers.
+   * onSelection(info) for the AI chat, pickColor()/pickIcon() to open the pickers.
    */
   constructor(stage, hooks) {
     this.stage = stage;
@@ -442,11 +442,11 @@ export class GridEditor {
     this.changed();
   }
 
-  /** The document changed from outside (undo, Claude, legend). */
+  /** The document changed from outside (undo, the AI chat, legend). */
   changed() {
     if (this.ds) {
       this.idx = index(this.schema);
-      // texts from Claude or from the file carry an estimated height: measure the real one
+      // texts from the AI chat or from the file carry an estimated height: measure the real one
       let fixed = false;
       for (const t of this.schema.texts ?? []) {
         const h = measureRows(t.text, t.w);
@@ -1078,7 +1078,7 @@ export class GridEditor {
     return true;
   }
 
-  // ------------------------------------------------------------ what Claude reads
+  // ------------------------------------------------------------ what the AI chat reads
 
   reportSelection() {
     clearTimeout(this.selTimer);

@@ -342,6 +342,14 @@ input, select, textarea { font: inherit; color: var(--text-bright); }
 #stale-bar[hidden] { display: none; }
 #conn-bar { position: absolute; top: 48px; left: 50%; transform: translateX(-50%); z-index: 41; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 40px); padding: 8px 12px; border-radius: 6px; background: #2b2412f2; border: 1px solid #e0a43a; box-shadow: 0 4px 14px #0008; color: var(--text-bright); font-size: 12px; }
 #conn-bar[hidden] { display: none; }
+/* no project folder: a band anchored to the bottom of the page, in the flow (it covers nothing: #main gets shorter) */
+#project-bar { display: flex; align-items: center; gap: 14px; height: 64px; box-sizing: border-box; padding: 0 20px; background: #e0a43a; color: #1d1608; border-top: 2px solid #ffc861; font-size: 13px; }
+#project-bar[hidden] { display: none; }
+#project-bar > .bi { flex: none; }
+#project-bar .msg { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+#project-bar strong { font-size: 14px; font-weight: 700; }
+#project-bar code { padding: 0 4px; border-radius: 3px; background: #0000001f; font: 600 12px var(--mono); }
+body:has(#project-bar:not([hidden])) #main { height: calc(100% - 34px - 64px); }
 #conn-bar > .bi { color: #e0a43a; flex: none; }
 #stale-bar > .bi { color: var(--red); flex: none; }
 #stale-bar .msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

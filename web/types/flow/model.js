@@ -906,7 +906,7 @@ function outputLabel(s, e) {
   return o ? o.label || o.id : e.out;
 }
 
-// ------------------------------------------------------------------ text for Claude
+// ------------------------------------------------------------------ text for the AI chat
 
 /** Bounds (in cells) of the blocks, or null when there are none. */
 export function bounds(s) {

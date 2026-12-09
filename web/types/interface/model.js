@@ -1927,7 +1927,7 @@ function applyOp(s, op) {
   }
 }
 
-// ------------------------------------------------------------------ text for Claude
+// ------------------------------------------------------------------ text for the AI chat
 
 /** A readable description: the screen, its columns and rows, the regions (with theirs), the description. */
 export function describe(s) {

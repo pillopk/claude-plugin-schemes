@@ -1,7 +1,7 @@
 {
   "name": "schemes",
-  "version": "0.6.18",
-  "description": "Draw graphic schemes (grid of colored cells, icons, rectangles and lines, with a legend and a description) to explain to Claude what to do. Live web editor with one tab per scheme, editable by the user and by Claude through MCP.",
+  "version": "0.6.20",
+  "description": "Draw graphic schemes (grid of colored cells, icons, rectangles and lines, with a legend and a description) to explain to the AI chat what to do. Live web editor with one tab per scheme, editable by the user and by the AI chat through MCP.",
   "author": { "name": "BitForFun" },
   "keywords": ["scheme", "diagram", "grid", "legend", "editor"],
   "mcpServers": {

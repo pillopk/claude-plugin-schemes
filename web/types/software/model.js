@@ -1042,7 +1042,7 @@ export function topLevelIn(s, area) {
   return [...groups.filter((g) => !inner.has(g.id)).map((g) => g.id), ...nodes.filter((n) => !inner.has(n.id)).map((n) => n.id)];
 }
 
-// ------------------------------------------------------------------ text for Claude
+// ------------------------------------------------------------------ text for the AI chat
 
 /** Bounds (in cells) of the nodes and groups, or null when there are none. */
 export function bounds(s) {

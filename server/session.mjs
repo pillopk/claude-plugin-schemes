@@ -1,6 +1,6 @@
 // The chat's state: the project folder, the open schemes (one tab each, saved or not), the file
 // watcher, the editor's selection and the render requests sent to the editor (screenshots).
-// The server holds the live document of every tab: the editor and Claude both change it there,
+// The server holds the live document of every tab: the editor and the AI chat both change it there,
 // and "save" writes it to its .schema file.
 import { EventEmitter } from "node:events";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, unwatchFile, watchFile, writeFileSync } from "node:fs";
@@ -528,7 +528,7 @@ export class Session extends EventEmitter {
     const next = normalizeFile(doc);
     next.name = tab.doc.name; // renaming happens only when saving
     next.created = tab.doc.created;
-    // the AI notes are written by Claude only: whatever the editor sends, they stay
+    // the AI notes are written by the AI chat only: whatever the editor sends, they stay
     delete next.ai;
     if (tab.doc.ai) next.ai = tab.doc.ai;
     if (JSON.stringify(next.schema) === JSON.stringify(tab.doc.schema)) return tab.version;
@@ -545,7 +545,7 @@ export class Session extends EventEmitter {
     return tab.version;
   }
 
-  /** Claude's edits: `fn(schema)` returns the new schema; the editor reloads it. */
+  /** The AI chat's edits: `fn(schema)` returns the new schema; the editor reloads it. */
   change(ref, fn) {
     const tab = this.pick(ref);
     const schema = fn(structuredClone(tab.doc.schema), tab);
@@ -558,7 +558,7 @@ export class Session extends EventEmitter {
     return tab;
   }
 
-  /** The AI notes of a tab (Claude only): `text` replaces them, or is added at the end with `append`. */
+  /** The AI notes of a tab (the AI chat only): `text` replaces them, or is added at the end with `append`. */
   setAi(ref, text, { append = false } = {}) {
     const tab = this.pick(ref);
     const t = String(text ?? "");
@@ -709,7 +709,7 @@ export class Session extends EventEmitter {
   // ------------------------------------------------------------ rendering (in the browser)
 
   /** Asks the editor to draw a tab to PNG. Resolves with { png: Buffer, width, height }. */
-  /** `cell`: the size in px of a cell in the image (export); without it, an image for Claude to look at. */
+  /** `cell`: the size in px of a cell in the image (export); without it, an image for the AI chat to look at. */
   render(ref, { timeout = 20000, cell, names, format, background } = {}) {
     const tab = this.pick(ref);
     if (this.viewers === 0) return Promise.reject(new Error("nessun editor aperto nel browser: l'immagine la disegna l'editor. Apri l'indirizzo (schemes_tabs) e riprova."));

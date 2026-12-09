@@ -303,18 +303,18 @@ export class InterfaceEditor {
     this.barSig = null;
     if (this.ds) {
       if (this.editing && !this.item(this.editing.id)) this.editing = null;
-      // a style gone (an undo, Claude): its tool goes on without it
+      // a style gone (an undo, the AI chat): its tool goes on without it
       if (this.toolStyle && !findStyle(this.schema, this.toolStyle)) this.toolStyle = null;
       if (this.hover && !findRegion(this.schema, this.hover)) this.hover = null;
       if (this.dataForm && !findContent(this.schema, this.dataForm)) this.dataForm = null;
       if (this.pagesRegion && !findRegion(this.schema, this.pagesRegion)?.body) this.pagesRegion = null;
-      // the region drilled into is gone (an undo, Claude): back to the screen
+      // the region drilled into is gone (an undo, the AI chat): back to the screen
       if (this.fid && !findRegion(this.schema, this.fid)) {
         this.ds.frame = "";
         this.fit();
       }
     }
-    // another screen (an undo, Claude; a flow page: another width): all of it in view again
+    // another screen (an undo, the AI chat; a flow page: another width): all of it in view again
     if (this.ds && this.shownScreen && this.shownScreen !== screenSize(this.schema).join("x")) this.fit();
     this.hooks.onTool?.();
     this.render();
@@ -2947,7 +2947,7 @@ function contrast(hex) {
 
 /**
  * The scheme as an image: the screen with its regions and contents and the two bars with the sizes.
- * For Claude (no `cell`) a PNG at most 1400 px wide or tall, with the lines of the columns and rows; an
+ * For the AI chat (no `cell`) a PNG at most 1400 px wide or tall, with the lines of the columns and rows; an
  * export at the real size of the screen, PNG or SVG (`format`), without those lines: the screen keeps
  * its dark color (the mockup itself), the rest of the image is transparent (no background to choose).
  */

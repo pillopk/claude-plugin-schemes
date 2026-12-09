@@ -329,7 +329,7 @@ ${t.doc.ai}` : `${t.doc.name}: nessuna nota AI.`;
     },
     {
       name: "schemes_screenshot",
-      description: "Ti mostra (a te, Claude) l'immagine dello schema, disegnata dall'editor nel browser: celle, icone, rettangoli e linee con i loro nomi, e le coordinate ai bordi.",
+      description: "Ti mostra (a te) l'immagine dello schema, disegnata dall'editor nel browser: celle, icone, rettangoli e linee con i loro nomi, e le coordinate ai bordi.",
       inputSchema: { type: "object", properties: { tab: { type: "string" } } },
       run: async (a) => {
         const t = session.pick(a.tab);

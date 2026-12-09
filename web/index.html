@@ -9,7 +9,7 @@
 </head>
 <body>
   <header id="bar">
-    <div id="who" title="The Claude chat this editor belongs to: each chat has its own"></div>
+    <div id="who" title="The AI chat this editor belongs to: each chat has its own"></div>
     <nav id="tabs" aria-label="Open schemes"></nav>
     <button id="docs-btn" type="button" title="The guide to the editor: toolbars, buttons, mouse and keys, and each kind of scheme">Docs</button>
     <div id="new-wrap">
@@ -42,20 +42,22 @@
         <button type="button" role="tab" data-pane="legend" class="on">Legend</button>
         <button type="button" role="tab" data-pane="styles" class="styles-tab" hidden>Styles</button>
         <button type="button" role="tab" data-pane="description">Description</button>
-        <button type="button" role="tab" data-pane="ai" class="ai-tab" title="AI notes: written by Claude for the AI models, read-only here">AI</button>
+        <button type="button" role="tab" data-pane="ai" class="ai-tab" title="AI notes: written by the AI chat for the AI models, read-only here">AI</button>
       </div>
       <div id="pane-legend" class="pane"></div>
       <div id="pane-styles" class="pane" hidden></div>
       <div id="pane-description" class="pane" hidden>
-        <textarea id="description" spellcheck="true" placeholder="Describe the scheme: what it shows, what Claude should do with it…"></textarea>
+        <textarea id="description" spellcheck="true" placeholder="Describe the scheme: what it shows, what the AI chat should do with it…"></textarea>
         <section id="desc-docs"></section>
       </div>
       <div id="pane-ai" class="pane" hidden>
-        <div class="ai-head">Notes for the AI models · written by Claude (MCP), read-only here</div>
+        <div class="ai-head">Notes for the AI models · written by the AI chat (MCP), read-only here</div>
         <div id="ai-notes"></div>
       </div>
     </aside>
   </main>
+  <!-- no project folder yet: + New and + Open are off until the AI chat chooses one -->
+  <div id="project-bar" role="alert" hidden></div>
   <div id="modal" hidden></div>
   <div id="toast"></div>
   <script type="module" src="app.js"></script>

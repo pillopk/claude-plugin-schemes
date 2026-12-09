@@ -25,8 +25,8 @@ To compose the pages of a website from reusable sections (header, hero, footer�
 
 ## Approaches
 
-1. **Height saved in the row, kept up to date by the editor** — chosen. The row stores the section's file and its last known height, so the model and the server always know the page's height without reading other files. The editor re-reads the sections every 5 s (like the Body Container pages, through `/api/scheme`, which also returns the live unsaved version of a section open in a tab) and updates the height. When Claude links a section with MCP, the server reads it once (`session.readScheme`).
-2. Height computed by the server whenever it loads or saves a scheme, pushed to the open pages. More robust for Claude, but much more server code and a server-side cycle check. Not chosen.
+1. **Height saved in the row, kept up to date by the editor** — chosen. The row stores the section's file and its last known height, so the model and the server always know the page's height without reading other files. The editor re-reads the sections every 5 s (like the Body Container pages, through `/api/scheme`, which also returns the live unsaved version of a section open in a tab) and updates the height. When the AI chat links a section with MCP, the server reads it once (`session.readScheme`).
+2. Height computed by the server whenever it loads or saves a scheme, pushed to the open pages. More robust for the AI chat, but much more server code and a server-side cycle check. Not chosen.
 3. Height not saved (editor only). Dropped: `schemes_read`, `pageSize` and the export would see a page of the wrong height.
 
 ## Design

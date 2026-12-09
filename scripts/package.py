@@ -23,16 +23,16 @@ TREES = ["server", "web", "skills", "commands", "examples"]
 
 INSTALL = """# Schemes {version}
 
-Claude Code plugin for drawing graphic schemes that explain to Claude what to do: `.schema` files
+AI chat plugin for drawing graphic schemes that explain to the AI chat what to do: `.schema` files
 (JSON) in a project folder, a web editor with one tab per scheme, editable in real time by the user
-and by Claude via MCP. Five types: the grid scheme (colored cells, icons, rectangles, lines and
+and by the AI chat via MCP. Five types: the grid scheme (colored cells, icons, rectangles, lines and
 texts), the relational scheme (entities with properties, notes and links), the flowchart (start,
 process, decision and end blocks connected by arrows), the wireframe (the layout of a screen in
 columns and rows, with regions, repeaters, media and texts with their styles) and the architecture scheme
 (the architecture of an application: services and application parts with icon and shape, connected
 by links and grouped), with legend and description.
 
-Requires Node 20 or newer (it is there wherever Claude Code is installed with npm). Nothing else to install.
+Requires Node 20 or newer (it is there wherever the AI chat is installed with npm). Nothing else to install.
 
 ## Install (for all sessions)
 
@@ -45,7 +45,7 @@ To try it in a single session, even without extracting it: `claude --plugin-dir 
 
 ## Use
 
-In a session: `/schemes:open` (or `/schemes:open <scheme>`). Claude asks for the project folder
+In a session: `/schemes:open` (or `/schemes:open <scheme>`). The AI chat asks for the project folder
 (usually a `schemes` folder), then gives the editor address.
 In the editor: + New / + Open at the top right; Save, Export image and Import legend at the top left;
 tools at the bottom (color, icon, rectangle, line, text); legend and description on the right.

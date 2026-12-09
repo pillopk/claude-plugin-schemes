@@ -1,5 +1,5 @@
 // The Docs tab: the guide to the editor's interface, in the page only (the server does not know it,
-// Claude does not see it, it is not saved). A home page with the common parts and one page per scheme
+// The AI chat does not see it, it is not saved). A home page with the common parts and one page per scheme
 // type (`web/help/<id>.html`, listed in `help/pages.js`), with a column of links on the right. While it
 // is shown it covers the canvas and the right column, which stay laid out underneath.
 import { biMarkup, loadIcons } from "./icons.js";

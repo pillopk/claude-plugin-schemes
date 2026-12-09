@@ -1,4 +1,4 @@
-// Claude Code gone without closing the plugin's stdin (on Windows the end of stdin may never come):
+// The AI chat gone without closing the plugin's stdin (on Windows the end of stdin may never come):
 // the server would stay, an orphan holding its port. The parent is checked every few seconds.
 
 /** Is the process `pid` still there? */

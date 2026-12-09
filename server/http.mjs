@@ -67,7 +67,7 @@ function portFree(port) {
 }
 
 /**
- * This chat's port held by this chat's previous server (Claude Code restarted, or reloaded the plugin,
+ * This chat's port held by this chat's previous server (the AI chat restarted, or reloaded the plugin,
  * and the old process stayed): it is asked to save and stop, and this one takes the port. Any other
  * listener (another chat, another program) is left alone. True when the port is free afterwards.
  */

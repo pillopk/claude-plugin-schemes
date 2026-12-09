@@ -1,9 +1,9 @@
 ---
 name: schemes
-description: Graphical schemes (.schema) the user draws in the Schemes web editor to explain to Claude what to do. Use it when the user talks about a scheme, says things like "guarda lo schema" or "guarda lo schema che ho disegnato", mentions the grid, entities and properties (relational scheme), flowcharts, the layout of a screen, a wireframe or interface (columns and rows), the architecture of an application or software (services, databases, APIs, linked containers), the legend or description of a scheme, opens or creates a .schema file, asks to draw or edit a scheme, and every time you are about to use a schemes_ tool.
+description: Graphical schemes (.schema) the user draws in the Schemes web editor to explain to the AI chat what to do. Use it when the user talks about a scheme, says things like "guarda lo schema" or "guarda lo schema che ho disegnato", mentions the grid, entities and properties (relational scheme), flowcharts, the layout of a screen, a wireframe or interface (columns and rows), the architecture of an application or software (services, databases, APIs, linked containers), the legend or description of a scheme, opens or creates a .schema file, asks to draw or edit a scheme, and every time you are about to use a schemes_ tool.
 ---
 
-# Schemes: schemes to explain things to Claude
+# Schemes: schemes to explain things to the AI chat
 
 The user draws schemes in the web editor (one tab per scheme) to explain something to you: a map, a room, a layout, a path. **Your first task is to read them** (`schemes_read`) and understand them; you can also edit them in real time (`schemes_edit`).
 

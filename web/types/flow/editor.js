@@ -1784,7 +1784,7 @@ function paintBlock(ctx, b, f = 1) {
 }
 
 /**
- * The flowchart as an image, with one cell of margin. For Claude (no `cell`): a PNG on the editor's dark
+ * The flowchart as an image, with one cell of margin. For the AI chat (no `cell`): a PNG on the editor's dark
  * grid, cell size fitted to the image, with the cell numbers on the edges. Export (`cell` px per cell):
  * PNG or SVG (`format`) of just the scheme, without the grid, on a transparent, white or black `background`.
  */
@@ -1827,7 +1827,7 @@ export async function renderImage(schema, { cell: fixed, format = "png", backgro
   const ruler = fixed ? 0 : 22;
   const W = cols * cell + ruler;
   const H = rows * cell + ruler;
-  // for Claude a PNG on the editor's dark grid; an export without the grid, on the background asked
+  // for the AI chat a PNG on the editor's dark grid; an export without the grid, on the background asked
   const img = newImage(W, H, fixed ? { format, background } : { background: BG });
   const ctx = img.ctx;
   const view = { ox: ruler + (margin - b0.x) * cell, oy: ruler + (margin - b0.y) * cell, cell };
