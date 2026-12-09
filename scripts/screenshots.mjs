@@ -3,8 +3,11 @@
 // It starts its own test server on port 47991 (never the user's 47993) with examples/ as the project
 // folder, drives Microsoft Edge headless through the DevTools protocol and stops both at the end.
 // Node 20 needs --experimental-websocket (the WebSocket client is built in from Node 22).
+// Then it composes docs/images/patchwork.png, the README's first image, from all the screenshots;
+// with --patchwork it only composes it again from the screenshots already there; image names
+// (e.g. `wireframe-flow`) retake only those screenshots.
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,8 +27,25 @@ const SHOTS = [
   ["master-data.schema", "relational-detail", 1600, 900, 3],
   ["application.schema", "wireframe", 1600, 900, 0],
   ["application-form-3.schema", "wireframe-form", 1600, 900, 0],
+  ["site-home.schema", "wireframe-flow", 1600, 900, 0],
   ["website.schema", "architecture", 1600, 900, 0],
 ];
+
+// The README's patchwork: a 4 x 4 grid of 16:9 cells; [image, column, row, cells per side].
+const CELL = [480, 270];
+const GAP = 8;
+const PATCHWORK = [
+  ["wireframe", 0, 0, 2],
+  ["flow", 2, 0, 1],
+  ["grid", 3, 0, 1],
+  ["wireframe-flow", 2, 1, 1],
+  ["relational-detail", 3, 1, 1],
+  ["architecture", 0, 2, 2],
+  ["relational", 2, 2, 2],
+];
+const onlyPatchwork = process.argv.includes("--patchwork");
+const names = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const shots = onlyPatchwork ? [] : SHOTS.filter(([, name]) => !names.length || names.includes(name));
 
 if (typeof WebSocket === "undefined") {
   console.error("run it with: node --experimental-websocket scripts/screenshots.mjs");
@@ -57,8 +77,46 @@ ws.addEventListener("message", (e) => {
 const cdp = (method, params = {}) => new Promise((r) => { const id = ++seq; pending.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
 
 await cdp("Page.enable");
+// Draws the patchwork in the page's canvas (cover and center, rounded corners) and returns it as PNG.
+async function patchwork() {
+  const tiles = PATCHWORK.map(([name, col, row, span]) => ({
+    src: `data:image/png;base64,${readFileSync(join(out, `${name}.png`)).toString("base64")}`,
+    x: GAP + col * (CELL[0] + GAP), y: GAP + row * (CELL[1] + GAP),
+    w: span * CELL[0] + (span - 1) * GAP, h: span * CELL[1] + (span - 1) * GAP,
+  }));
+  const width = GAP + 4 * (CELL[0] + GAP), height = GAP + 4 * (CELL[1] + GAP);
+  const draw = async (tiles, width, height) => {
+    const c = document.createElement("canvas");
+    c.width = width; c.height = height;
+    const g = c.getContext("2d");
+    g.fillStyle = "#2b3440";
+    g.fillRect(0, 0, width, height);
+    for (const t of tiles) {
+      const img = new Image();
+      img.src = t.src;
+      await img.decode();
+      const k = Math.max(t.w / img.width, t.h / img.height);
+      const sw = t.w / k, sh = t.h / k;
+      g.save();
+      g.beginPath();
+      g.roundRect(t.x, t.y, t.w, t.h, 6);
+      g.clip();
+      g.imageSmoothingQuality = "high";
+      g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, t.x, t.y, t.w, t.h);
+      g.restore();
+    }
+    return c.toDataURL("image/png").split(",")[1];
+  };
+  await cdp("Page.navigate", { url: "about:blank" });
+  await sleep(500);
+  const r = await cdp("Runtime.evaluate", { expression: `(${draw})(${JSON.stringify(tiles)}, ${width}, ${height})`, awaitPromise: true, returnByValue: true });
+  if (!r.result?.result?.value) throw new Error(`patchwork: ${JSON.stringify(r.result?.exceptionDetails ?? r)}`);
+  writeFileSync(join(out, "patchwork.png"), Buffer.from(r.result.result.value, "base64"));
+  console.log("docs/images/patchwork.png");
+}
+
 try {
-  for (const [file, name, w, h, zoomIn] of SHOTS) {
+  for (const [file, name, w, h, zoomIn] of shots) {
     await cdp("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
     for (const t of [...session.tabs]) session.closeTab(t.id);
     await fetch(`${base}/api/open`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ file }) });
@@ -72,6 +130,7 @@ try {
     writeFileSync(join(out, `${name}.png`), Buffer.from(shot.result.data, "base64"));
     console.log(`docs/images/${name}.png`);
   }
+  await patchwork();
 } finally {
   ws.close();
   edge.kill();

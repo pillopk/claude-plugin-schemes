@@ -21,7 +21,9 @@ In short, in a Fixed screen the content fits the screen, while a Flow page grows
 
 *The example `examples/application-form-3.schema`: a form linked to the Product entity of `master-data.schema`, with a photo, a description and a video on the right.*
 
-The example `examples/site-home.schema` is a Flow page with its own header, partner strip and footer, and three section rows: hero, features and cards, each its own wireframe (`site-hero.schema`, `site-features.schema`, `site-cards.schema`), so another page can reuse them.
+![The example `examples/site-home.schema`](images/wireframe-flow.png)
+
+*The example `examples/site-home.schema`, a Flow page: its own header, partner strip and footer, and three section rows: hero, features and cards, each its own wireframe (`site-hero.schema`, `site-features.schema`, `site-cards.schema`), so another page can reuse them.*
 
 ## Editor
 

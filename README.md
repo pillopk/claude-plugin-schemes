@@ -2,7 +2,7 @@
 
 AI chat plugin for drawing **graphical schemes** that explain to the AI chat what to do. Schemes live in `.schema` files (JSON) in a project folder, are edited in a web editor, and the AI chat reads and changes them in real time via MCP.
 
-![The Schemes editor with a Wireframe scheme](docs/images/wireframe.png)
+![The Schemes editor with every kind of scheme: Wireframe, Flowchart, Grid, Architecture and Relational](docs/images/patchwork.png)
 
 ## Why
 
@@ -17,15 +17,16 @@ What passes through a scheme is far more useful and precise than a prompt:
 
 ## Scheme types
 
-Five types, chosen with **+ New**. Each one has its own page:
+Five types, chosen with **+ New**; a Wireframe is then either Fixed or Flow. Each type has its own page:
 
-| | Type | What it is for |
+| Type | | What it is for |
 |---|---|---|
-| [![Flowchart](docs/images/flow.png)](docs/flowchart.md) | [**Flowchart**](docs/flowchart.md) (`flow`) | a flow diagram with start, process, decision and end blocks connected by arrows |
-| [![Architecture](docs/images/architecture.png)](docs/architecture.md) | [**Architecture**](docs/architecture.md) (`software` in the files) | the architecture of an application: services and application parts, connected by links and grouped |
-| [![Relational](docs/images/relational.png)](docs/relational.md) | [**Relational**](docs/relational.md) (`relational`) | entities with a title, properties and a note, connected by links and grouped |
-| [![Wireframe](docs/images/wireframe.png)](docs/wireframe.md) | [**Wireframe**](docs/wireframe.md) (`interface` in the file) | the layout of a screen (16:9, 9:16, 1:1 or 4:3) or of a scrolling web page (Xs to HD wide), divided into columns and rows |
-| [![Grid](docs/images/grid.png)](docs/grid.md) | [**Grid**](docs/grid.md) (`grid`) | a grid of colored cells, icons, rectangles, lines and texts |
+| [**Flowchart**](docs/flowchart.md) | [![Flowchart](docs/images/flow.png)](docs/flowchart.md) | a flow diagram with start, process, decision and end blocks connected by arrows |
+| [**Architecture**](docs/architecture.md) | [![Architecture](docs/images/architecture.png)](docs/architecture.md) | the architecture of an application: services and application parts, connected by links and grouped |
+| [**Relational**](docs/relational.md) | [![Relational](docs/images/relational.png)](docs/relational.md) | entities with a title, properties and a note, connected by links and grouped |
+| [**Wireframe Fixed**](docs/wireframe.md#fixed-or-flow) | [![Wireframe Fixed](docs/images/wireframe.png)](docs/wireframe.md#fixed-or-flow) | the layout of a screen that does not scroll (16:9, 9:16, 1:1 or 4:3), divided into columns and rows: an application window, a dialog, a form |
+| [**Wireframe Flow**](docs/wireframe.md#fixed-or-flow) | [![Wireframe Flow](docs/images/wireframe-flow.png)](docs/wireframe.md#fixed-or-flow) | a web page that scrolls (Xs to HD wide), as tall as its rows, with section rows that reuse other wireframes |
+| [**Grid**](docs/grid.md) | [![Grid](docs/images/grid.png)](docs/grid.md) | a grid of colored cells, icons, rectangles, lines and texts |
 
 ## Installation
 
