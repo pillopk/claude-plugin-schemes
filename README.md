@@ -24,8 +24,8 @@ Five types, chosen with **+ New**; a Wireframe is then either Fixed or Flow. Eac
 | [**Flowchart**](docs/flowchart.md) | [![Flowchart](docs/images/flow.png)](docs/flowchart.md) | a flow diagram with start, process, decision and end blocks connected by arrows |
 | [**Architecture**](docs/architecture.md) | [![Architecture](docs/images/architecture.png)](docs/architecture.md) | the architecture of an application: services and application parts, connected by links and grouped |
 | [**Relational**](docs/relational.md) | [![Relational](docs/images/relational.png)](docs/relational.md) | entities with a title, properties and a note, connected by links and grouped |
-| [**Wireframe Fixed**](docs/wireframe.md#fixed-or-flow) | [![Wireframe Fixed](docs/images/wireframe.png)](docs/wireframe.md#fixed-or-flow) | the layout of a screen that does not scroll (16:9, 9:16, 1:1 or 4:3), divided into columns and rows: an application window, a dialog, a form |
-| [**Wireframe Flow**](docs/wireframe.md#fixed-or-flow) | [![Wireframe Flow](docs/images/wireframe-flow.png)](docs/wireframe.md#fixed-or-flow) | a web page that scrolls (Xs to HD wide), as tall as its rows, with section rows that reuse other wireframes |
+| [**Wireframe Fixed**](docs/wireframe.md#fixed-screen) | [![Wireframe Fixed](docs/images/wireframe.png)](docs/wireframe.md#fixed-screen) | the layout of a screen that does not scroll (16:9, 9:16, 1:1 or 4:3), divided into columns and rows: an application window, a dialog, a form |
+| [**Wireframe Flow**](docs/wireframe.md#flow-page) | [![Wireframe Flow](docs/images/wireframe-flow.png)](docs/wireframe.md#flow-page) | a web page that scrolls (Xs to HD wide), as tall as its rows, with section rows that reuse other wireframes |
 | [**Grid**](docs/grid.md) | [![Grid](docs/images/grid.png)](docs/grid.md) | a grid of colored cells, icons, rectangles, lines and texts |
 
 ## Installation

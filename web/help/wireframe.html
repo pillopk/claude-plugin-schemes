@@ -2,33 +2,38 @@
 <p class="lead">The layout of a screen, or of a page of a website, divided into columns and rows, with regions, repeaters, media, texts and forms. The parts every scheme shares are on the <a data-help="home">Home</a> page.</p>
 
 <h2>Fixed or Flow</h2>
-<p>A new wireframe asks at once what it is, and the choice is required:</p>
+<p>A new wireframe asks at once what it is, and the choice is required: a <b>Fixed</b> screen or a <b>Flow</b> page. They differ only in the screen and its rows; everything else on this page works the same in both.</p>
+
+<h3>Fixed screen</h3>
 <ul>
-  <li><b>Fixed</b>: a finished screen of exactly its format (16:9, 9:16, 4:3, 1:1). Nothing scrolls; columns and rows always fill the screen together. For an application window, a dialog, an app view.</li>
-  <li><b>Flow</b>: a page that scrolls, like a website. It has a width instead of a format, and its height is the sum of its rows, each with its own height in px.</li>
+  <li>A finished screen of exactly its format. Nothing scrolls: for an application window, a dialog, an app view.</li>
+  <li>The formats are at the top right: 9:16, 16:9, 4:3, 1:1.</li>
+  <li>Its rows, like its columns, are in % or px and always fill the screen together: when one grows, another shrinks.</li>
+  <li>It opens with the whole screen in view.</li>
+</ul>
+
+<h3>Flow page</h3>
+<ul>
+  <li>A page that scrolls, like a website. In place of the formats, the top right has its widths: Xs, Sm, Md, Lg, Xl, XXL, HD (the tooltip says the px, from 375 to 1920). The screen is the part of the page seen at once.</li>
+  <li>Its rows are in px only, and the page is as tall as their sum: <b>+</b> under the bar adds a row of 240 px, dragging the bottom border of a row changes only that row (the page grows or shrinks), a click on its size types it. No px / % on these rows.</li>
+  <li><span class="ico" data-bi="layers"></span><b>Section</b>, on hovering over a row's size: the row holds another wireframe of the folder, read only, to compose a site from reusable sections. On a section row: open, unlink, delete.</li>
+  <li><span class="ico" data-bi="arrows-vertical"></span><b>Scrollbar</b>, at the top right: an orange scrollbar next to the rows; drag its thumb to see which part of the page fits on the screen.</li>
+  <li>It opens fitted to its width, with its top in view. Export image gives the whole page, with a dashed line where the screen ends.</li>
 </ul>
 
 <h2>The toolbar at the top left</h2>
 <table>
   <tr><th>Button</th><th>What it does</th></tr>
   <tr><td><span class="ico" data-bi="floppy"></span>Save <kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Asks to confirm the name, then writes the file. If a file with that name exists, it asks whether to overwrite it.</td></tr>
-  <tr><td><span class="ico" data-bi="file-earmark-image"></span>Export image <kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>An image of the screen at its real size, downloaded by the browser: the name and the format (<b>PNG</b>, or <b>SVG</b>, sharp at any size). The screen keeps its dark color and is transparent around it. A Flow page is exported whole, with a dashed line where the screen ends.</td></tr>
+  <tr><td><span class="ico" data-bi="file-earmark-image"></span>Export image <kbd>Ctrl</kbd>+<kbd>E</kbd></td><td>An image of the screen at its real size, downloaded by the browser: the name and the format (<b>PNG</b>, or <b>SVG</b>, sharp at any size). The screen keeps its dark color and is transparent around it.</td></tr>
 </table>
 <p>There is no Import legend nor Select and move in a wireframe.</p>
-
-<h2>The toolbar at the top right</h2>
-<table>
-  <tr><th>Part</th><th>What it does</th></tr>
-  <tr><td>Formats (Fixed)</td><td>9:16, 16:9, 4:3, 1:1: the size of the screen.</td></tr>
-  <tr><td>Widths (Flow)</td><td>Xs, Sm, Md, Lg, Xl, XXL, HD: the width of the page (the tooltip says the px, from 375 to 1920).</td></tr>
-  <tr><td><span class="ico" data-bi="arrows-vertical"></span>Scrollbar (Flow)</td><td>Shows an orange scrollbar next to the rows: drag its thumb to see which part of the page fits on the screen.</td></tr>
-</table>
 
 <h2>Zoom and view</h2>
 <ul>
   <li>The zoom: 100% is the screen at its real size, and it goes from 5% to 400%. A click on the number shows the usual sizes, a double click goes to 100%.</li>
-  <li>The fits of the zoom bar work on the screen (or on the region drilled into). A Flow page opens fitted to its width, with its top in view.</li>
-  <li>Dragging on empty space moves the view (with the right or middle button too). There is no Select and move.</li>
+  <li>The fits of the zoom bar work on the screen (or on the region drilled into).</li>
+  <li>Dragging on empty space moves the view (with the right or middle button too).</li>
 </ul>
 
 <h2>Columns and rows</h2>
@@ -41,7 +46,7 @@
   <tr><td>Click on a divider</td><td>A dialog with a small drawing of the space and the two sizes: type the one you want, the other takes the rest; a click on the other box sets that one instead.</td></tr>
   <tr><td>Hover over a size</td><td><b>px / %</b> switches the unit keeping the size; <span class="ico" data-bi="trash3"></span>deletes it (its space goes to a neighbor).</td></tr>
 </table>
-<p>In a <b>Flow</b> page the rows are in px only: <b>+</b> under the bar adds a row of 240 px, dragging the bottom border of a row changes only that row (the page grows or shrinks), a click on its size types it. Hovering over a size also shows <span class="ico" data-bi="layers"></span>section: the row holds another wireframe of the folder, read only (to compose a site from reusable sections); on a section row: open, unlink, delete.</p>
+<p>The rows of a <b>Flow</b> page work in their own way: see <b>Flow page</b> above.</p>
 
 <h2>The bottom bar</h2>
 <p>Each tool is dragged over the cells (the crossings of columns and rows) it should take. After placing, the tool turns off; <kbd>Ctrl</kbd> keeps it. A right click puts it down.</p>
@@ -58,7 +63,6 @@
 <h2>Mouse and keys</h2>
 <table>
   <tr><th>Action</th><th>What it does</th></tr>
-  <tr><td>Drag with the left button on empty space</td><td>Moves the view.</td></tr>
   <tr><td>Double click on a region</td><td>Drilldown into it.</td></tr>
   <tr><td>Double click on a content</td><td>Its properties.</td></tr>
   <tr><td>Right click with no tool and nothing being edited</td><td>Up one level of drilldown.</td></tr>
@@ -71,7 +75,7 @@
 <h2>Regions and contents</h2>
 <table>
   <tr><th>Action</th><th>What it does</th></tr>
-  <tr><td>Hover over a region</td><td><span class="ico" data-bi="arrows-move"></span>edit (handles; on release it fits the cells), <span class="ico" data-bi="pencil"></span>properties, the pin (<b>Flow</b>: on the cells; <b>Absolute</b>: free position and size in px), <span class="ico" data-bi="trash3"></span>delete, and the drilldown.</td></tr>
+  <tr><td>Hover over a region</td><td><span class="ico" data-bi="arrows-move"></span>edit (handles; on release it fits the cells), <span class="ico" data-bi="pencil"></span>properties, the pin (the region's position, not a Flow page: <b>Flow</b> on the cells, <b>Absolute</b> free position and size in px), <span class="ico" data-bi="trash3"></span>delete, and the drilldown.</td></tr>
   <tr><td>Drilldown (its button, or a double click)</td><td>Zooms into the region: the bars now divide its inside, where you place more regions and contents. The path at the top left goes back to any level; a right click goes up one level, <kbd>Esc</kbd> back to the screen.</td></tr>
   <tr><td>Properties</td><td>A dialog next to the canvas: name, color, margin (or X Y W H when absolute), padding; you see each change at once, Cancel puts it back.</td></tr>
   <tr><td>Hover over a content</td><td>Edit, properties (a double click too) and delete.</td></tr>
