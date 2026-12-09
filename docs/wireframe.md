@@ -1,6 +1,6 @@
 # Wireframe
 
-[← Schemes](../README.md) · [Grid](grid.md) · [Relational](relational.md) · [Flowchart](flowchart.md) · [Wireframe](wireframe.md) · [Architecture](architecture.md)
+[← Schemes](../README.md) · [Editor](editor.md) · [Grid](grid.md) · [Relational](relational.md) · [Flowchart](flowchart.md) · [Wireframe](wireframe.md) · [Architecture](architecture.md)
 
 The layout of a screen (16:9, 9:16, 1:1 or 4:3), or of a page of a website (from Xs to HD wide), divided into columns and rows, with regions, repeaters, media, texts and forms. Type in the file: `interface` (the old name of the Wireframe).
 
@@ -46,9 +46,11 @@ A page that scrolls, like a website.
 
 ## Editor
 
+The common parts of the editor (top bar, toolbar, canvas, zoom, right column) are described in [Editor](editor.md); this page has what is particular to the Wireframe.
+
 What follows is the same in a Fixed screen and in a Flow page.
 
-- **Screen**: a rectangle with a light gray border on the dark canvas, as large as the screen. The wheel zooms (from 5% to 400%); as in every scheme a click on the zoom number opens an upward menu with the usual sizes, 25, 50, 75, 100, 150, 200 and 400% (here 100% = the screen at its real size), and a double click goes straight to 100%; left of the zoom bar the three fit buttons of every scheme: the height (vertical arrows: all of it from top to bottom), the width (horizontal arrows) and all of it (F); dragging on empty space (or with the right or middle button) pans. 1rem is always 16 px.
+- **Screen**: a rectangle with a light gray border on the dark canvas, as large as the screen. The zoom goes from 5% to 400% (100% = the screen at its real size), and the fit buttons work on the screen (or on the region entered). There is no Select: dragging on empty space with any button pans. 1rem is always 16 px.
 - **Bars**: at the top the **columns** bar, on the left the **rows** bar, anchored to the canvas edges even when zooming and panning; each column or row has the color of its unit, pastel blue for percentages and pastel peach for fixed pixels; they follow the screen in length. At the start there is a single column and a single row of 100%, with the measure in the center (the row of a Flow page is in px).
   - Hovering over a bar shows a dashed line, with the two measures that would result; a **click cuts** in two there (pieces at whole percentage points, or at 10 px if the column is in px; with Shift without rounding).
   - The **dividers** between columns (or rows) can be **dragged**: the two neighbors change, their sum stays.
