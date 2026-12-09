@@ -1,14 +1,19 @@
 // The Open dialog (+ Open): a modal in the middle of the page with the tree of the project folder
-// (folders and .schema files) at the top. A click on a file opens it, or brings its tab forward (asking
-// first, when the tab has unsaved changes, whether to keep them or go back to the file on disk); files
+// (folders and .schema files) at the top. A click on a file selects it, Ctrl+click adds it to the
+// selection or takes it out; Open at the bottom right (or Enter, or a double click) opens the selected
+// files, or brings their tabs forward (asking first, when a tab has unsaved changes, whether to keep them
+// or go back to the file on disk); files
 // can be renamed and deleted, folders created, renamed and deleted, all inside the project folder
 // (/api/tree, /api/fs/info, /api/fs). Each file row shows its kind and last change, with the icon
-// buttons on the right; an open file has its name in cyan.
+// buttons on the right; an open file has its name in cyan. All folders start closed; the two buttons
+// before the filter close or open them all, and the open ones and the scroll are kept per project folder.
 import { bi } from "./icons.js";
 import { api, el, fill } from "./util.js";
 
 const EXT = ".schema";
-const COLLAPSED = "schemes.open.collapsed";
+/** Per project folder: the folders left open and the tree's scroll, kept between one opening and the next. */
+const EXPANDED = "schemes.open.expanded";
+const SCROLL = "schemes.open.scroll";
 
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
@@ -28,9 +33,34 @@ export function initOpen({ types, onOpened }) {
   const longWhen = (ms) => new Date(ms).toLocaleString("en-GB", { dateStyle: "full", timeStyle: "medium" });
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-  /** Folders the user closed (the others are open: a new folder shows its content at once). */
-  const collapsed = new Set(store.get(COLLAPSED) ?? []);
-  const saveCollapsed = () => store.set(COLLAPSED, [...collapsed]);
+  /**
+   * The folders the user opened (all closed at first), remembered per project folder with the tree's
+   * scroll: the dialog opens again as it was left.
+   */
+  let expanded = new Set();
+  let stateKey = null;
+  const useProject = (key) => {
+    if (key === stateKey) return;
+    stateKey = key;
+    expanded = new Set(store.get(`${EXPANDED}:${key}`) ?? []);
+  };
+  const saveExpanded = () => stateKey !== null && store.set(`${EXPANDED}:${stateKey}`, [...expanded]);
+  const saveScroll = () => stateKey !== null && parts && store.set(`${SCROLL}:${stateKey}`, parts.tree.scrollTop);
+  const isOpenDir = (path) => expanded.has(path);
+  /** Every folder of the tree, by path. */
+  const allDirs = (entries = data.tree, out = []) => {
+    for (const e of entries) if (e.type === "dir") { out.push(e.path); allDirs(e.children ?? [], out); }
+    return out;
+  };
+  /** A renamed folder's open state (and its subfolders') goes with it; a deleted one's goes away. */
+  const moveExpanded = (from, to) => {
+    for (const p of [...expanded]) {
+      if (p !== from && !p.startsWith(`${from}/`)) continue;
+      expanded.delete(p);
+      if (to !== null) expanded.add(`${to}${p.slice(from.length)}`);
+    }
+    saveExpanded();
+  };
 
   let modal = null;
   /** The last tree from the server: the project folder, its entries, the open tabs on its files. */
@@ -39,6 +69,20 @@ export function initOpen({ types, onOpened }) {
   let editing = null;
   /** The row the keyboard is on (a path). */
   let cursor = null;
+  /** The selected files (paths), opened by the Open button: a click selects one, Ctrl+click adds or takes out. */
+  let selected = new Set();
+  /** Every file of the tree, in the tree's order. */
+  const allFiles = (entries = data.tree, out = []) => {
+    for (const e of entries) {
+      if (e.type === "dir") allFiles(e.children ?? [], out);
+      else out.push(e.path);
+    }
+    return out;
+  };
+  /** The selection after a rename: a renamed file, or the files of a renamed folder, stay selected. */
+  const moveSelected = (from, to) => {
+    selected = new Set([...selected].map((p) => (p === from || p.startsWith(`${from}/`) ? `${to}${p.slice(from.length)}` : p)));
+  };
   /** A state event arrived while typing: read the tree again once done. */
   let stale = false;
   let parts = null;
@@ -48,6 +92,7 @@ export function initOpen({ types, onOpened }) {
   const isOpen = () => !!modal;
 
   function close() {
+    saveScroll();
     modal?.remove();
     modal = null;
     parts = null;
@@ -69,6 +114,9 @@ export function initOpen({ types, onOpened }) {
       data = { root: "", name: "", tree: [], open: [] };
       status(r.error, true);
     } else data = r;
+    if (data.root) useProject(data.root);
+    const files = new Set(allFiles());
+    selected = new Set([...selected].filter((p) => files.has(p)));
     if (parts) {
       parts.path.textContent = data.name;
       parts.path.title = data.root;
@@ -89,7 +137,7 @@ export function initOpen({ types, onOpened }) {
       for (const e of entries) {
         if (q && !matches(e)) continue;
         rows.push({ entry: e, depth });
-        if (e.type === "dir" && (q || !collapsed.has(e.path))) {
+        if (e.type === "dir" && (q || isOpenDir(e.path))) {
           if (editing?.kind === "mkdir" && editing.path === e.path) rows.push({ entry: { type: "new", path: e.path }, depth: depth + 1 });
           walk(e.children ?? [], depth + 1);
         }
@@ -118,13 +166,17 @@ export function initOpen({ types, onOpened }) {
       if (editing?.kind === "rename") input.select();
     }
     parts.tree.querySelector(".row.cursor")?.scrollIntoView({ block: "nearest" });
+    const n = selected.size;
+    parts.openBtn.disabled = !n;
+    parts.openBtn.textContent = n > 1 ? `Open ${n} files` : "Open";
+    parts.openBtn.title = n ? `Open ${[...selected].join(", ")} (Enter)` : "Select a file first (Ctrl+click adds more)";
   }
 
   function row({ entry: e, depth }) {
     const indent = { style: `padding-left:${10 + depth * 18}px` };
     if (e.type === "new") return newFolderRow(e.path, indent);
     const dir = e.type === "dir";
-    const shut = dir && collapsed.has(e.path) && !parts.filter.value.trim();
+    const shut = dir && !isOpenDir(e.path) && !parts.filter.value.trim();
     const tab = !dir && openTab(e.path);
     const renaming = editing?.kind === "rename" && editing.path === e.path;
     const name = renaming
@@ -138,13 +190,19 @@ export function initOpen({ types, onOpened }) {
       act("trash3", dir ? "Delete the folder and its content (Delete)" : "Delete the file (Delete)", () => askDelete(e)),
     ];
     return el("div", {
-      class: `row ${dir ? "dir" : "file"}${cursor === e.path ? " cursor" : ""}${tab ? " is-open" : ""}`,
-      role: "treeitem", "aria-expanded": dir ? String(!shut) : undefined, "data-path": e.path, ...indent,
-      onclick: () => {
+      class: `row ${dir ? "dir" : "file"}${cursor === e.path ? " cursor" : ""}${tab ? " is-open" : ""}${selected.has(e.path) ? " selected" : ""}`,
+      role: "treeitem", "aria-expanded": dir ? String(!shut) : undefined, "aria-selected": dir ? undefined : String(selected.has(e.path)),
+      "data-path": e.path, ...indent,
+      onclick: (ev) => {
         if (editing) return;
         cursor = e.path;
-        if (dir) toggle(e.path);
-        else choose(e.path);
+        if (dir) return ev.ctrlKey || ev.metaKey ? render() : toggle(e.path);
+        pick(e.path, ev.ctrlKey || ev.metaKey);
+      },
+      ondblclick: () => {
+        if (editing || dir) return;
+        selected = new Set([e.path]);
+        openSelected();
       },
     },
     dir ? el("span", { class: `chev${shut ? "" : " down"}` }, bi("chevron-right", 12)) : el("span", { class: "chev" }),
@@ -194,8 +252,8 @@ export function initOpen({ types, onOpened }) {
         status(r.error, true);
         return stopEditing();
       }
-      collapsed.delete(parent);
-      saveCollapsed();
+      if (parent) expanded.add(parent);
+      saveExpanded();
       cursor = r.path;
       status(`Created ${r.path}`);
       editing = null;
@@ -217,19 +275,45 @@ export function initOpen({ types, onOpened }) {
   }
 
   function toggle(path) {
-    if (collapsed.has(path)) collapsed.delete(path);
-    else collapsed.add(path);
-    saveCollapsed();
+    if (expanded.has(path)) expanded.delete(path);
+    else expanded.add(path);
+    saveExpanded();
     render();
+  }
+
+  /** The two buttons before the filter: every folder closed, or every folder open. */
+  function setAll(open) {
+    expanded = new Set(open ? allDirs() : []);
+    saveExpanded();
+    if (!open) cursor = null;
+    render();
+    parts?.tree.focus();
   }
 
   /**
    * Opens a scheme, or brings its tab forward. A tab with unsaved changes asks first: keep them, or go
    * back to the file as it is on disk (the changes dropped, as Reload from disk).
    */
-  async function choose(path) {
-    const tab = openTab(path);
-    if (tab?.dirty) {
+  /** A click on a file: it alone is selected; with Ctrl (or Cmd) it is added to the selection, or taken out. */
+  function pick(path, add) {
+    if (!add) selected = new Set([path]);
+    else if (selected.has(path)) selected.delete(path);
+    else selected.add(path);
+    render();
+  }
+
+  /**
+   * Opens the selected files (in the tree's order), or brings their tabs forward; the last one is shown.
+   * A file whose tab has unsaved changes asks first whether to keep them or go back to the file on disk;
+   * every question comes before anything is done, and Cancel on one opens nothing.
+   */
+  async function openSelected() {
+    const paths = allFiles().filter((p) => selected.has(p));
+    if (!paths.length) return;
+    const resets = [];
+    for (const path of paths) {
+      const tab = openTab(path);
+      if (!tab?.dirty) continue;
       const answer = await confirm({
         title: `${path} is already open`,
         lines: [
@@ -240,15 +324,20 @@ export function initOpen({ types, onOpened }) {
         alt: { label: "Back to the original", value: "reset", cls: "danger" },
       });
       if (!answer) return;
-      if (answer === "reset") {
-        const r = await api.post("/api/reload", { tab: tab.tab });
-        if (r.error) return status(r.error, true);
-      }
+      if (answer === "reset") resets.push(tab.tab);
     }
-    const r = await api.post("/api/open", { file: path });
-    if (r.error) return status(r.error, true);
+    for (const tab of resets) {
+      const r = await api.post("/api/reload", { tab });
+      if (r.error) return status(r.error, true);
+    }
+    let last = null;
+    for (const path of paths) {
+      const r = await api.post("/api/open", { file: path });
+      if (r.error) return status(`${path}: ${r.error}`, true);
+      last = r.tab;
+    }
     close();
-    onOpened(r.tab);
+    onOpened(last);
   }
 
   function startRename(path) {
@@ -260,8 +349,8 @@ export function initOpen({ types, onOpened }) {
 
   function startMkdir(parent) {
     if (parent) {
-      collapsed.delete(parent);
-      saveCollapsed();
+      expanded.add(parent);
+      saveExpanded();
     }
     editing = { kind: "mkdir", path: parent };
     status("");
@@ -290,11 +379,8 @@ export function initOpen({ types, onOpened }) {
     const r = await api.post("/api/fs", { op: "rename", path: e.path, name: value });
     if (r.error) status(r.error, true);
     else {
-      if (collapsed.has(r.from)) {
-        collapsed.delete(r.from);
-        collapsed.add(r.to);
-        saveCollapsed();
-      }
+      moveExpanded(r.from, r.to);
+      moveSelected(r.from, r.to);
       cursor = r.to;
       status(`Renamed to ${r.to}`);
     }
@@ -327,7 +413,10 @@ export function initOpen({ types, onOpened }) {
     if (!ok) return;
     const r = await api.post("/api/fs", { op: "delete", path: e.path });
     if (r.error) status(r.error, true);
-    else status(`Deleted ${r.path}`);
+    else {
+      moveExpanded(r.path, null);
+      status(`Deleted ${r.path}`);
+    }
     await load();
   }
 
@@ -393,7 +482,10 @@ export function initOpen({ types, onOpened }) {
     const cur = rows[at]?.entry;
     const move = (i) => {
       if (!rows.length) return;
-      cursor = rows[Math.max(0, Math.min(rows.length - 1, i))].entry.path;
+      const to = rows[Math.max(0, Math.min(rows.length - 1, i))].entry;
+      cursor = to.path;
+      // the keyboard selects the file it lands on, as a click does
+      if (to.type === "file") selected = new Set([to.path]);
       render();
       if (!inInput) parts.tree.focus();
     };
@@ -401,19 +493,22 @@ export function initOpen({ types, onOpened }) {
     else if (e.key === "ArrowUp") { e.preventDefault(); move(at < 0 ? 0 : at - 1); }
     else if (e.key === "Enter") {
       e.preventDefault();
-      const target = cur ?? rows.find((r) => r.entry.type === "file")?.entry;
-      if (!target) return;
-      if (target.type === "dir") toggle(target.path);
-      else choose(target.path);
+      if (cur?.type === "dir") return toggle(cur.path);
+      if (!selected.size) {
+        const first = cur ?? rows.find((r) => r.entry.type === "file")?.entry;
+        if (!first) return;
+        selected = new Set([first.path]);
+      }
+      openSelected();
     } else if (inInput) {
       return; // typing in the filter
     } else if (e.key === "ArrowRight" && cur?.type === "dir") {
       e.preventDefault();
-      if (collapsed.has(cur.path)) toggle(cur.path);
+      if (!isOpenDir(cur.path)) toggle(cur.path);
       else move(at + 1);
     } else if (e.key === "ArrowLeft" && cur) {
       e.preventDefault();
-      if (cur.type === "dir" && !collapsed.has(cur.path)) toggle(cur.path);
+      if (cur.type === "dir" && isOpenDir(cur.path)) toggle(cur.path);
       else if (parentOf(cur.path)) move(rows.findIndex((r) => r.entry.path === parentOf(cur.path)));
     } else if (e.key === "F2" && cur) { e.preventDefault(); startRename(cur.path); }
     else if (e.key === "Delete" && cur) { e.preventDefault(); askDelete(cur); }
@@ -427,17 +522,21 @@ export function initOpen({ types, onOpened }) {
     const tree = el("div", { class: "tree", role: "tree", tabindex: "0", "aria-label": "Files of the project folder" });
     const statusEl = el("div", { class: "status", role: "status" });
     const newRoot = el("button", { type: "button", class: "new-folder", title: "New folder in the project folder" }, bi("folder-plus", 14), "New folder");
+    const openBtn = el("button", { type: "button", class: "btn primary open-sel", disabled: true, onclick: () => openSelected() }, "Open");
     const shut = el("button", { type: "button", class: "x", title: "Close (Esc)", "aria-label": "Close" }, bi("x-lg", 14));
     const path = el("span", { class: "path" });
+    const foldBtn = (ico, title, open) =>
+      el("button", { type: "button", class: "x fold", title, "aria-label": title, onclick: () => setAll(open) }, bi(ico, 14));
     const box = el("div", { class: "box", role: "dialog", "aria-modal": "true", "aria-labelledby": "omodal-title" },
       el("div", { class: "head" },
         el("h3", { id: "omodal-title" }, "Open", path),
+        el("div", { class: "folds" }, foldBtn("arrows-collapse", "Close every folder", false), foldBtn("arrows-expand", "Open every folder", true)),
         el("div", { class: "filter" }, filter, clear),
         shut),
       tree,
-      el("div", { class: "foot" }, newRoot, statusEl, el("span", { class: "hint" }, "Click a file to open it · F2 rename · Del delete")));
+      el("div", { class: "foot" }, newRoot, statusEl, el("span", { class: "hint" }, "Click selects · Ctrl+click adds · F2 rename · Del delete"), openBtn));
     modal = el("div", { id: "open-dialog", class: "omodal", onclick: (e) => { if (e.target === modal && !parts?.confirm) close(); } }, box);
-    parts = { filter, tree, status: statusEl, box, path, confirm: null };
+    parts = { filter, tree, status: statusEl, box, path, openBtn, confirm: null };
     document.body.append(modal);
     document.addEventListener("keydown", onKey, true);
     document.addEventListener("pointerdown", onRight, true);
@@ -449,6 +548,8 @@ export function initOpen({ types, onOpened }) {
       const first = visible().find((r) => r.entry.type === "file");
       if (filter.value.trim() && first) {
         cursor = first.entry.path;
+        // the first match is selected, so Enter opens it; a selection of several files is kept
+        if (selected.size <= 1) selected = new Set([first.entry.path]);
         render();
         filter.focus();
       }
@@ -461,9 +562,14 @@ export function initOpen({ types, onOpened }) {
     });
     shut.addEventListener("click", close);
     newRoot.addEventListener("click", () => startMkdir(""));
+    tree.addEventListener("scroll", saveScroll);
     editing = null;
+    cursor = null;
+    selected = new Set();
     filter.focus();
     await load();
+    // the tree as it was left: the same folders open, the same scroll
+    if (parts) tree.scrollTop = Number(store.get(`${SCROLL}:${stateKey}`)) || 0;
     filter.focus();
   }
 

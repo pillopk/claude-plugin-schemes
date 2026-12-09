@@ -60,6 +60,9 @@ input, select, textarea { font: inherit; color: var(--text-bright); }
 .omodal h3 { margin: 0; display: flex; align-items: baseline; gap: 10px; min-width: 0; color: var(--text-bright); font-size: 15px; font-weight: 600; white-space: nowrap; }
 .omodal h3 .path { overflow: hidden; text-overflow: ellipsis; color: var(--text-dim); font: 12px var(--mono); }
 .omodal .filter { position: relative; flex: 1; min-width: 120px; max-width: 300px; margin-left: auto; }
+/* close / open every folder: icon buttons before the filter */
+.omodal .folds { display: flex; gap: 2px; margin-left: auto; }
+.omodal .folds + .filter { margin-left: 0; }
 .omodal .filter input { width: 100%; height: 30px; padding: 0 28px 0 8px; background: var(--bg); color: var(--text-bright); border: 1px solid var(--line-2); border-radius: 4px; font: 12px var(--mono); outline: none; user-select: text; }
 .omodal .filter input:focus { border-color: var(--sel); }
 .omodal .x { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 4px; color: var(--text-dim); }
@@ -70,6 +73,9 @@ input, select, textarea { font: inherit; color: var(--text-bright); }
 .omodal .row { display: flex; align-items: center; gap: 6px; height: 30px; padding-right: 8px; cursor: pointer; font: 12px var(--mono); color: var(--text); }
 .omodal .row:hover { background: var(--surface-2); }
 .omodal .row.cursor { background: #18a0fb1a; box-shadow: inset 2px 0 0 var(--sel); }
+.omodal .row.selected { background: #18a0fb38; }
+.omodal .row.selected:hover { background: #18a0fb4a; }
+.omodal .row.selected.cursor { box-shadow: inset 2px 0 0 var(--sel); }
 .omodal .row.new { cursor: default; }
 .omodal .row .chev { display: grid; place-items: center; flex: none; width: 16px; height: 16px; color: var(--text-dim); transition: transform .12s; }
 .omodal .row .chev.down { transform: rotate(90deg); }
@@ -98,6 +104,9 @@ input, select, textarea { font: inherit; color: var(--text-bright); }
 .omodal .status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: 12px; }
 .omodal .status.error { color: #ff7a6e; }
 .omodal .hint { flex: none; color: var(--text-dim); font-size: 11px; }
+/* Open: on when there is a selection */
+.omodal .open-sel { flex: none; min-width: 84px; }
+.omodal .open-sel:disabled, .omodal .open-sel:disabled:hover { opacity: .4; cursor: default; background: var(--sel); }
 .omodal .oconfirm { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; background: #0b0f12c0; }
 .omodal .oconfirm .box { width: min(460px, calc(100% - 40px)); height: auto; padding: 18px 20px; border-top: 4px solid var(--sel); }
 .omodal .oconfirm .box.danger { border-top-color: var(--red); }

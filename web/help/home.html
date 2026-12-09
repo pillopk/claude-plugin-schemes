@@ -14,21 +14,24 @@
     A new scheme stays unsaved until you save it. A <span class="ico" data-bi="lightbulb"></span> before the name marks one of the plugin's <a data-help="examples">examples</a>: you can change it, <b>it can't be saved</b>, and closing it asks nothing. The <b>Docs</b> tab is this guide: it is only in this page, Claude doesn't see it.</td></tr>
   <tr><td><span class="ico">Docs</span></td><td>Opens this guide in its tab, or brings the tab forward if it is open.</td></tr>
   <tr><td><span class="ico">+ New</span></td><td>A new scheme: the menu lists the kinds (Flowchart, Architecture, Relational, Wireframe, Grid). It is named after its kind and a number that grows across all kinds (<code>relational-1</code>, then <code>architecture-2</code>, then <code>wireframe-3</code>), and it is written to the project folder only when you save it.</td></tr>
-  <tr><td><span class="ico">+ Open</span></td><td>A dialog with the tree of the project folder: folders, then <code>.schema</code> files. A click on a file opens it, a click on a folder closes or opens it; a scheme already open (its name in cyan) is brought forward. See <b>The Open dialog</b> below.</td></tr>
+  <tr><td><span class="ico">+ Open</span></td><td>A dialog with the tree of the project folder: folders, then <code>.schema</code> files. A click on a file selects it, <b>Open</b> at the bottom right opens what is selected; a click on a folder closes or opens it; a scheme already open (its name in cyan) is brought forward. See <b>The Open dialog</b> below.</td></tr>
 </table>
 <p>+ New and + Open are off until Claude has chosen the project folder: ask Claude to open Schemes (<code>/schemes:open</code>).</p>
 
 <h2>The Open dialog</h2>
 <p>+ Open shows the project folder as a tree, in the middle of the page: folders first, then the <code>.schema</code> files (other files are not shown). The filter at the top keeps the files whose path contains what you type, with their folders.</p>
+<p>The first time every folder is closed. Then the dialog opens again as you left it: the same folders open, the tree scrolled to the same place.</p>
 <table>
-  <tr><td>A file row</td><td>Its name (in cyan when it is open in a tab), its kind (<code>?</code> if it can't be read) and its last change; on the right <span class="ico" data-bi="pencil"></span> rename and <span class="ico" data-bi="trash3"></span> delete. A click opens it.</td></tr>
-  <tr><td>A folder row</td><td><span class="ico" data-bi="folder-plus"></span> new folder inside, <span class="ico" data-bi="pencil"></span> rename, <span class="ico" data-bi="trash3"></span> delete (the folder and everything in it). A click closes or opens it; the closed ones are remembered.</td></tr>
+  <tr><td>A file row</td><td>Its name (in cyan when it is open in a tab), its kind (<code>?</code> if it can't be read) and its last change; on the right <span class="ico" data-bi="pencil"></span> rename and <span class="ico" data-bi="trash3"></span> delete. A click selects it, Ctrl+click adds it to the selection or takes it out, a double click opens it.</td></tr>
+  <tr><td>A folder row</td><td><span class="ico" data-bi="folder-plus"></span> new folder inside, <span class="ico" data-bi="pencil"></span> rename, <span class="ico" data-bi="trash3"></span> delete (the folder and everything in it). A click closes or opens it.</td></tr>
+  <tr><td><span class="ico" data-bi="arrows-collapse"></span> <span class="ico" data-bi="arrows-expand"></span></td><td>Before the filter: close every folder, open every folder.</td></tr>
   <tr><td><span class="ico" data-bi="folder-plus"></span> New folder</td><td>At the bottom: a new folder in the project folder.</td></tr>
-  <tr><td>Keys</td><td>Arrows to move (left and right close and open folders), Enter to open, F2 to rename, Delete to delete, Esc or a right click to close.</td></tr>
+  <tr><td><span class="ico">Open</span></td><td>At the bottom right, on when a file is selected: opens the selected files (<b>Open 3 files</b> with three), or brings their tabs forward; the last one is shown.</td></tr>
+  <tr><td>Keys</td><td>Arrows to move (left and right close and open folders), Enter to open the selection, F2 to rename, Delete to delete, Esc or a right click to close.</td></tr>
 </table>
 <p>A rename happens in the row: Enter or a click elsewhere confirms, Esc cancels; a file keeps <code>.schema</code> and its scheme takes the new name. Open tabs follow a renamed file or folder, with their unsaved changes. A delete always asks first, says which tabs close and can't be undone.</p>
 <p>The links of other schemes (a subprocess, the pages of a body container, a section row, a linked form, the Links of an Architecture) are not changed: before a rename or a delete the dialog lists the schemes that link to it, whose links will lead nowhere.</p>
-<p>A click on a file whose tab has unsaved changes asks first: <b>Keep the changes</b> brings the tab forward as it is, <b>Back to the original</b> drops the changes and shows the file as it is on disk.</p>
+<p>Opening a file whose tab has unsaved changes asks first: <b>Keep the changes</b> brings the tab forward as it is, <b>Back to the original</b> drops the changes and shows the file as it is on disk.</p>
 <p>Nothing outside the project folder can be touched.</p>
 
 <h2>The toolbar at the top left</h2>
