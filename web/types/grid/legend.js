@@ -1,8 +1,9 @@
 // The Legend tab of the grid scheme: colors, then icons, then rectangles, then lines. Every
 // description can be edited; colors and icons pick their tool, rects and lines change color.
+// One legend for all the layers: a color (an icon) has the same description in each of them.
 import { bi } from "../../icons.js";
 import { el, fill } from "../../util.js";
-import { deleteItem, groupItems, removeEntry } from "./model.js";
+import { deleteItem, groupItems, layerList, layerOfItem, legendOf, removeEntryAll, setEntryLabel } from "./model.js";
 import { measureRows } from "./editor.js";
 
 function fit(t) {
@@ -23,8 +24,9 @@ export class GridLegend {
     });
   }
 
+  /** The whole scheme (all its layers). */
   get schema() {
-    return this.editor.schema;
+    return this.editor.root;
   }
 
   /** Re-renders, except while a description is being typed (then right after). */
@@ -35,14 +37,18 @@ export class GridLegend {
       return;
     }
     this.pending = false;
-    const s = this.schema;
-    if (!s) return fill(this.root);
+    const root = this.schema;
+    if (!root) return fill(this.root);
+    // colors and icons with their cells in all the layers; rects, lines and texts of every layer
+    const legend = legendOf(root);
+    const layers = layerList(root).map((l) => l.data);
+    const all = (k) => layers.flatMap((l) => l[k] ?? []);
     const sections = [];
-    if (s.colors.length) sections.push(this.section("Colors", s.colors.map((c) => this.colorRow(c))));
-    if (s.icons.length) sections.push(this.section("Icons", s.icons.map((c) => this.iconRow(c))));
-    if (s.rects.length) sections.push(this.section("Rectangles", groupItems(s.rects).map((g) => this.groupRow(g, "rect"))));
-    if (s.lines.length) sections.push(this.section("Lines", groupItems(s.lines).map((g) => this.groupRow(g, "line"))));
-    if (s.texts?.length) sections.push(this.section("Texts", s.texts.map((t) => this.textRow(t))));
+    if (legend.colors.length) sections.push(this.section("Colors", legend.colors.map((c) => this.colorRow(c))));
+    if (legend.icons.length) sections.push(this.section("Icons", legend.icons.map((c) => this.iconRow(c))));
+    if (all("rects").length) sections.push(this.section("Rectangles", groupItems(all("rects")).map((g) => this.groupRow(g, "rect"))));
+    if (all("lines").length) sections.push(this.section("Lines", groupItems(all("lines")).map((g) => this.groupRow(g, "line"))));
+    if (all("texts").length) sections.push(this.section("Texts", all("texts").map((t) => this.textRow(t))));
     if (!sections.length) {
       sections.push(el("div", { class: "lg-empty" },
         el("strong", {}, "Nothing here yet"),
@@ -94,14 +100,14 @@ export class GridLegend {
   }
 
   async removeEntry(kind, value, what) {
-    const n = (kind === "color" ? this.schema.colors : this.schema.icons).find((e) => e[kind] === value)?.cells.length ?? 0;
+    const n = legendOf(this.schema)[kind === "color" ? "colors" : "icons"].find((e) => e[kind] === value)?.cells ?? 0;
     // nothing on the grid uses it: deleted at once; otherwise the dialog says how many cells
     if (n) {
       const cells = n === 1 ? "There is 1 cell" : `There are ${n} cells`;
       const ok = await this.hooks.confirm(`Delete ${what}?`, `${cells} with this ${kind === "color" ? "color" : "icon"} on the grid: ${n === 1 ? "it loses" : "they lose"} it.`, "Delete");
       if (!ok) return;
     }
-    removeEntry(this.schema, kind, value);
+    removeEntryAll(this.schema, kind, value);
     if (this.editor.tool === kind && (kind === "color" ? this.editor.color : this.editor.icon) === value) this.editor.setTool(null);
     this.editor.commit();
   }
@@ -109,14 +115,14 @@ export class GridLegend {
   colorRow(c) {
     return el("div", { class: "lg-row", "data-kind": "color", "data-value": c.color },
       el("button", { type: "button", class: "lg-swatch", style: `background:${c.color}`, title: `Paint with ${c.color}`, onclick: () => this.editor.setTool("color", c.color) }),
-      this.labelInput(() => c.label, (v) => { c.label = v; }, c.color),
+      this.labelInput(() => c.label, (v) => setEntryLabel(this.schema, "color", c.color, v), c.color),
       el("button", { type: "button", class: "lg-btn danger", title: "Delete this color and its cells", onclick: () => this.removeEntry("color", c.color, c.label && c.label !== c.color ? `“${c.label}” (${c.color})` : `the color ${c.color}`) }, bi("trash3", 13)));
   }
 
   iconRow(c) {
     return el("div", { class: "lg-row", "data-kind": "icon", "data-value": c.icon },
       el("button", { type: "button", class: "lg-icon", title: `Paint with ${c.icon}`, onclick: () => this.editor.setTool("icon", c.icon) }, bi(c.icon, 16)),
-      this.labelInput(() => c.label, (v) => { c.label = v; }, c.icon),
+      this.labelInput(() => c.label, (v) => setEntryLabel(this.schema, "icon", c.icon, v), c.icon),
       el("button", { type: "button", class: "lg-btn danger", title: "Delete this icon and its cells", onclick: () => this.removeEntry("icon", c.icon, c.label && c.label !== c.icon ? `“${c.label}” (${c.icon})` : `the icon ${c.icon}`) }, bi("trash3", 13)));
   }
 
@@ -164,7 +170,10 @@ export class GridLegend {
           this.editor.highlight = null;
           // one step of undo for the whole entry
           if (this.editor.editing && ids.includes(this.editor.editing.id)) this.editor.editing = null;
-          for (const id of ids) deleteItem(this.schema, id);
+          for (const id of ids) {
+            const l = layerOfItem(this.schema, id);
+            if (l) deleteItem(l.data, id);
+          }
           this.editor.commit();
         }
       },

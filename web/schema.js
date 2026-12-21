@@ -112,7 +112,10 @@ export function sameButMeasured(type, a, b) {
   const lists = typeOf(type).MEASURED ?? [];
   const strip = (s) => {
     const c = structuredClone(s);
-    for (const k of lists) for (const it of Array.isArray(c?.[k]) ? c[k] : []) delete it.h;
+    // the lists of the scheme and of its layers (a Grid's layers above the bottom one)
+    for (const holder of [c, ...(Array.isArray(c?.layers) ? c.layers : [])]) {
+      for (const k of lists) for (const it of Array.isArray(holder?.[k]) ? holder[k] : []) delete it.h;
+    }
     return JSON.stringify(c);
   };
   return strip(a) === strip(b);

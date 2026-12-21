@@ -553,6 +553,9 @@ async function exportImage() {
   const where = el("div", { class: "where" });
   const presets = el("div", { class: "presets" });
   const names = el("input", { type: "checkbox", checked: exportNames });
+  // a Grid with layers: all of them one over the other, or only the selected one
+  const layered = ui.type === "grid" && (ds.doc.schema.layers?.length ?? 0) > 0;
+  const onlyLayer = el("input", { type: "checkbox" });
   const format = choices([["png", "PNG"], ["svg", "SVG"]], exportFormat);
   const background = choices([["transparent", "Transparent"], ["white", "White"], ["black", "Black"]], "transparent");
   const showPresets = () => fill(presets, EXPORT_PRESETS.map((p) => el("button", {
@@ -576,6 +579,7 @@ async function exportImage() {
       cells ? el("div", { class: "row2" }, el("label", { class: "lbl" }, "Cell size"), size.wrap, el("span", { class: "unit" }, `px (at least ${MIN_EXPORT_CELL})`)) : null,
       cells ? presets : el("div", { class: "where" }, "At the real size of the screen"),
       ui.type === "grid" ? el("label", { class: "check" }, names, "Show the names of rectangles and lines") : null,
+      layered ? el("label", { class: "check" }, onlyLayer, `Only the selected layer (“${editor.layer.name}”); otherwise all of them, one over the other`) : null,
     ],
     ok: "Download",
     focus: input,
@@ -589,7 +593,7 @@ async function exportImage() {
   exportFormat = format.get();
   let out;
   try {
-    out = await (KINDS[ds.doc.type] ?? KINDS.grid).renderImage(ds.doc.schema, { cell, names: names.checked, format: format.get(), background: background.get() });
+    out = await (KINDS[ds.doc.type] ?? KINDS.grid).renderImage(ds.doc.schema, { cell, names: names.checked, format: format.get(), background: background.get(), ...(layered && onlyLayer.checked ? { layer: editor.layer.id } : {}) });
   } catch (e) {
     return toast(`Export failed: ${e.message}`, true);
   }
@@ -957,7 +961,7 @@ function openIconPicker() {
     editor.setTool("icon", name);
     closePopover();
   };
-  const b = iconBrowser({ selected: editor.icon, used: editor.schema.icons.map((c) => c.icon), onPick: pick, onEscape: () => closePopover() });
+  const b = iconBrowser({ selected: editor.icon, used: (editor.usedIcons?.() ?? editor.schema.icons.map((c) => c.icon)), onPick: pick, onEscape: () => closePopover() });
   fill(p, el("div", { class: "pop-title" }, "Icon ", el("span", { class: "muted" }, "Bootstrap Icons")), b.root);
   p.dataset.kind = "icon";
   p.classList.add("wide");
@@ -1149,7 +1153,7 @@ description.addEventListener("keydown", (e) => e.stopPropagation());
 async function onRender(req) {
   try {
     const schema = app.docs.get(req.tab)?.doc.schema ?? req.doc.schema;
-    const out = await (KINDS[req.doc?.type] ?? KINDS.grid).renderImage(schema, { cell: req.cell ?? undefined, names: req.names === true, format: req.format, background: req.background });
+    const out = await (KINDS[req.doc?.type] ?? KINDS.grid).renderImage(schema, { cell: req.cell ?? undefined, names: req.names === true, format: req.format, background: req.background, ...(req.layer !== undefined && req.layer !== null ? { layer: req.layer } : {}) });
     await api.post("/api/rendered", { id: req.id, png: out.png, svg: out.svg, width: out.width, height: out.height });
   } catch (e) {
     await api.post("/api/rendered", { id: req.id, error: e.message });

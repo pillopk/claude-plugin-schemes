@@ -45,6 +45,7 @@ A `.schema` file is a JSON document (UTF-8). The outer part is the same for all 
 - **texts.pointers** (optional): arrows `[{ "corner": "nw"|"ne"|"sw"|"se", "x", "y" }]` from a corner of the box to the center of cell (x, y), one per corner.
 - **texts**: text boxes with the top-left corner on cell (x, y), `w` cells wide (at least 3) and `h` cells high. `h` follows the text: the editor measures it (two lines of text per cell); a file written by hand or by the AI chat may have an estimated value, which the editor corrects. `id` `text-N`; in the legend the description is `text`.
 - The order of the entries is that of the legend (colors, icons, rectangles, lines, texts).
+- **Layers** (optional): the five lists above are the bottom layer; `layers` holds the layers above it, bottom to top, each `{ "id": "layer-2", "name": "Furniture", "colors": [], "icons": [], "rects": [], "lines": [], "texts": [] }` with the same lists; `layer` (`{ "id", "name" }`) names the bottom one, written only when there are other layers or its name is not the default `layer-1` / `Layer 1`. A scheme of one layer is therefore the same file as before, and a file of an older version is one layer. The ids of rects, lines and texts are unique across the layers; a color (an icon) has the same `label` in every layer (one legend).
 
 The server validates and cleans every document (lowercase colors, duplicate cells removed, diagonal lines straightened): a hand-written file with an error is rejected with a message saying what is wrong.
 

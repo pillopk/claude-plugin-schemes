@@ -25,12 +25,14 @@ Celle di un'op: cells:[[x,y],...] oppure area:{x,y,w,h, outline?:true (solo il b
 - {op:"rect", x, y, w, h, color?, label?, id?} rettangolo (id automatico rect-N; label = testo mostrato sopra l'angolo e in legenda, default l'id)
 - {op:"line", x1, y1, x2, y2, color?, label?, dash?, id?} linea orizzontale o verticale (id automatico line-N; ${DASH_HELP})
 - {op:"text", x, y, text, w? (default 4, minimo 3), color?, pointers?, id?} riquadro di testo con l'angolo in alto a sinistra sulla cella (x, y): larghezza fissa in celle, l'altezza segue il testo (id automatico text-N)
-- {op:"move_area", area:{x, y, w, h}, dx, dy} sposta un'area (coordinate delle linee della griglia) col suo contenuto: celle colorate e icone, e rettangoli, linee e testi interamente dentro; le celle spostate sostituiscono quelle di arrivo
+- {op:"move_area", area:{x, y, w, h}, dx, dy, to_layer?} sposta un'area (coordinate delle linee della griglia) col suo contenuto: celle colorate e icone, e rettangoli, linee e testi interamente dentro; le celle spostate sostituiscono quelle di arrivo; con to_layer il contenuto passa in quel layer (poi dx, dy lì)
 - {op:"delete_area", area:{x, y, w, h}} svuota un'area: celle colorate e icone, e rettangoli, linee e testi interamente dentro
 - {op:"set", id, x?, y?, w?, h?, x1?, y1?, x2?, y2?, color?, label?, dash? (linee), text?} (per un testo: x, y, w, text, color, pointers:[{corner:"nw"|"ne"|"sw"|"se", x, y}] = frecce da uno spigolo al centro della cella (x, y), una per spigolo; [] le toglie) · {op:"move", id, dx, dy} · {op:"delete", id}
 - {op:"remove", color:"#rrggbb"} o {op:"remove", icon:"nome"} toglie la voce dalla legenda e tutte le sue celle
 - {op:"label", color|icon|id, label} cambia la descrizione di una voce della legenda (per un testo è il testo stesso)
-- {op:"description", text, append?} testo della scheda Description · {op:"clear"} svuota lo schema (tiene la descrizione)`;
+- {op:"description", text, append?} testo della scheda Description · {op:"clear", layer?} svuota lo schema, o solo quel layer (tiene la descrizione e i layer)
+LAYER: lo schema ha uno o più layer, dal basso verso l'alto; quello più in alto copre quelli sotto (schemes_read li elenca). Le op che disegnano (paint, icon, erase, rect, line, text, move_area, delete_area) accettano layer (id, nome o numero dal basso, 1 = il più basso); senza layer lavorano sul layer selezionato nell'editor (o su quello creato da un'op "layer" prima nella stessa chiamata). set, move, delete e label con id trovano l'elemento in qualunque layer (gli id sono unici in tutto lo schema). La legenda (colori e icone con descrizione) è una sola per tutti i layer.
+- {op:"layer", name?, above?} nuovo layer vuoto sopra il layer above (default in cima) · {op:"layer_delete", layer} elimina un layer col suo contenuto (mai l'ultimo) · {op:"layer_rename", layer, name} · {op:"layer_move", layer, to:"up"|"down"|"top"|"bottom"|posizione (1 = in basso)}`;
 
 const EDIT_DESCRIPTION = `Modifica uno schema aperto (default l'attivo), in tempo reale: l'editor si aggiorna e per l'utente è un passo di annullamento. Tutte le op o nessuna; lo schema resta da salvare (schemes_save). Le op dipendono dal tipo dello schema (schemes_read lo dice).
 
@@ -164,11 +166,12 @@ export function tools(session, web) {
         parts.push("", t.doc.ai ? `NOTE AI (tue, con schemes_ai; l'utente le vede ma non le modifica):
 ${t.doc.ai}` : "NOTE AI: (vuote; schemes_ai per scriverle)");
         const sel = t.selection;
-        if (sel && (sel.tool || sel.editing || sel.cell)) {
+        if (sel && (sel.tool || sel.editing || sel.cell || sel.layers > 1)) {
           const bits = [];
           if (sel.tool) bits.push(`strumento ${sel.tool}${sel.value ? ` (${sel.value})` : ""}`);
           if (sel.editing) bits.push(`sta modificando ${sel.editing}`);
           if (sel.cell) bits.push(`cursore sulla cella (${sel.cell[0]}, ${sel.cell[1]})`);
+          if (sel.layer && sel.layers > 1) bits.push(`layer selezionato ${sel.layer} "${sel.layerName ?? ""}" (le op senza layer lavorano lì)`);
           parts.push(`\nNell'editor: ${bits.join(", ")}.`);
         }
         if (a.json) parts.push(`\nJSON:\n${JSON.stringify(t.doc, null, 1)}`);
@@ -194,7 +197,8 @@ ${t.doc.ai}` : "NOTE AI: (vuote; schemes_ai per scriverle)");
           if (!Array.isArray(a.ops) || !a.ops.length) throw new Error("ops deve essere una lista non vuota");
           const own = a.ops.filter((o) => ["docs", "doc", "undoc"].includes(o?.op));
           const rest = a.ops.filter((o) => !own.includes(o));
-          const r = rest.length ? typeOf(tab.doc.type).applyOps(schema, rest, { iconExists: (n) => known.has(n) }) : { schema, results: [] };
+          // a Grid's ops with no layer: the layer selected in the editor
+          const r = rest.length ? typeOf(tab.doc.type).applyOps(schema, rest, { iconExists: (n) => known.has(n), layer: tab.selection?.layer }) : { schema, results: [] };
           // an interface's section rows take the height of their scheme, read now: a section linked by
           // this edit that can't be read (or makes a cycle) refuses the edit; the others only warn
           if (tab.doc.type === "interface") {
@@ -280,6 +284,7 @@ ${t.doc.ai}` : `${t.doc.name}: nessuna nota AI.`;
           background: { type: "string", enum: ["transparent", "white", "black"], description: "sfondo dell'immagine (default transparent)" },
           cell: { type: "integer", minimum: 16, maximum: 256, description: "pixel per cella (default 24)" },
           names: { type: "boolean", description: "mostra i nomi di rettangoli e linee (default false)" },
+          layer: { type: "string", description: "Grid: solo questo layer (id, nome o numero dal basso); default tutti, uno sopra l'altro" },
           overwrite: { type: "boolean" },
         },
       },
@@ -297,7 +302,7 @@ ${t.doc.ai}` : `${t.doc.name}: nessuna nota AI.`;
         // check the name and an existing file before asking the editor to draw
         const target = session.target(t, name, `.${format}`);
         if (!a.overwrite && existsSync(target.file)) throw new Error(`esiste già: ${session.display(target.file)} (overwrite=true per sostituirlo, dopo averlo chiesto all'utente)`);
-        const r = await session.render(t.id, { cell, names: a.names === true, format, background });
+        const r = await session.render(t.id, { cell, names: a.names === true, format, background, layer: a.layer });
         if (format === "svg" && !r.svg) throw new Error("l'editor non ha restituito un SVG: ricarica la pagina dell'editor e riprova");
         const out = session.writeExport(t.id, name, format === "svg" ? r.svg : r.png, { overwrite: a.overwrite === true });
         return `${format.toUpperCase()} scritto: ${session.display(out)} (${r.width}×${r.height}, ${cell} px per cella${fixedBg ? "" : `, sfondo ${background}`})`;
@@ -329,11 +334,11 @@ ${t.doc.ai}` : `${t.doc.name}: nessuna nota AI.`;
     },
     {
       name: "schemes_screenshot",
-      description: "Ti mostra (a te) l'immagine dello schema, disegnata dall'editor nel browser: celle, icone, rettangoli e linee con i loro nomi, e le coordinate ai bordi.",
-      inputSchema: { type: "object", properties: { tab: { type: "string" } } },
+      description: "Ti mostra (a te) l'immagine dello schema, disegnata dall'editor nel browser: celle, icone, rettangoli e linee con i loro nomi, e le coordinate ai bordi. Grid con più layer: tutti uno sopra l'altro, o solo `layer`.",
+      inputSchema: { type: "object", properties: { tab: { type: "string" }, layer: { type: "string", description: "Grid: solo questo layer (id, nome o numero dal basso)" } } },
       run: async (a) => {
         const t = session.pick(a.tab);
-        const r = await session.render(t.id);
+        const r = await session.render(t.id, { layer: a.layer });
         return {
           content: [
             { type: "text", text: `${t.doc.name} (${r.width}×${r.height})` },

@@ -710,7 +710,7 @@ export class Session extends EventEmitter {
 
   /** Asks the editor to draw a tab to PNG. Resolves with { png: Buffer, width, height }. */
   /** `cell`: the size in px of a cell in the image (export); without it, an image for the AI chat to look at. */
-  render(ref, { timeout = 20000, cell, names, format, background } = {}) {
+  render(ref, { timeout = 20000, cell, names, format, background, layer } = {}) {
     const tab = this.pick(ref);
     if (this.viewers === 0) return Promise.reject(new Error("nessun editor aperto nel browser: l'immagine la disegna l'editor. Apri l'indirizzo (schemes_tabs) e riprova."));
     const id = `r${++this.counter}`;
@@ -720,7 +720,7 @@ export class Session extends EventEmitter {
         ko(new Error("l'editor non ha risposto in tempo (la pagina è aperta?)"));
       }, timeout);
       this.pending.set(id, { resolve: ok, reject: ko, timer });
-      this.emit("render", { id, tab: tab.id, doc: tab.doc, cell, names, format, background });
+      this.emit("render", { id, tab: tab.id, doc: tab.doc, cell, names, format, background, layer: layer === undefined || layer === null ? undefined : String(layer) });
     });
   }
 

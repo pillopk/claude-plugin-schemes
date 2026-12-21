@@ -26,7 +26,7 @@ Five types, chosen with **+ New**; a Wireframe is then either Fixed or Flow. Eac
 | [**Relational**](docs/relational.md) | [![Relational](docs/images/relational.png)](docs/relational.md) | entities with a title, properties and a note, connected by links and grouped |
 | [**Wireframe Fixed**](docs/wireframe.md#fixed-screen) | [![Wireframe Fixed](docs/images/wireframe.png)](docs/wireframe.md#fixed-screen) | the layout of a screen that does not scroll (16:9, 9:16, 1:1 or 4:3), divided into columns and rows: an application window, a dialog, a form |
 | [**Wireframe Flow**](docs/wireframe.md#flow-page) | [![Wireframe Flow](docs/images/wireframe-flow.png)](docs/wireframe.md#flow-page) | a web page that scrolls (Xs to HD wide), as tall as its rows, with section rows that reuse other wireframes |
-| [**Grid**](docs/grid.md) | [![Grid](docs/images/grid.png)](docs/grid.md) | a grid of colored cells, icons, rectangles, lines and texts |
+| [**Grid**](docs/grid.md) | [![Grid](docs/images/grid.png)](docs/grid.md) | a grid of colored cells, icons, rectangles, lines and texts, on one or more layers |
 
 ## Installation
 
@@ -58,15 +58,15 @@ The plugin applies to all AI chat sessions (terminal and desktop app, user scope
 | `schemes_project` | project folder (active, last used, set/create) |
 | `schemes_tabs` | open tabs and files in the folder |
 | `schemes_open` | opens a `.schema` or creates a new one (`type`: `grid`, `relational`, `flow`, `wireframe` or `architecture`; `interface` and `software`, the types written in the files, work too) |
-| `schemes_read` | the scheme as text: legend, cells (up to 40 rows per entry, then it says how many are missing; `json=true` has them all), ASCII map, description, what the user is doing (tool, element in edit mode, cell under the cursor) |
-| `schemes_edit` | real-time changes. Grid: paint, icon, erase, rect, line, text, move_area, delete_area, set, move, delete, remove, label, description, clear. Relational: entity, property, move_property, link, group, set, move, delete, delete_area, label, kind, remove, description, clear. Flow: block, connect, group, set, move, delete, delete_area, label, recolor, description, clear. Wireframe: ratio, width, fixed, cut, size, unit, swap, split, region (also repeater), media, text, form, style, set, delete, description, clear. Architecture: node, link, group, set, move, delete, delete_area, entry, remove_entry, description, clear. All types: docs, doc, undoc (the scheme's links) |
+| `schemes_read` | the scheme as text: legend, cells (up to 40 rows per entry, then it says how many are missing; `json=true` has them all), ASCII map, description, what the user is doing (tool, element in edit mode, cell under the cursor, a Grid's selected layer); a Grid with layers: one section and map per layer |
+| `schemes_edit` | real-time changes. Grid: paint, icon, erase, rect, line, text, move_area, delete_area, set, move, delete, remove, label, description, clear, layer, layer_delete, layer_rename, layer_move (the drawing ops take `layer`, default the one selected in the editor). Relational: entity, property, move_property, link, group, set, move, delete, delete_area, label, kind, remove, description, clear. Flow: block, connect, group, set, move, delete, delete_area, label, recolor, description, clear. Wireframe: ratio, width, fixed, cut, size, unit, swap, split, region (also repeater), media, text, form, style, set, delete, description, clear. Architecture: node, link, group, set, move, delete, delete_area, entry, remove_entry, description, clear. All types: docs, doc, undoc (the scheme's links) |
 | `schemes_ai` | the scheme's AI notes: reads them, replaces them or appends to them (only the AI chat writes them; the user sees them in the AI tab) |
 | `schemes_icons` | searches icon names |
 | `schemes_save` | saves (also under another name) |
-| `schemes_export` | image of the scheme: `format` `png` (default) or `svg`, `background` `transparent` (default), `white` or `black` (not for a Wireframe), `cell` pixels per cell (minimum 16, default 24) and `names` for the names of rectangles and lines (default no); never with the grid |
+| `schemes_export` | image of the scheme: `format` `png` (default) or `svg`, `background` `transparent` (default), `white` or `black` (not for a Wireframe), `cell` pixels per cell (minimum 16, default 24) and `names` for the names of rectangles and lines (default no); `layer` for one layer of a Grid only; never with the grid |
 | `schemes_import_legend` | adds to the legend the colors and icons of another scheme, with the descriptions |
 | `schemes_close` | closes a tab |
-| `schemes_screenshot` | image of the scheme for the AI chat (drawn by the open editor) |
+| `schemes_screenshot` | image of the scheme for the AI chat (drawn by the open editor); `layer` for one layer of a Grid only |
 
 ## Editor
 
@@ -76,6 +76,7 @@ A web editor in the browser (`/schemes:open` gives its address), where you and t
 - **Docs**: the guide to the editor, inside the editor, with an **Examples** page that opens the plugin's sample schemes (they can be changed, not saved).
 - **Toolbar**: Save, Export image (PNG or SVG, with a transparent, white or black background), Import legend (the colors and icons of another scheme) and Select, to move, copy or delete a whole area.
 - **Canvas**: an infinite grid with zoom from 25% to 400% and buttons to fit the scheme, undo and redo; the right click cancels what is in progress.
+- **Grid layers**: a panel at the bottom left to add, delete, rename and reorder layers and to show them all, only the selected one, or the selected one with those above at 50%; Ctrl + wheel changes layer.
 - **Right column**: the **Legend**, where each color, icon and shape gets the meaning the AI chat reads; the **Description**, with links to other files; the **AI** notes the AI chat keeps on the scheme.
 - **Links between schemes**: a subprocess, a form, a Body Container or an Architecture element can lead to other schemes, opened with a click.
 - **Changes on disk**: a scheme changed by someone else while open is reloaded, or, with unsaved changes, you choose which version to keep.

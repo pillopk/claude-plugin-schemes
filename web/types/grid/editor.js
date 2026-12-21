@@ -7,7 +7,7 @@ import { deleteHandle } from "../../select.js";
 import { dashPattern } from "../../linestyle.js";
 import { colorField, lineStyleField } from "../../pickers.js";
 import { el, fill, mod, toast } from "../../util.js";
-import { addLine, addRect, addText, areaHolds, bounds, boxCells, copyArea, deleteArea, deleteItem, find, index, setItem, key, LINE_COLOR, moveArea, paint, cornerPoint, CORNERS, RECT_COLOR, segmentCells, TEXT_MIN_W, TEXT_W } from "./model.js";
+import { addLayer, addLine, addRect, addText, areaHolds, bounds, boxCells, copyArea, deleteArea, deleteItem, deleteLayer, find, findLayer, index, layerContents, layerEmpty, layerList, layerOfItem, moveAreaToLayer, moveLayer, renameLayer, setItem, key, LINE_COLOR, moveArea, paint, cornerPoint, CORNERS, RECT_COLOR, segmentCells, TEXT_MIN_W, TEXT_W } from "./model.js";
 
 export const MIN_CELL = 8;
 export const MAX_CELL = 128;
@@ -83,10 +83,14 @@ const sizeText = (o) => (o.w !== undefined ? `${o.w}×${o.h}` : `${Math.abs(o.x2
  * Draws the scheme. view = { ox, oy, cell } (screen = cell coordinate × cell + offset).
  * opts: labels (names and sizes on the canvas, for images), preview, highlight, editing, hoverCell, tool;
  * clear (an exported image: no background, no grid lines), ink(color) (the colors drawn on the page).
+ * layers: the layers to draw, bottom to top, [{ data, idx, faded?, texts? }] (default `schema` alone with
+ * `idx`): a faded one (and all those above it) is drawn at 50% through `offscreen` (a canvas as large
+ * as the page's), texts: its texts drawn on the canvas (the editor's own are text boxes on the page).
  */
 export function drawScene(ctx, schema, idx, view, W, H, opts = {}) {
   const { ox, oy, cell } = view;
   const ink = opts.ink ?? ((c) => c);
+  const layers = opts.layers ?? [{ data: schema, idx }];
   if (!opts.clear) {
     ctx.fillStyle = opts.background ?? BG;
     ctx.fillRect(0, 0, W, H);
@@ -97,12 +101,161 @@ export function drawScene(ctx, schema, idx, view, W, H, opts = {}) {
   const cy1 = Math.ceil((H - oy) / cell) + 1;
   const visible = (x, y) => x >= cx0 && x <= cx1 && y >= cy0 && y <= cy1;
 
-  // cell colors
-  for (const [k, color] of idx.color) {
-    const [x, y] = k.split(",").map(Number);
-    if (!visible(x, y)) continue;
-    ctx.fillStyle = color;
-    ctx.fillRect(x * cell + ox, y * cell + oy, cell, cell);
+  // grid lines (never in an exported image); over the colored cells of every layer too
+  const gridLines = (c) => {
+    if (opts.clear) return;
+    c.lineWidth = 1;
+    for (let x = cx0; x <= cx1; x++) {
+      c.strokeStyle = x === 0 ? "rgba(255,255,255,.28)" : x % 10 === 0 ? "rgba(255,255,255,.14)" : "rgba(255,255,255,.07)";
+      const sx = Math.round(x * cell + ox) + 0.5;
+      c.beginPath();
+      c.moveTo(sx, 0);
+      c.lineTo(sx, H);
+      c.stroke();
+    }
+    for (let y = cy0; y <= cy1; y++) {
+      c.strokeStyle = y === 0 ? "rgba(255,255,255,.28)" : y % 10 === 0 ? "rgba(255,255,255,.14)" : "rgba(255,255,255,.07)";
+      const sy = Math.round(y * cell + oy) + 0.5;
+      c.beginPath();
+      c.moveTo(0, sy);
+      c.lineTo(W, sy);
+      c.stroke();
+    }
+  };
+  gridLines(ctx);
+
+  const isz = Math.round(cell * 0.62);
+  // the color under a cell of layer `i`: its own, or the one of the nearest layer below (for the icon's ink)
+  const colorUnder = (i, k) => {
+    for (let j = i; j >= 0; j--) {
+      const c = layers[j].idx.color.get(k);
+      if (c) return c;
+    }
+    return undefined;
+  };
+  const drawIcon = (c, name, x, y, alpha = 1, under = idx?.color.get(key(x, y))) => {
+    const img = iconImage(name, contrast(under));
+    if (!img) return;
+    const a = c.globalAlpha;
+    c.globalAlpha = a * alpha;
+    c.drawImage(img, x * cell + ox + (cell - isz) / 2, y * cell + oy + (cell - isz) / 2, isz, isz);
+    c.globalAlpha = a;
+  };
+
+  const lw = lineWidth(cell);
+  const strokeItem = (c, o, kind, emphasis) => {
+    c.strokeStyle = ink(o.color);
+    c.lineWidth = emphasis ? lw + 2 : lw;
+    // a dashed line: its dashes in proportion to the line, without the square ends that would fill them
+    c.lineCap = o.dash ? "butt" : "square";
+    c.setLineDash(dashPattern(o.dash, lw));
+    if (emphasis) {
+      c.shadowColor = o.color;
+      c.shadowBlur = 10;
+    }
+    c.beginPath();
+    if (kind === "rect") c.rect(o.x * cell + ox, o.y * cell + oy, o.w * cell, o.h * cell);
+    else {
+      c.moveTo(o.x1 * cell + ox, o.y1 * cell + oy);
+      c.lineTo(o.x2 * cell + ox, o.y2 * cell + oy);
+    }
+    c.stroke();
+    c.setLineDash([]);
+    c.shadowBlur = 0;
+  };
+  // highlight: one id, or a Set of ids (a legend entry that groups several rects / lines)
+  const hl = (id) => (opts.highlight instanceof Set ? opts.highlight.has(id) : opts.highlight === id) || opts.editing === id;
+  // the height of a text box at this zoom
+  const th = (t) => measureText(t.text, t.w).rows;
+  const k = cell / REF; // text sizes follow the zoom
+
+  /** One layer: its cells (with the grid over them), the arrows of its texts, icons, rects, lines and texts. */
+  const drawLayer = (c, i) => {
+    const L = layers[i];
+    const s = L.data;
+    const colored = [];
+    for (const [kk, color] of L.idx.color) {
+      const [x, y] = kk.split(",").map(Number);
+      if (!visible(x, y)) continue;
+      c.fillStyle = color;
+      c.fillRect(x * cell + ox, y * cell + oy, cell, cell);
+      colored.push([x, y]);
+    }
+    // a layer above the first covers the grid with its cells: it comes back over them
+    if (i > 0 && colored.length && !opts.clear) {
+      c.save();
+      c.beginPath();
+      for (const [x, y] of colored) c.rect(x * cell + ox, y * cell + oy, cell, cell);
+      c.clip();
+      gridLines(c);
+      c.restore();
+    }
+    // the arrows of the texts, over the cell colors and under the icons: from a corner of the box to
+    // the center of a cell, ending in a dot
+    for (const t of s.texts ?? []) {
+      for (const ptr of t.pointers ?? []) {
+        const [ax, ay] = cornerPoint(t, ptr.corner, th(t));
+        const bx = (ptr.x + 0.5) * cell + ox;
+        const by = (ptr.y + 0.5) * cell + oy;
+        c.strokeStyle = ink(t.color);
+        c.lineWidth = Math.max(1.5, lineWidth(cell) * 0.6);
+        c.beginPath();
+        c.moveTo(ax * cell + ox, ay * cell + oy);
+        c.lineTo(bx, by);
+        c.stroke();
+        c.fillStyle = ink(t.color);
+        c.beginPath();
+        c.arc(bx, by, Math.max(3, cell * 0.12), 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+    for (const [kk, name] of L.idx.icon) {
+      const [x, y] = kk.split(",").map(Number);
+      if (visible(x, y)) drawIcon(c, name, x, y, 1, colorUnder(i, kk));
+    }
+    for (const r of s.rects) strokeItem(c, r, "rect", hl(r.id));
+    for (const l of s.lines) strokeItem(c, l, "line", hl(l.id));
+    for (const t of s.texts ?? []) {
+      // a text box hides the grid under it, so the text reads well (an export: black text on white)
+      c.fillStyle = opts.print ? "#ffffff" : opts.background ?? BG;
+      c.fillRect(t.x * cell + ox, t.y * cell + oy, t.w * cell, th(t) * cell);
+      strokeItem(c, { ...t, h: th(t) }, "rect", hl(t.id));
+    }
+    // texts drawn on the canvas: in images, and in the editor those of the other layers
+    if (opts.labels || L.texts) {
+      for (const t of s.texts ?? []) {
+        c.font = `${T_FONT * k}px ${T_FAMILY}`;
+        c.textAlign = "left";
+        c.textBaseline = "middle";
+        c.fillStyle = opts.print ? "#000000" : T_INK;
+        const rows = wrapText(c, t.text, t.w * cell - 2 * T_PADX * k);
+        rows.forEach((row, n) => c.fillText(row, t.x * cell + ox + T_PADX * k, t.y * cell + oy + (T_PADY + T_LINE * (n + 0.5)) * k));
+      }
+    }
+  };
+  const fadeAt = layers.findIndex((l) => l.faded);
+  const solid = fadeAt < 0 ? layers.length : fadeAt;
+  for (let i = 0; i < solid; i++) drawLayer(ctx, i);
+  if (fadeAt >= 0) {
+    // the layers above the selected one, together at 50% (one over the other as in the scheme)
+    const oc = opts.offscreen;
+    if (oc) {
+      const o = oc.getContext("2d");
+      o.setTransform(1, 0, 0, 1, 0, 0);
+      o.clearRect(0, 0, oc.width, oc.height);
+      o.setTransform(ctx.getTransform());
+      for (let i = fadeAt; i < layers.length; i++) drawLayer(o, i);
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 0.5;
+      ctx.drawImage(oc, 0, 0);
+      ctx.restore();
+    } else {
+      ctx.save();
+      ctx.globalAlpha = 0.5;
+      for (let i = fadeAt; i < layers.length; i++) drawLayer(ctx, i);
+      ctx.restore();
+    }
   }
 
   // with a tool, the row and the column of the cell under the pointer are a bit lighter (to align things)
@@ -111,59 +264,6 @@ export function drawScene(ctx, schema, idx, view, W, H, opts = {}) {
     ctx.fillStyle = "rgba(255,255,255,.06)";
     ctx.fillRect(x * cell + ox, 0, cell, H);
     ctx.fillRect(0, y * cell + oy, W, cell);
-  }
-
-  // grid lines (never in an exported image)
-  ctx.lineWidth = 1;
-  for (let x = opts.clear ? cx1 + 1 : cx0; x <= cx1; x++) {
-    ctx.strokeStyle = x === 0 ? "rgba(255,255,255,.28)" : x % 10 === 0 ? "rgba(255,255,255,.14)" : "rgba(255,255,255,.07)";
-    const sx = Math.round(x * cell + ox) + 0.5;
-    ctx.beginPath();
-    ctx.moveTo(sx, 0);
-    ctx.lineTo(sx, H);
-    ctx.stroke();
-  }
-  for (let y = opts.clear ? cy1 + 1 : cy0; y <= cy1; y++) {
-    ctx.strokeStyle = y === 0 ? "rgba(255,255,255,.28)" : y % 10 === 0 ? "rgba(255,255,255,.14)" : "rgba(255,255,255,.07)";
-    const sy = Math.round(y * cell + oy) + 0.5;
-    ctx.beginPath();
-    ctx.moveTo(0, sy);
-    ctx.lineTo(W, sy);
-    ctx.stroke();
-  }
-
-  // the arrows of the texts, over the cell colors and under the icons: from a corner of the box to
-  // the center of a cell, ending in a dot
-  for (const t of schema.texts ?? []) {
-    for (const ptr of t.pointers ?? []) {
-      const [ax, ay] = cornerPoint(t, ptr.corner, measureText(t.text, t.w).rows);
-      const bx = (ptr.x + 0.5) * cell + ox;
-      const by = (ptr.y + 0.5) * cell + oy;
-      ctx.strokeStyle = ink(t.color);
-      ctx.lineWidth = Math.max(1.5, lineWidth(cell) * 0.6);
-      ctx.beginPath();
-      ctx.moveTo(ax * cell + ox, ay * cell + oy);
-      ctx.lineTo(bx, by);
-      ctx.stroke();
-      ctx.fillStyle = ink(t.color);
-      ctx.beginPath();
-      ctx.arc(bx, by, Math.max(3, cell * 0.12), 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  // icons
-  const isz = Math.round(cell * 0.62);
-  const drawIcon = (name, x, y, alpha = 1) => {
-    const img = iconImage(name, contrast(idx.color.get(key(x, y))));
-    if (!img) return;
-    ctx.globalAlpha = alpha;
-    ctx.drawImage(img, x * cell + ox + (cell - isz) / 2, y * cell + oy + (cell - isz) / 2, isz, isz);
-    ctx.globalAlpha = 1;
-  };
-  for (const [k, name] of idx.icon) {
-    const [x, y] = k.split(",").map(Number);
-    if (visible(x, y)) drawIcon(name, x, y);
   }
 
   // preview of a shape being painted (ctrl / shift)
@@ -179,44 +279,8 @@ export function drawScene(ctx, schema, idx, view, W, H, opts = {}) {
         ctx.fillStyle = p.value;
         ctx.fillRect(x * cell + ox, y * cell + oy, cell, cell);
         ctx.globalAlpha = 1;
-      } else drawIcon(p.value, x, y, 0.6);
+      } else drawIcon(ctx, p.value, x, y, 0.6);
     }
-  }
-
-  // rects and lines
-  const lw = lineWidth(cell);
-  const strokeItem = (o, kind, emphasis) => {
-    ctx.strokeStyle = ink(o.color);
-    ctx.lineWidth = emphasis ? lw + 2 : lw;
-    // a dashed line: its dashes in proportion to the line, without the square ends that would fill them
-    ctx.lineCap = o.dash ? "butt" : "square";
-    ctx.setLineDash(dashPattern(o.dash, lw));
-    if (emphasis) {
-      ctx.shadowColor = o.color;
-      ctx.shadowBlur = 10;
-    }
-    ctx.beginPath();
-    if (kind === "rect") ctx.rect(o.x * cell + ox, o.y * cell + oy, o.w * cell, o.h * cell);
-    else {
-      ctx.moveTo(o.x1 * cell + ox, o.y1 * cell + oy);
-      ctx.lineTo(o.x2 * cell + ox, o.y2 * cell + oy);
-    }
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.shadowBlur = 0;
-  };
-  // highlight: one id, or a Set of ids (a legend entry that groups several rects / lines)
-  const hl = (id) => (opts.highlight instanceof Set ? opts.highlight.has(id) : opts.highlight === id) || opts.editing === id;
-  for (const r of schema.rects) strokeItem(r, "rect", hl(r.id));
-  for (const l of schema.lines) strokeItem(l, "line", hl(l.id));
-  // the height of a text box at this zoom
-  const th = (t) => measureText(t.text, t.w).rows;
-  const k = cell / REF; // text sizes follow the zoom
-  for (const t of schema.texts ?? []) {
-    // a text box hides the grid under it, so the text reads well (an export: black text on white)
-    ctx.fillStyle = opts.print ? "#ffffff" : opts.background ?? BG;
-    ctx.fillRect(t.x * cell + ox, t.y * cell + oy, t.w * cell, th(t) * cell);
-    strokeItem({ ...t, h: th(t) }, "rect", hl(t.id));
   }
   if (opts.hoverBox) {
     const b = opts.hoverBox;
@@ -227,17 +291,7 @@ export function drawScene(ctx, schema, idx, view, W, H, opts = {}) {
     ctx.strokeRect(b.x * cell + ox, b.y * cell + oy, b.w * cell, b.h * cell);
     ctx.restore();
   }
-  if (opts.labels) {
-    for (const t of schema.texts ?? []) {
-      ctx.font = `${T_FONT * k}px ${T_FAMILY}`;
-      ctx.textAlign = "left";
-      ctx.textBaseline = "middle";
-      ctx.fillStyle = opts.print ? "#000000" : T_INK;
-      const rows = wrapText(ctx, t.text, t.w * cell - 2 * T_PADX * k);
-      rows.forEach((row, i) => ctx.fillText(row, t.x * cell + ox + T_PADX * k, t.y * cell + oy + (T_PADY + T_LINE * (i + 0.5)) * k));
-    }
-  }
-  if (p?.rect) strokeItem(p.rect, "rect", false);
+  if (p?.rect) strokeItem(ctx, p.rect, "rect", false);
   // the select tool's area: white, dashed
   const area = p?.sel ?? opts.selection;
   if (area) {
@@ -248,7 +302,7 @@ export function drawScene(ctx, schema, idx, view, W, H, opts = {}) {
     ctx.strokeRect(area.x * cell + ox, area.y * cell + oy, area.w * cell, area.h * cell);
     ctx.restore();
   }
-  if (p?.line) strokeItem(p.line, "line", false);
+  if (p?.line) strokeItem(ctx, p.line, "line", false);
   if (opts.editing) {
     const f = find(schema, opts.editing);
     if (f) {
@@ -290,16 +344,26 @@ export function drawScene(ctx, schema, idx, view, W, H, opts = {}) {
       ctx.fillStyle = ink(color);
       ctx.fillText(text, x, y - 2);
     };
-    for (const r of schema.rects) {
-      label(r.label || r.id, r.x * cell + ox, r.y * cell + oy - lw, r.color);
-      if (opts.sizes !== false) label(sizeText(r), (r.x + r.w / 2) * cell + ox, r.y * cell + oy - lw - 17, "#ffffff", "center");
-    }
-    for (const l of schema.lines) {
-      const mx = ((l.x1 + l.x2) / 2) * cell + ox;
-      const my = ((l.y1 + l.y2) / 2) * cell + oy;
-      label(opts.sizes !== false ? `${l.label || l.id} · ${sizeText(l)}` : l.label || l.id, mx, my - lw, l.color, "center");
+    for (const { data: s } of layers) {
+      for (const r of s.rects) {
+        label(r.label || r.id, r.x * cell + ox, r.y * cell + oy - lw, r.color);
+        if (opts.sizes !== false) label(sizeText(r), (r.x + r.w / 2) * cell + ox, r.y * cell + oy - lw - 17, "#ffffff", "center");
+      }
+      for (const l of s.lines) {
+        const mx = ((l.x1 + l.x2) / 2) * cell + ox;
+        const my = ((l.y1 + l.y2) / 2) * cell + oy;
+        label(opts.sizes !== false ? `${l.label || l.id} · ${sizeText(l)}` : l.label || l.id, mx, my - lw, l.color, "center");
+      }
     }
   }
+}
+
+/** The layers an image or the editor draws: all, only `layer` (mode "selected"), or (mode "topdown") those above it faded. */
+export function sceneLayers(schema, { layer, mode = "all", idxOf = index } = {}) {
+  const list = layerList(schema);
+  const at = Math.max(0, list.findIndex((l) => l.id === layer));
+  const shown = mode === "selected" ? [list[at]] : list;
+  return shown.map((l) => ({ id: l.id, data: l.data, idx: idxOf(l.data), faded: mode === "topdown" && list.indexOf(l) > at }));
 }
 
 /**
@@ -307,21 +371,36 @@ export function drawScene(ctx, schema, idx, view, W, H, opts = {}) {
  * grid, the cell size fitting the image, with coordinates on the edges and the sizes of rects and lines.
  * Export (`cell` px per cell): PNG or SVG (`format`) on a transparent, white or black `background`,
  * without the grid: just the scheme and its texts, with the names of rects and lines only if `names`.
+ * `layer`: only that layer (id, name or number from the bottom); default all of them, one over the other.
  */
-export async function renderImage(schema, { cell: fixed, names = false, format = "png", background = "transparent" } = {}) {
-  const idx = index(schema);
+export async function renderImage(schema, { cell: fixed, names = false, format = "png", background = "transparent", layer } = {}) {
+  let layers = sceneLayers(schema);
+  if (layer !== undefined && layer !== null && layer !== "") {
+    const l = findLayer(schema, layer);
+    if (!l) throw new Error(`layer inesistente: ${layer}`);
+    layers = sceneLayers(schema, { layer: l.id, mode: "selected" });
+  }
   const pairs = [];
-  for (const [k, name] of idx.icon) pairs.push([name, contrast(idx.color.get(k))]);
+  layers.forEach((L, i) => {
+    for (const [k, name] of L.idx.icon) {
+      let under;
+      for (let j = i; j >= 0 && !under; j--) under = layers[j].idx.color.get(k);
+      pairs.push([name, contrast(under)]);
+    }
+  });
   await iconsReady(pairs);
-  const b = bounds(schema) ?? { x: 0, y: 0, w: 8, h: 6 };
+  const shown = layers.length === 1 ? layers[0].data : schema;
+  const b = bounds(shown) ?? { x: 0, y: 0, w: 8, h: 6 };
   const margin = 1;
   const cols = b.w + 2 * margin;
   let rows = b.h + 2 * margin;
   const cell = fixed ?? clamp(Math.floor(2000 / Math.max(cols, rows)), 12, 48);
   // text boxes are as tall as their text needs at this cell size: make room for them
-  for (const t of schema.texts ?? []) {
-    const bottom = t.y + measureText(t.text, t.w).rows;
-    if (bottom > b.y + b.h) b.h = bottom - b.y;
+  for (const { data } of layers) {
+    for (const t of data.texts ?? []) {
+      const bottom = t.y + measureText(t.text, t.w).rows;
+      if (bottom > b.y + b.h) b.h = bottom - b.y;
+    }
   }
   rows = b.h + 2 * margin;
   const ruler = fixed ? 0 : 22;
@@ -331,9 +410,9 @@ export async function renderImage(schema, { cell: fixed, names = false, format =
   const img = newImage(W, H, fixed ? { format, background } : { background: BG });
   const ctx = img.ctx;
   const view = { ox: ruler + (margin - b.x) * cell, oy: ruler + head + (margin - b.y) * cell, cell };
-  drawScene(ctx, schema, idx, view, W, H, fixed
-    ? { labels: true, sizes: false, names, print: true, clear: true, ink: (c) => inkOn(c, background) }
-    : { labels: true, sizes: true, names: true });
+  drawScene(ctx, shown, layers[0].idx, view, W, H, fixed
+    ? { labels: true, sizes: false, names, print: true, clear: true, ink: (c) => inkOn(c, background), layers }
+    : { labels: true, sizes: true, names: true, layers });
   if (fixed) return img.done();
   // rulers with the cell numbers
   ctx.fillStyle = "#0b0f12";
@@ -366,7 +445,14 @@ export class GridEditor {
     this.overlay = el("div", { class: "overlay" });
     this.textLayer = el("div", { class: "texts" });
     this.coords = el("div", { class: "coords" });
-    stage.append(this.canvas, this.textLayer, this.overlay, this.coords);
+    // the layers: buttons (new, delete, how they are shown) over the list, at the bottom left of the canvas
+    this.layerPanel = el("div", { class: "layer-panel" });
+    this.layerPanel.addEventListener("keydown", (e) => e.stopPropagation());
+    this.layerPanel.addEventListener("contextmenu", (e) => e.preventDefault());
+    this.upper = document.createElement("canvas"); // the layers above the selected one, faded together (TOP/DOWN)
+    this.idxCache = new WeakMap(); // the cells of the layers that are not selected
+    this.wheelSum = 0;
+    stage.append(this.canvas, this.textLayer, this.overlay, this.coords, this.layerPanel);
     /** @type {Map<string, {box: HTMLElement, ta: HTMLTextAreaElement, grip: HTMLElement}>} the text boxes on the canvas */
     this.textEls = new Map();
     this.focusText = null; // a text box to focus once it is on the canvas
@@ -410,14 +496,34 @@ export class GridEditor {
     window.addEventListener("blur", () => this.setCtrl(false));
   }
 
-  get schema() {
+  /** The whole scheme, with all its layers. */
+  get root() {
     return this.ds?.doc.schema;
+  }
+
+  /** The selected layer { id, name, data }: there is always one (the bottom one when the one chosen is gone). */
+  get layer() {
+    const root = this.root;
+    if (!root) return null;
+    const l = findLayer(root, this.ds.layer) ?? layerList(root)[0];
+    this.ds.layer = l.id;
+    return l;
+  }
+
+  /** The selected layer's lists, where the tools draw and what the legend and the AI chat call the schema's. */
+  get schema() {
+    return this.layer?.data;
+  }
+
+  /** How the layers are shown: "all", "selected" or "topdown" (kept per tab in the page, not in the file). */
+  get layerMode() {
+    return this.ds?.layerMode ?? "all";
   }
 
   /** Shown or hidden: the stage holds one editor per kind of scheme, only one visible. */
   setVisible(on) {
     // the attribute, not the property: an <svg> has no `hidden` property (it would stay on screen)
-    for (const e of [this.canvas, this.textLayer, this.overlay, this.coords]) e.toggleAttribute("hidden", !on);
+    for (const e of [this.canvas, this.textLayer, this.overlay, this.coords, this.layerPanel]) e.toggleAttribute("hidden", !on);
     if (on) {
       this.stage.dataset.tool = this.tool ?? "";
       this.updateCursor();
@@ -444,28 +550,203 @@ export class GridEditor {
 
   /** The document changed from outside (undo, the AI chat, legend). */
   changed() {
+    this.idxCache = new WeakMap();
     if (this.ds) {
       this.idx = index(this.schema);
       // texts from the AI chat or from the file carry an estimated height: measure the real one
       let fixed = false;
-      for (const t of this.schema.texts ?? []) {
-        const h = measureRows(t.text, t.w);
-        if (h !== t.h) {
-          t.h = h;
-          fixed = true;
+      for (const l of layerList(this.root)) {
+        for (const t of l.data.texts ?? []) {
+          const h = measureRows(t.text, t.w);
+          if (h !== t.h) {
+            t.h = h;
+            fixed = true;
+          }
         }
       }
       if (fixed) this.hooks.onLive?.(this.ds);
       if (this.editing && !find(this.schema, this.editing.id)) this.editing = null;
     }
+    this.renderLayers();
     this.render();
     this.reportSelection();
+  }
+
+  // ------------------------------------------------------------ layers
+
+  /**
+   * Selects a layer: the tools draw on it from now on. With an area of the select tool holding something,
+   * it asks first whether to move what is inside to that layer (`ask` false: it doesn't); either way the
+   * area is dropped.
+   */
+  async selectLayer(id, { ask = true } = {}) {
+    if (!this.ds || this.asking || this.drag || id === this.layer.id || !findLayer(this.root, id)) return;
+    const ds = this.ds;
+    const from = this.layer;
+    if (this.editing) this.finishEdit(true);
+    if (this.textLayer.contains(document.activeElement)) document.activeElement.blur();
+    let moved = false;
+    const sel = this.selection;
+    if (sel && ask && areaHolds(from.data, sel)) {
+      const to = findLayer(this.root, id);
+      this.asking = true;
+      let ok;
+      try {
+        ok = await this.hooks.modal({
+          title: `Move the selection to “${to.name}”?`,
+          body: [el("p", {}, `What is inside the area leaves “${from.name}” for “${to.name}”, in the same place. Either way the selection is dropped.`)],
+          ok: "Move",
+          cancel: "Don't move",
+        });
+      } finally {
+        this.asking = false;
+      }
+      if (this.ds !== ds || !findLayer(this.root, id) || !findLayer(this.root, from.id)) return;
+      if (ok) moved = !!moveAreaToLayer(this.root, sel, from.id, id);
+    }
+    // the area goes (and the select tool, when the drag from the background turned it on)
+    this.selection = null;
+    if (this.autoTool && this.tool === "select") this.setTool(null);
+    ds.layer = id;
+    this.hover = null;
+    this.idx = index(this.schema);
+    if (moved) this.commit();
+    else this.renderLayers();
+    this.render();
+    this.hooks.onTool?.();
+    this.reportSelection();
+  }
+
+  /** The layer above (+1) or below (-1) the selected one (Ctrl + wheel). */
+  stepLayer(step) {
+    const list = layerList(this.root);
+    const at = list.findIndex((l) => l.id === this.layer.id);
+    const next = list[clamp(at + step, 0, list.length - 1)];
+    if (next) this.selectLayer(next.id);
+  }
+
+  setLayerMode(mode) {
+    if (!this.ds) return;
+    this.ds.layerMode = mode;
+    this.renderLayers();
+    this.render();
+  }
+
+  /** A new empty layer above the selected one, then selected (as any other: a selection may move to it). */
+  async newLayer() {
+    if (!this.ds || this.asking || this.drag) return;
+    if (this.editing) this.finishEdit(true);
+    let l;
+    try {
+      l = addLayer(this.root, { above: this.layer.id });
+    } catch (e) {
+      return toast(e.message, true);
+    }
+    this.commit();
+    await this.selectLayer(l.id);
+  }
+
+  /** Deletes the selected layer (never the last one), after a confirmation when something is on it. */
+  async removeLayer() {
+    const ds = this.ds;
+    if (!ds || layerList(this.root).length < 2) return;
+    const l = this.layer;
+    if (!layerEmpty(l.data)) {
+      const c = layerContents(l.data);
+      const what = [c.cells ? (c.cells === 1 ? "1 cell" : `${c.cells} cells`) : "", c.items ? (c.items === 1 ? "1 rectangle, line or text" : `${c.items} rectangles, lines or texts`) : ""].filter(Boolean).join(" and ");
+      const ok = await this.hooks.confirm(`Delete the layer “${l.name}”?`, `${what[0].toUpperCase()}${what.slice(1)} on it ${c.cells + c.items === 1 ? "goes" : "go"} with it.`, "Delete");
+      if (!ok || this.ds !== ds || !findLayer(this.root, l.id)) return;
+    }
+    const list = layerList(this.root);
+    const at = list.findIndex((x) => x.id === l.id);
+    if (this.editing) this.editing = null;
+    this.selection = null;
+    if (this.autoTool && this.tool === "select") this.setTool(null);
+    deleteLayer(this.root, l.id);
+    // the one below is selected (the one above, when it was the bottom one)
+    ds.layer = (list[at - 1] ?? list[at + 1]).id;
+    this.hover = null;
+    this.idx = index(this.schema);
+    this.commit();
+    this.reportSelection();
+  }
+
+  renameLayer(id, name) {
+    if (!this.ds || !name.trim() || findLayer(this.root, id)?.name === name.trim()) return this.renderLayers();
+    renameLayer(this.root, id, name);
+    this.commit();
+  }
+
+  moveLayer(id, to) {
+    if (!this.ds) return;
+    moveLayer(this.root, id, to);
+    this.commit();
+  }
+
+  /** The layer panel: new, delete and the way they are shown (ALL, SELECTED, TOP/DOWN), over the list (top layer first). */
+  renderLayers() {
+    const p = this.layerPanel;
+    if (!this.ds) {
+      fill(p);
+      this.coords.style.bottom = "";
+      return;
+    }
+    if (p.querySelector("input:focus")) return; // a name being typed
+    const list = layerList(this.root);
+    const sel = this.layer.id;
+    const mode = this.layerMode;
+    const MODES = [["all", "ALL", "All the layers, each one covering those below"], ["selected", "SELECTED", "Only the selected layer"], ["topdown", "TOP/DOWN", "The selected layer over those below; the layers above it at 50%"]];
+    const [, label, hint] = MODES.find((m) => m[0] === mode);
+    const next = MODES[(MODES.findIndex((m) => m[0] === mode) + 1) % MODES.length][0];
+    const rename = (row, l) => {
+      const input = el("input", { type: "text", class: "lp-name-input", value: l.name, spellcheck: "false", autocomplete: "off", maxlength: "100" });
+      let done = false;
+      const end = (keep) => {
+        if (done) return;
+        done = true;
+        input.blur(); // the panel is drawn again only with no name being typed
+        if (keep) this.renameLayer(l.id, input.value);
+        else this.renderLayers();
+      };
+      input.addEventListener("keydown", (e) => {
+        e.stopPropagation();
+        if (e.key === "Enter") end(true);
+        if (e.key === "Escape") end(false);
+      });
+      input.addEventListener("blur", () => end(true));
+      row.querySelector(".lp-name").replaceWith(input);
+      input.focus();
+      input.select();
+    };
+    const rows = [...list].reverse().map((l, i) => {
+      const pos = list.length - i; // 1 = the bottom one
+      const row = el("div", {
+        class: `lp-row${l.id === sel ? " on" : ""}${layerEmpty(l.data) ? " empty" : ""}`,
+        title: "Click: select · double click: rename · Ctrl + wheel on the grid: the layer above / below",
+        onclick: (e) => !e.target.closest("button, input") && this.selectLayer(l.id),
+        ondblclick: (e) => !e.target.closest("button, input") && rename(row, l),
+      },
+      el("span", { class: "lp-name" }, l.name),
+      list.length > 1 ? el("span", { class: "lp-move" },
+        el("button", { type: "button", title: "Move up", disabled: pos === list.length, onclick: () => this.moveLayer(l.id, "up") }, bi("chevron-up", 11)),
+        el("button", { type: "button", title: "Move down", disabled: pos === 1, onclick: () => this.moveLayer(l.id, "down") }, bi("chevron-down", 11))) : null);
+      return row;
+    });
+    fill(p,
+      el("div", { class: "lp-bar" },
+        el("button", { type: "button", class: "lp-btn", title: "New layer, above the selected one", onclick: () => this.newLayer() }, bi("plus-lg", 13)),
+        el("button", { type: "button", class: "lp-btn danger", title: list.length < 2 ? "The last layer can't be deleted" : "Delete the selected layer", disabled: list.length < 2, onclick: () => this.removeLayer() }, bi("trash3", 13)),
+        el("button", { type: "button", class: `lp-mode mode-${mode}`, title: `${hint} · click: ${MODES.find((m) => m[0] === next)[1]}`, onclick: () => this.setLayerMode(next) }, bi("layers", 13), label)),
+      el("div", { class: "lp-list" }, rows));
+    p.querySelector(".lp-row.on")?.scrollIntoView({ block: "nearest" });
+    // the coordinates of the cell under the pointer: above the panel
+    this.coords.style.bottom = `${p.offsetHeight + 20}px`;
   }
 
   // ------------------------------------------------------------ view
 
   /** The whole scheme in view; `axis` "x" or "y": only its width or only its height (`fitCells`). */
-  fit(b = this.schema && bounds(this.schema), rect = this.stage.getBoundingClientRect(), axis = null) {
+  fit(b = this.root && bounds(this.root), rect = this.stage.getBoundingClientRect(), axis = null) {
     if (!this.ds) return;
     Object.assign(this.ds.view, fitCells(this.ds.view, b, rect, { axis, min: MIN_CELL, max: MAX_CELL }));
     this.render();
@@ -499,6 +780,17 @@ export class GridEditor {
     // over a picker or a toolbar the wheel scrolls it: only the grid (and what is drawn on it) zooms
     if (e.target !== this.canvas && !this.overlay.contains(e.target) && !this.textLayer.contains(e.target)) return;
     e.preventDefault();
+    if (mod(e)) {
+      // with Ctrl: the layer above (wheel up) or below, one a notch (a touchpad's small steps add up)
+      clearTimeout(this.wheelTimer);
+      this.wheelTimer = setTimeout(() => { this.wheelSum = 0; }, 250);
+      this.wheelSum += e.deltaMode ? e.deltaY * 40 : e.deltaY;
+      if (Math.abs(this.wheelSum) >= 50) {
+        this.stepLayer(this.wheelSum < 0 ? 1 : -1);
+        this.wheelSum = 0;
+      }
+      return;
+    }
     const r = this.stage.getBoundingClientRect();
     const f = Math.exp(-e.deltaY * 0.0015);
     this.zoomAt(e.clientX - r.left, e.clientY - r.top, this.ds.view.cell * f);
@@ -583,8 +875,29 @@ export class GridEditor {
     this.hooks.onLive?.(this.ds);
   }
 
+  /** An item of another layer (the legend lists all of them): its layer is selected first. */
+  toItem(id) {
+    if (!this.ds || find(this.schema, id)) return !!this.ds;
+    const l = layerOfItem(this.root, id);
+    if (!l || this.drag) return false;
+    this.selectLayer(l.id, { ask: false }); // synchronous without the question
+    return true;
+  }
+
+  /** Every color used in the scheme (cells, rects, lines, texts of all the layers), first seen first. */
+  usedColors() {
+    const out = [];
+    for (const { data: s } of layerList(this.root)) out.push(...s.colors.map((c) => c.color), ...s.rects.map((r) => r.color), ...s.lines.map((l) => l.color), ...(s.texts ?? []).map((t) => t.color));
+    return [...new Set(out)];
+  }
+
+  /** Every icon used in the scheme (all the layers). */
+  usedIcons() {
+    return [...new Set(layerList(this.root).flatMap((l) => l.data.icons.map((c) => c.icon)))];
+  }
+
   startEdit(id) {
-    if (!find(this.schema, id)) return;
+    if (!this.toItem(id) || !find(this.schema, id)) return;
     if (this.editing) this.finishEdit(true);
     this.editing = { id, orig: { ...find(this.schema, id).item } };
     this.updateCursor();
@@ -611,12 +924,12 @@ export class GridEditor {
 
   /** The settings of a line: its description (the legend's), color and line style. */
   async lineSettings(id) {
+    if (!this.toItem(id)) return;
     const f = find(this.schema, id);
     if (f?.kind !== "line") return;
     const l = f.item;
     const label = el("input", { type: "text", spellcheck: "false", autocomplete: "off", value: l.label });
-    const s = this.schema;
-    const used = [...new Set([LINE_COLOR, ...s.lines.map((x) => x.color), ...s.rects.map((x) => x.color), ...s.colors.map((x) => x.color)])];
+    const used = [LINE_COLOR, ...this.usedColors()];
     const color = colorField({ color: l.color, used });
     const style = lineStyleField(l.dash);
     const ds = this.ds;
@@ -635,7 +948,7 @@ export class GridEditor {
     if (!ok || this.ds !== ds || find(this.schema, id)?.item !== l) return;
     const before = JSON.stringify(l);
     try {
-      setItem(this.schema, id, { label: label.value.trim() || l.id, color: color.get(), dash: style.get() });
+      setItem(this.schema, id, { label: label.value.trim() || l.id, color: color.get(), dash: style.get() }, this.root);
     } catch (e) {
       toast(e.message, true);
       return;
@@ -644,6 +957,7 @@ export class GridEditor {
   }
 
   remove(id) {
+    if (!this.toItem(id)) return;
     if (this.editing?.id === id) this.editing = null;
     deleteItem(this.schema, id);
     this.hover = null;
@@ -671,7 +985,9 @@ export class GridEditor {
   }
 
   commit() {
+    this.idxCache = new WeakMap();
     this.idx = index(this.schema);
+    this.renderLayers();
     this.hooks.onCommit?.(this.ds);
     this.render();
   }
@@ -718,7 +1034,7 @@ export class GridEditor {
     }
     if ((handle?.dataset.h === "selmove" || handle?.dataset.h === "selcopy") && this.selection) {
       // the first icon moves the area with its contents, the second copies them (the originals stay)
-      this.drag = { type: "selmove", copy: handle.dataset.h === "selcopy", from: p, start: { ...this.selection }, before: structuredClone(this.schema), dx: 0, dy: 0 };
+      this.drag = { type: "selmove", copy: handle.dataset.h === "selcopy", from: p, start: { ...this.selection }, before: structuredClone(this.root), dx: 0, dy: 0 };
       e.preventDefault();
       return;
     }
@@ -748,9 +1064,9 @@ export class GridEditor {
       const erase = e.altKey;
       const value = erase ? null : this.tool === "color" ? this.color : this.icon;
       const shape = mod(e) ? "outline" : e.shiftKey ? "filled" : null;
-      this.drag = { type: "paint", kind: this.tool, value, erase, shape, from: c, last: c, before: JSON.stringify(s), changed: 0 };
+      this.drag = { type: "paint", kind: this.tool, value, erase, shape, from: c, last: c, before: JSON.stringify(this.root), changed: 0 };
       if (!shape) {
-        this.drag.changed += paint(s, this.tool, value, [c]);
+        this.drag.changed += paint(s, this.tool, value, [c], this.root);
         this.idx = index(s);
         this.hooks.onLive?.(this.ds);
       }
@@ -761,7 +1077,7 @@ export class GridEditor {
     if (this.tool === "text") {
       // a text box 4 cells wide on the cell clicked, ready to type in
       const [x, y] = this.cellAt(p);
-      const t = addText(s, { x, y, w: TEXT_W, h: 1 });
+      const t = addText(s, { x, y, w: TEXT_W, h: 1 }, this.root);
       this.focusText = t.id;
       this.commit();
       e.preventDefault();
@@ -882,7 +1198,7 @@ export class GridEditor {
       const c = this.cellAt(p);
       if (c[0] !== d.last[0] || c[1] !== d.last[1]) {
         if (!d.shape) {
-          d.changed += paint(s, d.kind, d.value, segmentCells(d.last[0], d.last[1], c[0], c[1]));
+          d.changed += paint(s, d.kind, d.value, segmentCells(d.last[0], d.last[1], c[0], c[1]), this.root);
           this.idx = index(s);
           this.hooks.onLive?.(this.ds);
         }
@@ -896,9 +1212,11 @@ export class GridEditor {
         d.dx = dx;
         d.dy = dy;
         const moved = structuredClone(d.before);
-        (d.copy ? copyArea : moveArea)(moved, d.start, dx, dy);
+        const layer = (findLayer(moved, this.layer.id) ?? layerList(moved)[0]).data;
+        if (d.copy) copyArea(layer, d.start, dx, dy, moved);
+        else moveArea(layer, d.start, dx, dy);
         this.ds.doc.schema = moved;
-        this.idx = index(moved);
+        this.idx = index(layer);
         this.selection = { ...d.start, x: d.start.x + dx, y: d.start.y + dy };
         this.hooks.onLive?.(this.ds);
       }
@@ -977,9 +1295,9 @@ export class GridEditor {
       if (d.shape) d.changed += this.eraseCells(boxCells(d.from[0], d.from[1], d.last[0], d.last[1]));
       if (d.changed) this.commit();
     } else if (d.type === "paint") {
-      if (d.shape) d.changed += paint(s, d.kind, d.value, boxCells(d.from[0], d.from[1], d.last[0], d.last[1], d.shape === "filled"));
+      if (d.shape) d.changed += paint(s, d.kind, d.value, boxCells(d.from[0], d.from[1], d.last[0], d.last[1], d.shape === "filled"), this.root);
       if (d.changed) this.commit();
-      else if (d.before !== JSON.stringify(s)) this.commit(); // a new legend entry with no cells changed
+      else if (d.before !== JSON.stringify(this.root)) this.commit(); // a new legend entry with no cells changed
     } else if (d.type === "select") {
       const [ax, ay] = d.a;
       const [bx, by] = d.b;
@@ -1000,12 +1318,12 @@ export class GridEditor {
       const [ax, ay] = d.a;
       const [bx, by] = d.b;
       if (ax !== bx && ay !== by) {
-        addRect(s, { x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay), ...(this.template ?? {}) });
+        addRect(s, { x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay), ...(this.template ?? {}) }, this.root);
         this.commit();
       }
     } else if (d.type === "line") {
       if (d.a[0] !== d.b[0] || d.a[1] !== d.b[1]) {
-        addLine(s, { x1: d.a[0], y1: d.a[1], x2: d.b[0], y2: d.b[1], ...(this.template ?? {}) });
+        addLine(s, { x1: d.a[0], y1: d.a[1], x2: d.b[0], y2: d.b[1], ...(this.template ?? {}) }, this.root);
         this.commit();
       }
     } else if (d.type === "pointer") {
@@ -1090,6 +1408,9 @@ export class GridEditor {
         value: this.tool === "color" ? this.color : this.tool === "icon" ? this.icon : undefined,
         editing: this.editing?.id ?? (this.textLayer.contains(document.activeElement) ? document.activeElement.dataset.id : undefined),
         cell,
+        layer: this.layer.id,
+        layerName: this.layer.name,
+        layers: layerList(this.root).length,
       });
     }, 300);
   }
@@ -1137,7 +1458,19 @@ export class GridEditor {
     if (d?.type === "line" && (d.a[0] !== d.b[0] || d.a[1] !== d.b[1])) preview = { line: { x1: d.a[0], y1: d.a[1], x2: d.b[0], y2: d.b[1], color: this.template?.color ?? LINE_COLOR, dash: this.template?.dash } };
     const pointerCell = this.pointer ? this.cellAt(this.pointer) : null;
     const painting = this.tool === "color" || this.tool === "icon";
+    const active = this.layer.id;
+    const layers = this.shownLayers();
+    // the selected layer's texts are text boxes on the page, over the canvas: with layers drawn over it,
+    // they are drawn on the canvas too (in their place among the layers) and the boxes show only the caret
+    this.textsCovered = layers.findIndex((l) => l.id === active) < layers.length - 1;
+    for (const l of layers) l.texts = l.id !== active || this.textsCovered;
+    if (this.upper.width !== this.canvas.width || this.upper.height !== this.canvas.height) {
+      this.upper.width = this.canvas.width;
+      this.upper.height = this.canvas.height;
+    }
     drawScene(ctx, s, this.idx, this.ds.view, W, H, {
+      layers,
+      offscreen: this.upper,
       preview,
       highlight: this.highlight ?? (this.editing || this.tool === "select" ? null : this.hover),
       editing: this.editing?.id,
@@ -1154,6 +1487,21 @@ export class GridEditor {
     this.drawOverlay(preview);
     const c = this.ds.view.cell;
     this.coords.textContent = pointerCell ? `x ${pointerCell[0]}, y ${pointerCell[1]} · ${this.zoomLabel()}` : this.zoomLabel();
+  }
+
+  /** The layers drawn, bottom to top, as the layer panel's mode says (the selected one with its live cells). */
+  shownLayers() {
+    const active = this.layer.id;
+    return sceneLayers(this.root, {
+      layer: active,
+      mode: this.layerMode,
+      idxOf: (data) => {
+        if (data === this.schema) return this.idx;
+        let idx = this.idxCache.get(data);
+        if (!idx) this.idxCache.set(data, (idx = index(data)));
+        return idx;
+      },
+    });
   }
 
   /**
@@ -1185,7 +1533,9 @@ export class GridEditor {
       // the text starts at the top of the box
       Object.assign(ta.style, {
         left: `${T_PADX * k}px`, top: `${T_PADY * k}px`, width: `${(t.w * REF - 2 * T_PADX) * k}px`, height: `${m.lines * T_LINE * k}px`,
-        fontSize: `${T_FONT * k}px`, lineHeight: `${T_LINE * k}px`, color: T_INK,
+        fontSize: `${T_FONT * k}px`, lineHeight: `${T_LINE * k}px`,
+        // under other layers the canvas draws the text: the box shows it only while typing in it
+        color: this.textsCovered && document.activeElement !== ta ? "transparent" : T_INK,
       });
       if (document.activeElement !== ta && ta.value !== t.text) ta.value = t.text;
       // on the right border, at the height of the first row (like a rect's resize handle)
@@ -1206,6 +1556,7 @@ export class GridEditor {
     let before = null;
     ta.addEventListener("focus", () => {
       before = item()?.text ?? null;
+      this.render();
       this.reportSelection();
     });
     ta.addEventListener("input", () => {
@@ -1220,6 +1571,7 @@ export class GridEditor {
       const t = item();
       if (t && before !== null && t.text !== before) this.commit();
       before = null;
+      this.render(); // under other layers: the canvas draws the text again
       this.reportSelection();
     });
     ta.addEventListener("keydown", (e) => {
@@ -1254,6 +1606,23 @@ export class GridEditor {
     const onScreen = (x0, y0, x1, y1) => x1 > -200 && x0 < W + 200 && y1 > -60 && y0 < H + 60;
     const sizeTag = (text, x, y, cls = "") => out.push(el("div", { class: `size ${cls}`, style: `left:${x}px;top:${y}px` }, text));
     const shownSize = this.editing?.id ?? (this.drag || this.tool === "select" ? null : this.hover);
+    // the names of the rects and lines of the other layers shown, dimmed
+    for (const L of this.shownLayers()) {
+      if (L.data === s) continue;
+      const dim = L.faded ? 0.3 : 0.6;
+      for (const r of L.data.rects) {
+        const x0 = r.x * cell + ox;
+        const y0 = r.y * cell + oy;
+        if (onScreen(x0, y0, x0 + r.w * cell, y0 + r.h * cell)) out.push(el("div", { class: "name", style: `left:${x0 - lw / 2}px;top:${y0 - lw / 2}px;color:${r.color};opacity:${dim}` }, r.label || r.id));
+      }
+      for (const l of L.data.lines) {
+        const x0 = Math.min(l.x1, l.x2) * cell + ox;
+        const y0 = Math.min(l.y1, l.y2) * cell + oy;
+        if (!onScreen(x0, y0, Math.max(l.x1, l.x2) * cell + ox, Math.max(l.y1, l.y2) * cell + oy)) continue;
+        const nameAt = l.y1 === l.y2 ? `left:${x0 - lw / 2}px;top:${y0 - lw / 2}px` : `left:${x0 + lw / 2 + 3}px;top:${y0 + 2}px;transform:none`;
+        out.push(el("div", { class: "name", style: `${nameAt};color:${l.color};opacity:${dim}` }, l.label || l.id));
+      }
+    }
 
     for (const r of s.rects) {
       const x0 = r.x * cell + ox;
