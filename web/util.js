@@ -56,7 +56,7 @@ export function toast(text, error = false) {
   toastTimer = setTimeout(() => t.classList.remove("show"), error ? 4500 : 2200);
 }
 
-export const isMac = /Mac/.test(navigator.platform);
+export const isMac = /Mac/.test(globalThis.navigator?.platform ?? ""); // no navigator in Node 20 (tests)
 export const mod = (e) => (isMac ? e.metaKey : e.ctrlKey);
 
 /** Is the keyboard focus in a field (keys must not reach the canvas shortcuts)? */

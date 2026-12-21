@@ -1,6 +1,6 @@
 {
   "name": "schemes-plugin",
-  "version": "0.6.30",
+  "version": "0.6.31",
   "private": true,
   "description": "AI chat plugin: graphic schemes (.schema) to explain things to the AI chat, with a live web editor",
   "type": "module",
