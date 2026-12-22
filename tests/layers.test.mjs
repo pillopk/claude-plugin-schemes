@@ -7,6 +7,7 @@ import {
   moveLayer, normalize, renameLayer,
 } from "../web/types/grid/model.js";
 import { sameButMeasured } from "../web/schema.js";
+import { sceneLayers } from "../web/types/grid/editor.js";
 
 const two = () => applyOps(normalize({}), [
   { op: "paint", color: "#ff0000", cells: [[0, 0], [1, 0]], label: "Wall" },
@@ -149,4 +150,18 @@ test("the measured heights of texts in a layer are no change of the user's", () 
   assert.ok(sameButMeasured("grid", s, t));
   t.layers[0].texts[0].text = "other";
   assert.ok(!sameButMeasured("grid", s, t));
+});
+
+test("layers: the hidden ones are not drawn, but SELECTED shows its layer all the same", () => {
+  const s = normalize({});
+  addLayer(s, { name: "Two" });
+  addLayer(s, { name: "Three" });
+  const [a, b, c] = layerList(s).map((l) => l.id);
+  const drawn = (opts) => sceneLayers(s, opts).map((l) => l.id + (l.faded ? "*" : ""));
+  assert.deepEqual(drawn({ layer: b }), [a, b, c]);
+  assert.deepEqual(drawn({ layer: b, hidden: new Set([b]) }), [a, c]);
+  assert.deepEqual(drawn({ layer: a, mode: "topdown", hidden: new Set([b]) }), [a, `${c}*`]);
+  assert.deepEqual(drawn({ layer: b, mode: "topdown", hidden: new Set([b]) }), [a, `${c}*`], "still faded above a hidden selected layer");
+  assert.deepEqual(drawn({ layer: b, mode: "selected", hidden: new Set([b]) }), [b]);
+  assert.deepEqual(drawn({ layer: a, hidden: new Set([a, b, c]) }), []);
 });

@@ -76,7 +76,7 @@ A web editor in the browser (`/schemes:open` gives its address), where you and t
 - **Docs**: the guide to the editor, inside the editor, with an **Examples** page that opens the plugin's sample schemes (they can be changed, not saved).
 - **Toolbar**: Save, Export image (PNG or SVG, with a transparent, white or black background), Import legend (the colors and icons of another scheme) and Select, to move, copy or delete a whole area.
 - **Canvas**: an infinite grid with zoom from 25% to 400% and buttons to fit the scheme, undo and redo; the right click cancels what is in progress.
-- **Grid layers**: a panel at the bottom left to add, delete, rename and reorder layers and to show them all, only the selected one, or the selected one with those above at 50%; Ctrl + wheel changes layer.
+- **Grid layers**: a panel at the bottom left to add, delete, rename, reorder and hide layers and to show them all, only the selected one, or the selected one with those above at 50%; Ctrl + wheel changes layer.
 - **Right column**: the **Legend**, where each color, icon and shape gets the meaning the AI chat reads; the **Description**, with links to other files; the **AI** notes the AI chat keeps on the scheme.
 - **Links between schemes**: a subprocess, a form, a Body Container or an Architecture element can lead to other schemes, opened with a click.
 - **Changes on disk**: a scheme changed by someone else while open is reloaded, or, with unsaved changes, you choose which version to keep.

@@ -358,11 +358,14 @@ export function drawScene(ctx, schema, idx, view, W, H, opts = {}) {
   }
 }
 
-/** The layers an image or the editor draws: all, only `layer` (mode "selected"), or (mode "topdown") those above it faded. */
-export function sceneLayers(schema, { layer, mode = "all", idxOf = index } = {}) {
+/**
+ * The layers an image or the editor draws: all, only `layer` (mode "selected"), or (mode "topdown") those above it faded.
+ * hidden: ids of the layers left out (mode "selected" shows its layer all the same).
+ */
+export function sceneLayers(schema, { layer, mode = "all", hidden, idxOf = index } = {}) {
   const list = layerList(schema);
   const at = Math.max(0, list.findIndex((l) => l.id === layer));
-  const shown = mode === "selected" ? [list[at]] : list;
+  const shown = mode === "selected" ? [list[at]] : list.filter((l) => !hidden?.has(l.id));
   return shown.map((l) => ({ id: l.id, data: l.data, idx: idxOf(l.data), faded: mode === "topdown" && list.indexOf(l) > at }));
 }
 
@@ -520,6 +523,16 @@ export class GridEditor {
     return this.ds?.layerMode ?? "all";
   }
 
+  /** The ids of the layers hidden with their eye (kept per tab in the page, not in the file). */
+  get hiddenLayers() {
+    return (this.ds.hiddenLayers ??= new Set());
+  }
+
+  /** Is the selected layer out of sight? (hidden with its eye; SELECTED shows it all the same) Then the tools don't touch it. */
+  get layerHidden() {
+    return !!this.ds && this.layerMode !== "selected" && this.hiddenLayers.has(this.layer.id);
+  }
+
   /** Shown or hidden: the stage holds one editor per kind of scheme, only one visible. */
   setVisible(on) {
     // the attribute, not the property: an <svg> has no `hidden` property (it would stay on screen)
@@ -628,8 +641,30 @@ export class GridEditor {
   setLayerMode(mode) {
     if (!this.ds) return;
     this.ds.layerMode = mode;
+    this.dropHidden();
     this.renderLayers();
     this.render();
+  }
+
+  /** Shows a hidden layer or hides a shown one (the eye on its row). */
+  toggleLayer(id) {
+    if (!this.ds || this.drag) return;
+    const hidden = this.hiddenLayers;
+    if (!hidden.delete(id)) hidden.add(id);
+    this.dropHidden();
+    this.renderLayers();
+    this.render();
+  }
+
+  /** The selected layer went out of sight: the edit in progress ends (its changes stay), the area goes. */
+  dropHidden() {
+    if (!this.layerHidden) return;
+    if (this.editing) this.finishEdit(true);
+    if (this.textLayer.contains(document.activeElement)) document.activeElement.blur();
+    this.selection = null;
+    if (this.autoTool && this.tool === "select") this.setTool(null);
+    this.hover = null;
+    this.hooks.onTool?.();
   }
 
   /** A new empty layer above the selected one, then selected (as any other: a selection may move to it). */
@@ -695,6 +730,9 @@ export class GridEditor {
     const list = layerList(this.root);
     const sel = this.layer.id;
     const mode = this.layerMode;
+    const hidden = this.hiddenLayers;
+    for (const id of hidden) if (!list.some((l) => l.id === id)) hidden.delete(id); // deleted: a new layer may take its id
+    this.updateCursor();
     const MODES = [["all", "ALL", "All the layers, each one covering those below"], ["selected", "SELECTED", "Only the selected layer"], ["topdown", "TOP/DOWN", "The selected layer over those below; the layers above it at 50%"]];
     const [, label, hint] = MODES.find((m) => m[0] === mode);
     const next = MODES[(MODES.findIndex((m) => m[0] === mode) + 1) % MODES.length][0];
@@ -721,7 +759,7 @@ export class GridEditor {
     const rows = [...list].reverse().map((l, i) => {
       const pos = list.length - i; // 1 = the bottom one
       const row = el("div", {
-        class: `lp-row${l.id === sel ? " on" : ""}${layerEmpty(l.data) ? " empty" : ""}`,
+        class: `lp-row${l.id === sel ? " on" : ""}${layerEmpty(l.data) ? " empty" : ""}${hidden.has(l.id) ? " off" : ""}`,
         title: "Click: select · double click: rename · Ctrl + wheel on the grid: the layer above / below",
         onclick: (e) => !e.target.closest("button, input") && this.selectLayer(l.id),
         ondblclick: (e) => !e.target.closest("button, input") && rename(row, l),
@@ -729,7 +767,8 @@ export class GridEditor {
       el("span", { class: "lp-name" }, l.name),
       list.length > 1 ? el("span", { class: "lp-move" },
         el("button", { type: "button", title: "Move up", disabled: pos === list.length, onclick: () => this.moveLayer(l.id, "up") }, bi("chevron-up", 11)),
-        el("button", { type: "button", title: "Move down", disabled: pos === 1, onclick: () => this.moveLayer(l.id, "down") }, bi("chevron-down", 11))) : null);
+        el("button", { type: "button", title: "Move down", disabled: pos === 1, onclick: () => this.moveLayer(l.id, "down") }, bi("chevron-down", 11))) : null,
+      el("button", { type: "button", class: "lp-eye", title: hidden.has(l.id) ? "Show the layer" : "Hide the layer", onclick: () => this.toggleLayer(l.id) }, bi(hidden.has(l.id) ? "eye-slash" : "eye", 12)));
       return row;
     });
     fill(p,
@@ -898,6 +937,7 @@ export class GridEditor {
 
   startEdit(id) {
     if (!this.toItem(id) || !find(this.schema, id)) return;
+    if (this.layerHidden) this.toggleLayer(this.layer.id); // from the legend: what is edited must be in sight
     if (this.editing) this.finishEdit(true);
     this.editing = { id, orig: { ...find(this.schema, id).item } };
     this.updateCursor();
@@ -1026,6 +1066,11 @@ export class GridEditor {
       return;
     }
     if (e.button !== 0) return;
+    if (this.layerHidden) {
+      e.preventDefault();
+      toast(`The layer “${this.layer.name}” is hidden: show it to work on it.`, true);
+      return;
+    }
     const handle = e.target.closest?.("[data-h]");
     if (handle?.dataset.h === "seldel" && this.selection) {
       e.preventDefault();
@@ -1143,7 +1188,7 @@ export class GridEditor {
 
   /** Is the eraser on? (no tool, no edit, Ctrl held) */
   get erasing() {
-    return this.ctrl && !this.tool && !this.editing && !!this.ds;
+    return this.ctrl && !this.tool && !this.editing && !!this.ds && !this.layerHidden;
   }
 
   setCtrl(on) {
@@ -1154,7 +1199,7 @@ export class GridEditor {
   }
 
   updateCursor() {
-    this.stage.style.cursor = this.erasing ? iconCursor("eraser-fill", 4, 20, "not-allowed") : "";
+    this.stage.style.cursor = this.erasing ? iconCursor("eraser-fill", 4, 20, "not-allowed") : this.layerHidden ? "not-allowed" : "";
   }
 
   onMove(e) {
@@ -1345,7 +1390,7 @@ export class GridEditor {
 
   /** The rect / line under a point (the last drawn wins), with the band above a rect for its buttons. */
   hitTest([sx, sy]) {
-    if (!this.ds) return null;
+    if (!this.ds || this.layerHidden) return null;
     const { ox, oy, cell } = this.ds.view;
     for (const l of [...this.schema.lines].reverse()) {
       const x0 = Math.min(l.x1, l.x2) * cell + ox;
@@ -1457,6 +1502,7 @@ export class GridEditor {
     }
     if (d?.type === "line" && (d.a[0] !== d.b[0] || d.a[1] !== d.b[1])) preview = { line: { x1: d.a[0], y1: d.a[1], x2: d.b[0], y2: d.b[1], color: this.template?.color ?? LINE_COLOR, dash: this.template?.dash } };
     const pointerCell = this.pointer ? this.cellAt(this.pointer) : null;
+    const toolCell = this.layerHidden ? null : pointerCell; // no tool previews on a hidden layer
     const painting = this.tool === "color" || this.tool === "icon";
     const active = this.layer.id;
     const layers = this.shownLayers();
@@ -1474,14 +1520,14 @@ export class GridEditor {
       preview,
       highlight: this.highlight ?? (this.editing || this.tool === "select" ? null : this.hover),
       editing: this.editing?.id,
-      hoverCell: (painting || this.erasing) && pointerCell && (!d || d.type === "erase") ? pointerCell : null,
+      hoverCell: (painting || this.erasing) && toolCell && (!d || d.type === "erase") ? toolCell : null,
       eraser: this.erasing,
-      hoverPoint: (this.tool === "rect" || this.tool === "line" || (this.tool === "select" && (!this.selection || d?.type === "select"))) && this.pointer && !this.editing && d?.type !== "selmove" ? (d?.b ?? this.pointAt(this.pointer)) : null,
+      hoverPoint: (this.tool === "rect" || this.tool === "line" || (this.tool === "select" && (!this.selection || d?.type === "select"))) && toolCell && !this.editing && d?.type !== "selmove" ? (d?.b ?? this.pointAt(this.pointer)) : null,
       selection: this.selection,
-      hoverBox: this.tool === "text" && pointerCell && !d && !this.editing && !this.hover ? { x: pointerCell[0], y: pointerCell[1], w: TEXT_W, h: 1 } : null,
+      hoverBox: this.tool === "text" && toolCell && !d && !this.editing && !this.hover ? { x: toolCell[0], y: toolCell[1], w: TEXT_W, h: 1 } : null,
       tool: this.tool,
       toolValue: this.color,
-      crossCell: this.tool && pointerCell && !this.editing ? pointerCell : null,
+      crossCell: this.tool && toolCell && !this.editing ? toolCell : null,
     });
     this.syncTexts();
     this.drawOverlay(preview);
@@ -1495,6 +1541,7 @@ export class GridEditor {
     return sceneLayers(this.root, {
       layer: active,
       mode: this.layerMode,
+      hidden: this.hiddenLayers,
       idxOf: (data) => {
         if (data === this.schema) return this.idx;
         let idx = this.idxCache.get(data);
@@ -1509,7 +1556,7 @@ export class GridEditor {
    * the grid at every frame. The width grip (on the right border, at the first row) shows only while editing.
    */
   syncTexts() {
-    const texts = this.ds ? this.schema.texts ?? [] : [];
+    const texts = this.ds && !this.layerHidden ? this.schema.texts ?? [] : [];
     const alive = new Set(texts.map((t) => t.id));
     for (const [id, e] of this.textEls) {
       if (!alive.has(id)) {
@@ -1598,7 +1645,7 @@ export class GridEditor {
   /** Names over the rects / lines, sizes, the edit and delete buttons, the edit handles. */
   drawOverlay(preview) {
     const { ox, oy, cell } = this.ds.view;
-    const s = this.schema;
+    const s = this.layerHidden ? { rects: [], lines: [], texts: [] } : this.schema;
     const out = [];
     const lw = lineWidth(cell);
     const W = this.stage.clientWidth;
