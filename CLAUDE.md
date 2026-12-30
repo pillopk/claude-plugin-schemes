@@ -43,7 +43,7 @@ A single Node process (`server/main.mjs`) is both an MCP server on stdio (`mcp.m
 
 ## Details
 
-Version 0.6.32. Graphic schemes (**`.schema`** files, JSON) with which the user explains to the AI chat what to do; editable in real time by the user in the web editor and by the AI chat via MCP.
+Version 0.6.33. Graphic schemes (**`.schema`** files, JSON) with which the user explains to the AI chat what to do; editable in real time by the user in the web editor and by the AI chat via MCP.
 - MCP + HTTP server in plain Node with no dependencies and no build (`server/*.mjs`). The server holds the live document of each tab; Save writes it to file. The project folder must be asked for at the start (`schemes_project`, usually a `schemes` folder).
 - File: `name`, `type`, `version`, `created`, `modified` common to all types + a type-specific `schema` object (`web/schema.js`; types in `web/types/<type>/`, model shared with the server). Five types: **Flowchart** (`flow`), **Architecture** (`software`: the type written in the files and the code folder keep the old name Software; `architecture` is accepted as an alias and new ones are named `architecture-N`), **Relational** (`relational`), **Wireframe** (`interface`: the type written in the files and the code folder keep the old name Interface; `wireframe` is accepted as an alias, `TYPE_ALIASES`, and new ones are named `wireframe-N`, `NAME`) and **Grid** (`grid`), in this order in the New menu (the order of `TYPES` in `web/schema.js`); `web/app.js` chooses the editor and legend of the active tab's type (`KINDS`), `web/pickers.js` has the common palette and icon picker.
 - Web editor (`web/`):

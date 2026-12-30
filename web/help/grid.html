@@ -33,7 +33,7 @@
   <tr><td><span class="ico" data-bi="eye"></span>Hide / show</td><td>On the right of a row: hides the layer in ALL and TOP/DOWN, or shows it again. The tools don't work on a hidden layer.</td></tr>
   <tr><td><kbd>Ctrl</kbd>+wheel on the grid</td><td>Selects the layer above (wheel up) or below, instead of zooming.</td></tr>
 </table>
-<p>There is always a selected layer, and the tools work on it only: the others are drawn but don't react to the mouse. With a Select area holding something, changing layer asks whether to move what is inside to the new layer, in the same place; either way the area is dropped. The legend is one for all the layers. The export takes all the layers, the hidden ones too, or only the selected one with its checkbox.</p>
+<p>There is always a selected layer, and the tools work on it only: the others are drawn but don't react to the mouse, except for the tooltip of their icons. With a Select area holding something, changing layer asks whether to move what is inside to the new layer, in the same place; either way the area is dropped. The legend is one for all the layers. The export takes all the layers, the hidden ones too, or only the selected one with its checkbox.</p>
 
 <h2>Mouse and keys</h2>
 <table>
@@ -41,6 +41,7 @@
   <tr><td><kbd>Ctrl</kbd>+click or drag, no tool</td><td>The eraser: empties the cells (color and icon) it passes over.</td></tr>
   <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+drag, no tool</td><td>Empties every cell of a rectangle (red preview with its size).</td></tr>
   <tr><td>Hover over a rectangle or a line</td><td>Its size, <span class="ico" data-bi="arrows-move"></span>edit and <span class="ico" data-bi="trash3"></span>delete; on a line also <span class="ico" data-bi="pencil"></span>: its description, color and line style (solid, dashed, dotted, dash-dot).</td></tr>
+  <tr><td>Hover over an icon</td><td>A tooltip with its description, the one in the legend (the icon's name when it has none).</td></tr>
   <tr><td>Editing a rectangle or line</td><td>Handles to resize, the icon in the center to move it. A right click, <kbd>Enter</kbd> or <kbd>Esc</kbd> ends the editing keeping the changes (<kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes them).</td></tr>
   <tr><td>Editing a text</td><td>The icon to move it and, on the right edge, the handle for the width (at least 3 cells). On the four corners, empty circles: drag one onto a cell to draw an arrow from that corner to the cell; drag its dot to move it, drop it on the box (or use its bin) to remove it. One arrow per corner.</td></tr>
   <tr><td>Drag with the left button on empty space</td><td>With no tool picked, draws the Select area directly (the tool turns on only if the area holds something).</td></tr>

@@ -370,6 +370,23 @@ export function sceneLayers(schema, { layer, mode = "all", hidden, idxOf = index
 }
 
 /**
+ * The text of the icon seen in a cell: its description in the legend, or its name when it has none; null
+ * with no icon in sight. layers: those drawn (sceneLayers); a color or a text box of a layer hides the
+ * icons below it, unless the layer is faded.
+ */
+export function iconTextAt(layers, x, y) {
+  const k = key(x, y);
+  for (const { data, idx, faded } of [...layers].reverse()) {
+    const boxed = !faded && (data.texts ?? []).some((t) => x >= t.x && x < t.x + t.w && y >= t.y && y < t.y + t.h);
+    if (boxed) return null;
+    const name = idx.icon.get(k);
+    if (name) return data.icons.find((e) => e.icon === name)?.label.trim() || name;
+    if (!faded && idx.color.has(k)) return null;
+  }
+  return null;
+}
+
+/**
  * The scheme as an image, with one cell of margin. For the AI chat (no `cell`): a PNG on the editor's dark
  * grid, the cell size fitting the image, with coordinates on the edges and the sizes of rects and lines.
  * Export (`cell` px per cell): PNG or SVG (`format`) on a transparent, white or black `background`,
@@ -455,7 +472,8 @@ export class GridEditor {
     this.upper = document.createElement("canvas"); // the layers above the selected one, faded together (TOP/DOWN)
     this.idxCache = new WeakMap(); // the cells of the layers that are not selected
     this.wheelSum = 0;
-    stage.append(this.canvas, this.textLayer, this.overlay, this.coords, this.layerPanel);
+    this.iconTip = el("div", { class: "icon-tip", role: "tooltip", hidden: "" }); // the text of the icon under the pointer
+    stage.append(this.canvas, this.textLayer, this.overlay, this.iconTip, this.coords, this.layerPanel);
     /** @type {Map<string, {box: HTMLElement, ta: HTMLTextAreaElement, grip: HTMLElement}>} the text boxes on the canvas */
     this.textEls = new Map();
     this.focusText = null; // a text box to focus once it is on the canvas
@@ -472,6 +490,7 @@ export class GridEditor {
     this.hover = null; // id of the rect / line under the pointer
     this.highlight = null; // id hovered in the legend
     this.pointer = null; // [sx, sy] in the stage
+    this.onCanvas = false; // is the pointer on the grid itself, not on a button or a panel over it?
     this.frame = 0;
     onIconLoaded(() => this.render());
     new ResizeObserver(() => this.render()).observe(stage);
@@ -537,6 +556,7 @@ export class GridEditor {
   setVisible(on) {
     // the attribute, not the property: an <svg> has no `hidden` property (it would stay on screen)
     for (const e of [this.canvas, this.textLayer, this.overlay, this.coords, this.layerPanel]) e.toggleAttribute("hidden", !on);
+    this.iconTip.hidden = true; // the next frame shows it, if the pointer is on an icon
     if (on) {
       this.stage.dataset.tool = this.tool ?? "";
       this.updateCursor();
@@ -1206,6 +1226,7 @@ export class GridEditor {
     if (!this.ds || this.drag) return;
     this.setCtrl(mod(e)); // Ctrl may have been pressed while the page had no focus
     this.pointer = this.local(e);
+    this.onCanvas = e.target === this.canvas;
     const over = e.target.closest?.(".actions") ? this.hover : this.hitTest(this.pointer);
     if (over !== this.hover) this.hover = over;
     this.render();
@@ -1332,6 +1353,7 @@ export class GridEditor {
     const d = this.drag;
     if (d.type === "pan" && e.button !== d.button) return;
     this.drag = null;
+    this.onCanvas = e.target === this.canvas; // the button may be released over a panel or outside the grid
     this.stage.classList.remove("panning");
     const s = this.schema;
     if (d.type === "pan") {
@@ -1486,6 +1508,7 @@ export class GridEditor {
       fill(this.overlay);
       this.overlaySig = "";
       this.syncTexts();
+      this.iconTip.hidden = true;
       this.coords.textContent = "";
       return;
     }
@@ -1531,8 +1554,28 @@ export class GridEditor {
     });
     this.syncTexts();
     this.drawOverlay(preview);
+    this.placeIconTip(layers, pointerCell, W, H);
     const c = this.ds.view.cell;
     this.coords.textContent = pointerCell ? `x ${pointerCell[0]}, y ${pointerCell[1]} · ${this.zoomLabel()}` : this.zoomLabel();
+  }
+
+  /**
+   * The tooltip of the icon under the pointer: below its cell (the buttons and names of a rect or a line
+   * are above it), or above where there is no room, always inside the canvas.
+   */
+  placeIconTip(layers, at, W, H) {
+    const tip = this.iconTip;
+    const text = at && this.onCanvas && !this.drag ? iconTextAt(layers, at[0], at[1]) : null;
+    tip.hidden = !text;
+    if (!text) return;
+    if (tip.textContent !== text) tip.textContent = text;
+    const { ox, oy, cell } = this.ds.view;
+    const w = tip.offsetWidth;
+    const h = tip.offsetHeight;
+    const top = at[1] * cell + oy;
+    const below = Math.max(top + cell + 6, top + cell / 2 + 22); // small cells: clear of the mouse cursor
+    tip.style.left = `${Math.round(clamp((at[0] + 0.5) * cell + ox - w / 2, 6, Math.max(6, W - w - 6)))}px`;
+    tip.style.top = `${Math.round(below + h + 6 <= H ? below : Math.max(6, top - h - 6))}px`;
   }
 
   /** The layers drawn, bottom to top, as the layer panel's mode says (the selected one with its live cells). */
